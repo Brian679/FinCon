@@ -203,7 +203,6 @@ fun ComplaintFormScreen(ctx: Ctx) {
                 }
                 ctx.back()
             })
-            Text("The 48-hour acknowledgement clock starts from when you capture it, even if the phone is offline.", fontSize = 11.sp, color = CrdcColors.Muted)
         }
     }
 }

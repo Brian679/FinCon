@@ -61,8 +61,6 @@ import zw.gov.chipingerdc.shared.ui.bottomRule
 import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
-const val FUNDS_ROUTE = "You → Head of Department → Administration Officer → CEO → Accountant → Treasurer → (purchases: invoice attached, " +
-    "purchase confirmed) → payment voucher (Accountant checks, Treasurer approves the payment, CEO if large) → paid. You are notified at every step."
 
 val PURCHASE_TYPES = listOf("PURCHASE", "FUEL", "REPAIRS", "TRAINING")
 
@@ -176,7 +174,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
                 if (r.isOpen) Message("Currently with: ${r.whereNow}" + if (r.daysWaiting > 0) " – waiting ${r.daysWaiting} day(s)" else "", MessageKind.WARNING)
                 if (r.decisionNote.isNotBlank()) Message(r.decisionNote, if (r.status == "RETURNED") MessageKind.WARNING else MessageKind.ERROR)
             }
-            if (r.payeeDiffers) Message("Payment goes to ${r.payeeName}, not to the requester. Check the supporting documents before approving.", MessageKind.ERROR)
+            if (r.payeeDiffers) Message("Payment goes to ${r.payeeName}, not to the requester.", MessageKind.ERROR)
             SectionCard("Where is it now?") { RouteTracker(r.route) }
             SectionCard("Details") {
                 KeyValue("Type", r.requestTypeLabel)
@@ -202,21 +200,18 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
                 when { r.status == "P_CONF" -> "INVOICE"; r.status in listOf("DRAFT", "RETURNED") && r.requestType in PURCHASE_TYPES -> "QUOTE"; else -> "EVIDENCE" },
                 "Quotations, invoices & evidence")
             if (r.status == "P_CONF" && r.localNote == null && (mineReq || me.can("procurement.order"))) {
-                val hasInvoice = r.attachments.any { it.kind in listOf("INVOICE", "DELIVERY") }
-                if (!hasInvoice) Message("Attach the invoice or delivery note, then confirm the purchase.", MessageKind.WARNING)
                 ActionPanel("Confirm the purchase", listOf(FieldSpec("comment", "Note (e.g. 400 litres delivered to the depot)")),
                     listOf("confirm" to "Confirm purchase")) { _, v -> act("confirm", v["comment"] ?: "", "Confirmation queued") }
             }
             fundsStage(me, r)?.let { stage ->
                 ActionPanel("Your decision – $stage", listOf(FieldSpec("comment", "Comment (required to return or reject)", "multiline")),
-                    listOf("approve" to "Approve – send to next stage", "return" to "Return for changes", "reject" to "Reject"),
-                    note = "Queued if you are offline. You cannot approve your own request or approve twice.") { a, v ->
+                    listOf("approve" to "Approve – send to next stage", "return" to "Return for changes", "reject" to "Reject")) { a, v ->
                     act(a, v["comment"] ?: "", "Decision queued: $a")
                 }
             }
             if (canPreparePayment(me, r)) {
                 ActionPanel("Finance – prepare payment", listOf(FieldSpec("method", "Payment method", "choice", Choices.fundsPayment, r.paymentMethod)),
-                    listOf("pay" to "Prepare payment voucher"), note = "The voucher then needs checking and the Treasurer's payment approval.") { _, v ->
+                    listOf("pay" to "Prepare payment voucher")) { _, v ->
                     ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Payment voucher queued")
                     ctx.sdk.enqueue("funds.action", "${r.reference}: prepare payment", Entities.FUNDS_REQUESTS, r.id) {
                         put("id", r.id); put("action", "pay"); put("method", v["method"] ?: r.paymentMethod)
@@ -225,8 +220,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             }
             val mine = r.requestedBy == me.id
             if (r.isOpen && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department))) {
-                ActionPanel("Follow up", listOf(FieldSpec("comment", "Message (optional)")), listOf("remind" to "Send reminder"),
-                    note = "Reminds: ${r.whereNow}." + (r.lastReminderAt?.let { " Last reminder ${prettyDate(it)}." } ?: "")) { _, v ->
+                ActionPanel("Follow up", listOf(FieldSpec("comment", "Message (optional)")), listOf("remind" to "Send reminder")) { _, v ->
                     act("remind", v["comment"] ?: "", "Reminder queued")
                 }
             }
@@ -272,7 +266,6 @@ fun NewFundsScreen(ctx: Ctx) {
     val total = rows.sumOf { (it.quantity.toDoubleOrNull() ?: 0.0) * (it.unitCost.toDoubleOrNull() ?: 0.0) }
     AppScreen("New request", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            InfoBox("Department: ${ctx.me.departmentLabel}. $FUNDS_ROUTE")
             ChoicePicker("Type of request", Choices.fundsTypes, type) { type = it }
             Field("What is it for?", title, { title = it })
             Field("Purpose / justification", purpose, { purpose = it }, singleLine = false, minLines = 2)
@@ -423,7 +416,6 @@ fun NewMemoScreen(ctx: Ctx) {
     var body by remember { mutableStateOf("") }
     AppScreen("New memo", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            InfoBox("Goes to the Head of the department you choose. They can reply or give it to one of their officers as a task.")
             ChoicePicker("Type", Choices.memoKinds, kind) { kind = it }
             ChoicePicker("To department", Choices.departments, dept) { dept = it }
             ChoicePicker("Priority", Choices.priorities, priority) { priority = it }

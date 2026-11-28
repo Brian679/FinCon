@@ -504,7 +504,6 @@ fun NewHuntScreen(ctx: Ctx) {
                 }
                 ctx.back()
             })
-            InfoBox("The quota is checked when the booking reaches the council: a fully-used quota is refused.")
         }
     }
 }

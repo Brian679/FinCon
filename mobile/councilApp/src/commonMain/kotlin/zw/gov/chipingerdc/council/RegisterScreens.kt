@@ -199,7 +199,6 @@ fun NewActivityScreen(ctx: Ctx) {
             ChoicePicker("Type", Choices.activityTypes, type) { type = it }
             Field("Title", title, { title = it }); Field("Venue", venue, { venue = it }); Field("Ward", ward, { ward = it }, number = true)
             Field("Date (YYYY-MM-DD)", date, { date = it })
-            InfoBox("Already held? Fill in participants and the report – it goes straight to your head of department for verification.")
             Field("Participants", participants, { participants = it }, number = true)
             Field("Report (outcome, issues raised)", report, { report = it }, singleLine = false, minLines = 3)
             PrimaryButton("Save", enabled = title.isNotBlank() && date.length == 10, onClick = {

@@ -584,7 +584,8 @@ class Requisition(SyncModel):
 
     @property
     def needs_ceo(self):
-        return self.total >= Decimal(str(settings.CEO_APPROVAL_THRESHOLD))
+        """The CEO authorises every requisition, whatever the amount (unless the CEO raised it)."""
+        return not (self.requested_by_id and self.requested_by.is_ceo)
 
     @property
     def is_ready_for_order(self):

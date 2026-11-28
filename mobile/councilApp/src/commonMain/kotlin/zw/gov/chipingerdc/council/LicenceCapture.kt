@@ -59,7 +59,6 @@ fun NewLicenceScreen(ctx: Ctx) {
                 }
                 ctx.back()
             })
-            InfoBox("No approvals: the licence fee is billed straight away and the licence is issued automatically once everything is paid – for a shop that is the licence fee, lease and levy. Health certificates and liquor still go to inspection.")
         }
     }
 }

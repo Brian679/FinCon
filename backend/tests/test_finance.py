@@ -237,6 +237,9 @@ class ProcurementTests(CouncilTestCase):
         services.decide_requisition(self.user("accountant"), req, True)
         services.decide_requisition(self.user("treasurer"), req, True)
         req.refresh_from_db()
+        self.assertFalse(req.is_ready_for_order)          # the CEO approves every requisition, even a small one
+        services.decide_requisition(self.user("ceo"), req, True)
+        req.refresh_from_db()
         self.assertTrue(req.is_ready_for_order)
         po = services.raise_purchase_order(self.user("procurement"), req, Supplier.objects.get(name__startswith="Eastern"))
         self.assertEqual(po.amount, Decimal("200.00"))

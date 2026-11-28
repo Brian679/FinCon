@@ -98,7 +98,7 @@ fun VoucherPayPanel(ctx: Ctx, v: Voucher) {
     ActionPanel("Pay this voucher", listOf(
         FieldSpec("bank", "Pay from", "choice", usable.map { it.id to "${it.name} · balance ${it.currency} ${money(it.balance)}" }),
         FieldSpec("ref", "Cheque / RTGS / transaction reference"),
-    ), listOf("pay" to "Record payment"), note = "The bank balance is checked by the server; the requester or supplier is notified.") { _, vals ->
+    ), listOf("pay" to "Record payment")) { _, vals ->
         ctx.sdk.markPending(Entities.VOUCHERS, v.id, "Payment queued")
         ctx.sdk.enqueue("voucher.pay", "Pay ${v.number}", Entities.VOUCHERS, v.id) {
             put("voucher", v.id); put("bank_account", vals["bank"] ?: ""); put("payment_reference", vals["ref"] ?: "")
@@ -124,7 +124,6 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
     if (po != null && supplier == null) supplier = suppliers.firstOrNull { it.id == po.supplier }
     AppScreen("Prepare payment voucher", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            InfoBox("Goes to the Accountant (check), the Treasurer (approval) and the CEO if large, before it can be paid. You cannot approve a voucher you prepared.")
             po?.let { KeyValue("Purchase order", "${it.number} · ${it.supplierName} · goods received") }
             ChoicePicker("Category", Choices.voucherCategories, category) { category = it }
             Picker("Supplier (blank for other payees)", suppliers.filter { it.status == "ACTIVE" }, supplier, { "${it.name} · ${it.category}" }, { supplier = it })
@@ -170,8 +169,6 @@ fun CashUpsScreen(ctx: Ctx) {
         ListScreen {
             if (ctx.me.can("cashup.submit")) item {
                 SectionCard("End of day: declare my cash") {
-                    Text("Count the cash in your drawer. The server compares it with every cash receipt you issued since your last cash-up " +
-                        "(including receipts issued offline on this device).", fontSize = 12.sp, color = CrdcColors.Muted)
                     ChoicePicker("Currency", Choices.currencies, currency) { currency = it }
                     Field("Cash counted", declared, { declared = it }, number = true)
                     Field("Notes (optional)", notes, { notes = it })
@@ -281,7 +278,6 @@ fun CorrespondenceScreen(ctx: Ctx) {
     AppScreen("Correspondence register", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { if (ctx.me.can("correspondence.manage")) PrimaryButton("+ Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
         ListScreen {
-            item { InfoBox("Letters are answered within 7 working days.") }
             if (list.isEmpty()) item { Empty("No letters.") }
             items(list, key = { it.id }) { c ->
                 val late = c.status in listOf("RECEIVED", "ASSIGNED") && zw.gov.chipingerdc.shared.ui.isPast(c.responseDue)
@@ -468,7 +464,6 @@ fun AuditTrailScreen(ctx: Ctx) {
     OnlineScreen(ctx, "Audit trail", path) { d ->
         Field("Search user, record or message", q, { q = it })
         SecondaryButton("Search", { path = "audit/?q=${q.trim().replace(" ", "+")}" })
-        InfoBox("Every change, approval, payment, login and export – tamper-evident (hash-chained). Read-only.")
         d.rows("items").forEach { r ->
             Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.White).bottomRule().padding(vertical = 6.dp)) {
                 Text("${r.str("action")} · ${r.str("object").ifBlank { r.str("model") }}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -492,7 +487,6 @@ fun DataHubScreen(ctx: Ctx) {
                     val n = c.str("count").toIntOrNull() ?: 0
                     KeyValue(n.toString(), "${c.str("title")} – ${c.str("department")}")
                 }
-                Text("Open the website (Administration → Data & information management) to see and download each list.", fontSize = 11.sp, color = CrdcColors.Muted)
             }
         }
         d.rows("registers").forEach { dep ->

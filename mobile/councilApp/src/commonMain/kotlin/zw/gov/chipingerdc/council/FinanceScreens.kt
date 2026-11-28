@@ -124,7 +124,6 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                 done = "Receipt for $currency $amount saved${if (ctx.sync.online == false) " offline" else ""}. Official number is issued when the phone syncs."
                 amount = ""; reference = ""; description = ""; payer = ""; account = null
             })
-            Text("Receipts cannot be edited or deleted. Mistakes are corrected through a void request approved by the Accountant.", fontSize = 11.sp, color = CrdcColors.Muted)
         }
     }
 }
@@ -287,7 +286,6 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
             }
             if (lic.stillToPay.isNotEmpty()) SectionCard("Still to pay") {
                 lic.stillToPay.forEach { KeyValue(it.label, "USD ${money(it.amount)}") }
-                InfoBox("No approvals needed: the licence is issued automatically as soon as everything is paid.")
                 if (ctx.me.can("receipt.create") && lic.bill != null) PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(lic.account, lic.bill)) })
             }
             when (licenceStage(ctx.me, lic)) {

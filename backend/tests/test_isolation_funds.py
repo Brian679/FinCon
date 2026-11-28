@@ -467,7 +467,7 @@ class AppParityTests(CouncilTestCase):
         req = Requisition.objects.create(requested_by=officer, department="TECH", purpose="Cement", created_by=officer)
         RequisitionItem.objects.create(requisition=req, description="Cement bags", quantity=10, unit_cost=Decimal("12"))
         fin.submit_requisition(officer, req)
-        for name in ("engineer", "accountant", "treasurer"):
+        for name in ("engineer", "accountant", "treasurer", "ceo"):
             fin.decide_requisition(self.user(name), req, True)
         sup = Supplier.objects.filter(status="ACTIVE").first()
         r = self.push(self.api("procurement"), "po.create", {"requisition": str(req.pk), "supplier": str(sup.pk)})

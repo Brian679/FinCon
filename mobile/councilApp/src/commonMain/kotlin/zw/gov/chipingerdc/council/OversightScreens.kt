@@ -267,8 +267,6 @@ fun NewRequisitionScreen(ctx: Ctx) {
                 }
                 ctx.back()
             })
-            Text("Workflow: you → Head of Department → Accountant (funds check) → Treasurer → CEO (large amounts) → purchase order.",
-                fontSize = 11.sp, color = CrdcColors.Muted)
         }
     }
 }

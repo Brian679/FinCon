@@ -263,7 +263,6 @@ fun LeaveDetailScreen(ctx: Ctx, id: String) {
                     KeyValue("$mark ${r.stage}", listOf(r.who, prettyDate(r.`when`).takeIf { r.`when` != null } ?: "", r.comment).filter { it.isNotBlank() }
                         .joinToString(" · "))
                 }
-                if (lv.route.isEmpty()) Text("Head of Department → HR / Administration Officer → CEO", fontSize = 12.sp, color = CrdcColors.Muted)
             }
             if (lv.status == "PENDING" && ctx.me.id in lv.approvers && lv.localNote == null) {
                 DecisionPanel("Your decision (${lv.stageLabel})") { ok, comment ->

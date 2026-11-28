@@ -151,8 +151,6 @@ fun PayrollScreen(ctx: Ctx) {
                     if (ctx.me.can("payroll.approve") && drafts > 0) PrimaryButton("Approve $drafts draft payslip(s)", color = CrdcColors.GreenDark, onClick = {
                         ctx.sdk.enqueue("payroll.approve", "Approve payroll ${period.second}/${period.first}") { put("year", period.first); put("month", period.second) }
                     })
-                    Text("Prepared by Finance from each salary record · approved by the Treasurer (never by the person who prepared it) · paid in full or in part.",
-                        fontSize = 11.sp, color = CrdcColors.Muted)
                 }
             }
             if (list.isEmpty()) item { Empty("No payslips for this month yet.") }
@@ -201,7 +199,7 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
                     FieldSpec("method", "Method", "choice", listOf("EFT" to "Bank transfer", "CASH" to "Cash", "MOBILE" to "Mobile money")),
                     FieldSpec("bank", "Paid from", "choice", listOf("" to "—") + banks.filter { it.currency == s.currency }.map { it.id to it.name }),
                     FieldSpec("ref", "Bank / transaction reference"),
-                ), listOf("pay" to "Record payment"), note = "Part payments are allowed – the balance stays as owed to the employee, who is notified.") { _, v ->
+                ), listOf("pay" to "Record payment")) { _, v ->
                     ctx.sdk.markPending(Entities.PAYSLIPS, s.id, "Payment queued")
                     ctx.sdk.enqueue("payslip.pay", "Salary ${s.employeeName} ${s.period}", Entities.PAYSLIPS, s.id) {
                         put("payslip", s.id); put("amount", v["amount"] ?: "0"); put("method", v["method"] ?: "EFT"); put("reference", v["ref"] ?: "")
@@ -221,7 +219,6 @@ fun SalariesScreen(ctx: Ctx) {
     val missing = staff.filter { s -> s.isActive && salaries.none { it.employeeId == s.userId } }
     AppScreen("Salaries", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            item { InfoBox("Finance keeps salaries up to date. Every change is in the audit trail; nobody can change their own salary.") }
             items(salaries.sortedBy { it.employeeName }, key = { it.id }) { p ->
                 RowCard(p.employeeName, "${p.roleLabel} · grade ${p.grade} · gross ${money(p.gross)} · deductions ${money(p.deductions)}",
                     "${p.currency} ${money(p.net)}", if (p.isActive) null else "Off payroll", "SECONDARY", p.localNote) {

@@ -255,8 +255,7 @@ fun ClaimDetailScreen(ctx: Ctx, id: String) {
                     add("reject" to "Reject")
                 }
                 ActionPanel("Verify & decide", listOf(FieldSpec("monthly_rates", "Monthly rates for a new stand (USD)", "number"),
-                    FieldSpec("note", "Note to client", "multiline")), buttons,
-                    note = "Check the client's ID and agreement of sale / lease before approving.") { action, v ->
+                    FieldSpec("note", "Note to client", "multiline")), buttons) { action, v ->
                     ctx.sdk.markPending(Entities.CLAIMS, cl.id, "Decision queued")
                     ctx.sdk.enqueue("claim.decide", "Stand claim ${cl.reference}", Entities.CLAIMS, cl.id) {
                         put("claim", cl.id); put("approve", action != "reject"); put("create_account", action == "create")
