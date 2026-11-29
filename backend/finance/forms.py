@@ -58,7 +58,7 @@ class LicenceForm(BaseModelForm):
     class Meta:
         model = Licence
         fields = ["account", "property", "licence_type", "business_name", "business_activity", "premises", "ward"]
-        help_texts = {"property": "The stand / shop (links the licence to the area paid/unpaid board)"}
+        help_texts = {"property": "The stand / shop (links the licence to the business centre revenue compliance board)"}
 
 
 class SupplierForm(BaseModelForm):

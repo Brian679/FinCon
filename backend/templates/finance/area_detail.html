@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
-<p class="no-print mb-1"><a href="{% url 'finance:areas' %}">&lsaquo; All areas overview</a></p>
+<p class="no-print mb-1"><a href="{% url 'finance:areas' %}">&lsaquo; Business Centres – Revenue Compliance</a></p>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
   <div><h1 class="h4 mb-0">{{ area.name }}</h1><div class="text-muted">{{ area.get_kind_display }}{% if area.ward %} · Ward {{ area.ward }}{% endif %}</div></div>
   <div class="d-flex gap-2 no-print">{% if 'areas.manage' in user.capabilities %}<a class="btn btn-outline-primary" href="{% url 'finance:area_edit' area.pk %}">Edit area</a>{% endif %}<button class="btn btn-outline-secondary" onclick="window.print()">Print list</button></div>

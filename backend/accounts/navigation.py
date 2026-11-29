@@ -134,7 +134,7 @@ def build_nav(user):
         if c("accounts.manage", "finance.view_all"):
             fin += [_item("Client accounts", "finance:accounts"), _item("Bills", "finance:bills")]
         if c("areas.view", "accounts.manage"):
-            fin.append(_item("Areas overview – shops paid / owing", "finance:areas"))
+            fin.append(_item("Business Centres – Revenue Compliance", "finance:areas"))
         if c("claims.review"):
             fin.append(_item("Stand registration requests", "finance:claims"))
         if c("leases.view", "leases.manage"):
@@ -284,7 +284,7 @@ def build_nav(user):
             gp += [_item("Growth points – shops, houses & stands", "finance:areas"), _item("Growth point list", "finance:area_list")]
         if c("stands.manage"):
             gp.append(_item("Housing & stand allocation", "departments:stands"))
-            gp.append(_item("Stands available (by area)", "registers:available_list"))
+            gp.append(_item("Stands Available – by Business Centre", "registers:available_list"))
         if c("leases.view"):
             gp.append(_item("Council premises leases", "finance:leases"))
         if c("plans.view") and dept == D.GROWTH_POINTS:

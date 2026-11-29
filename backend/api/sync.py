@@ -617,7 +617,7 @@ def op_reminders_send(user, p):
     elif p.get("area"):
         props = props.filter(area_id=p["area"])
     else:
-        raise ValidationError("Choose an area or stands.")
+        raise ValidationError("Choose a business centre or stands.")
     n = fin.send_compliance_reminders(user, list(props), campaign=p.get("campaign", "Reminder from mobile app"), extra=p.get("extra", ""))
     return "", {"sent": n}
 

@@ -387,7 +387,7 @@ class PaymentsLinkTests(CouncilTestCase):
         c = Client()
         c.login(username="treasurer", password=PW)
         page = c.get("/staff/finance/areas/")
-        self.assertContains(page, "Areas overview")
+        self.assertContains(page, "Business Centres – Revenue Compliance")
         self.assertContains(page, TradingArea.objects.first().name)
         self.assertEqual(c.get("/staff/finance/areas/?export=csv")["Content-Type"], "text/csv")
         c.login(username="engineer", password=PW)

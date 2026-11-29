@@ -52,7 +52,7 @@ def quality_checks():
          accounts.filter(id_number__in=dup_ids).order_by("id_number"), [("ID number", "id_number"), ("Account", "account_number"), ("Name", "name")]),
         ("no-ward", "Stands / shops / farms without a ward", "Finance",
          Property.objects.alive().filter(ward__isnull=True), [("Stand", "stand_number"), ("Location", "location"), ("Owner", "account.name")]),
-        ("no-area", "Business stands not linked to a growth point / trading area", "Growth Points",
+        ("no-area", "Business stands not linked to a business centre", "Growth Points",
          Property.objects.alive().exclude(business_name="").filter(area__isnull=True), [("Stand", "stand_number"), ("Business", "business_name"),
                                                                                          ("Location", "location")]),
         ("no-empno", "Staff without an employee number", "Administration",

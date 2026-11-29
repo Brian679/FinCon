@@ -271,7 +271,7 @@ def apply_for_stand(user, *, stand_type, preferred_location="", ward=None, notes
         preferred_location = preferred_location or area.name
         ward = ward or area.ward
     if not preferred_location:
-        raise ValidationError("Choose the area.")
+        raise ValidationError("Choose the business centre.")
     kwargs["area"] = area
     if user.is_client:
         if StandApplication.objects.alive().filter(applicant=user, status__in=[StandApplication.Status.FEE_DUE, StandApplication.Status.RECEIVED,

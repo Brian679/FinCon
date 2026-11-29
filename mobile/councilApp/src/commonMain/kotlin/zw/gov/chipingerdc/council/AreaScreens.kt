@@ -86,23 +86,23 @@ fun AreasScreen(ctx: Ctx) {
             else -> list.sortedByDescending { it.second.owed }
         }
     }
-    AppScreen("Areas overview", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Business Centres – Revenue Compliance", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Kpi("Areas", rows.size.toString(), "${all.shops} shops / stands", CrdcColors.Blue, Modifier.weight(1f))
+                        Kpi("Business centres", rows.size.toString(), "${all.shops} shops / stands", CrdcColors.Blue, Modifier.weight(1f))
                         Kpi("Paid up", all.paid.toString(), if (all.shops > 0) "${all.paid * 100 / all.shops}% of shops" else null, CrdcColors.Success, Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Kpi("Not paid up", all.owing.toString(), "USD ${money(all.owed.toString())} owed", CrdcColors.Danger, Modifier.weight(1f))
                         Kpi("No valid licence", all.noLicence.toString(), "${all.notOnApp} not on the app", CrdcColors.Warning, Modifier.weight(1f))
                     }
-                    ChoicePicker("Sort areas by", listOf("OWED" to "Most money owed first", "PAID" to "Best paid first", "NAME" to "Name"), sort) { sort = it }
+                    ChoicePicker("Sort business centres by", listOf("OWED" to "Most money owed first", "PAID" to "Best paid first", "NAME" to "Name"), sort) { sort = it }
                 }
             }
             item { AreaHeaderRow() }
-            if (rows.isEmpty()) item { Empty("No trading areas.") }
+            if (rows.isEmpty()) item { Empty("No business centres.") }
             items(rows, key = { it.first.id }) { (a, t) -> AreaRow(a, t) { ctx.go(Screen.AreaBoard(a.id)) } }
             item { AreaRow(null, all, null) }
         }
@@ -112,7 +112,7 @@ fun AreasScreen(ctx: Ctx) {
 @Composable
 private fun AreaHeaderRow() {
     Row(Modifier.fillMaxWidth().background(CrdcColors.Darkened).bottomRule(CrdcColors.Border).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Text("AREA", Modifier.weight(2.2f), fontSize = 11.sp, color = CrdcColors.Medium)
+        Text("BUSINESS CENTRE", Modifier.weight(2.2f), fontSize = 11.sp, color = CrdcColors.Medium)
         listOf("SHOPS", "PAID UP", "NOT PAID", "OWED USD").forEach { Text(it, Modifier.weight(1f), fontSize = 11.sp, color = CrdcColors.Medium, textAlign = TextAlign.End) }
     }
 }
@@ -123,7 +123,7 @@ private fun AreaRow(a: TradingArea?, t: AreaTotals, onClick: (() -> Unit)?) {
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier).bottomRule().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(2.2f)) {
-            Text(a?.name ?: "All areas", color = if (a != null) CrdcColors.Blue else CrdcColors.Body, fontSize = 14.sp,
+            Text(a?.name ?: "All business centres", color = if (a != null) CrdcColors.Blue else CrdcColors.Body, fontSize = 14.sp,
                 fontWeight = if (a == null) FontWeight.Bold else FontWeight.Normal)
             if (t.shops > 0) Progress(t.paid * 100 / t.shops)
             if (a != null) listOfNotNull(a.ward?.let { "Ward $it" }, if (t.noLicence > 0) "${t.noLicence} without licence" else null)
@@ -157,7 +157,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
         "UNREG" -> rows.filter { !it.property.registered }
         else -> rows
     }
-    AppScreen(area?.name ?: "Area", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen(area?.name ?: "Business centre", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,7 +197,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
             }
             if (ctx.me.can("reminders.send")) item {
                 SectionCard("Send payment reminders") {
-                    Text(if (selected.isEmpty()) "No stands ticked – reminders go to every stand in this area that owes money or has no valid licence."
+                    Text(if (selected.isEmpty()) "No stands ticked – reminders go to every stand in this business centre that owes money or has no valid licence."
                     else "${selected.size} stand(s) ticked.", fontSize = 12.sp, color = CrdcColors.Muted)
                     Field("Extra line (optional)", extra, { extra = it })
                     sentNote?.let { InfoBox(it, CrdcColors.Success) }

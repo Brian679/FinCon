@@ -162,7 +162,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         line = { it.s("name") to "${it.s("reference")} · ${it.s("point_type_label")} · ${it.s("village")}, ward ${ward(it)}\n${it.s("households_served")} households · serviced ${prettyDate(it.s("last_serviced"))}" },
         tone = { when (it.s("status")) { "WORKING" -> "ACTIVE"; "BROKEN", "DECOM" -> "BROKEN"; else -> "IN_PROGRESS" } }),
     RegisterSpec("available_stands", Entities.AVAILABLE_STANDS, "Stands available", "stand", listOf("stands.view", "stands.manage"), listOf("stands.manage"),
-        listOf(RField("stand_number", "Stand number", required = true), RField("area", "Area (growth point / township)", "area", required = true),
+        listOf(RField("stand_number", "Stand number", required = true), RField("area", "Business centre", "area", required = true),
             RField("stand_type", "Type", "choice", listOf("RES" to "Residential", "COM" to "Commercial", "INST" to "Institutional", "IND" to "Industrial")),
             RField("size_sqm", "Size (m²)", "number"), RField("price", "Price (USD)", "number"),
             RField("status", "Status", "choice", listOf("AVAILABLE" to "Available", "RESERVED" to "Reserved", "SOLD" to "Sold / allocated")),

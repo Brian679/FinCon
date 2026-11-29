@@ -94,7 +94,7 @@ class StandApplication(SyncModel):
     stand_type = models.CharField(max_length=4, choices=StandType.choices, default=StandType.RESIDENTIAL)
     preferred_location = models.CharField(max_length=200)
     area = models.ForeignKey("finance.TradingArea", null=True, blank=True, on_delete=models.SET_NULL, related_name="stand_applications",
-                             help_text="Area with stands available that the applicant chose")
+                             help_text="Business centre with stands available that the applicant chose")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.RECEIVED, db_index=True)
     allocated_stand = models.CharField(max_length=60, blank=True)

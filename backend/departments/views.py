@@ -140,7 +140,7 @@ class StandDetail(GenericDetailView):
     template_name = "departments/stand_detail.html"
     fields = [("Applicant", "applicant_name"), ("National ID", "national_id"), ("Phone", "phone"), ("Stand type", "stand_type"),
               ("Preferred location", "preferred_location"), ("Ward", "ward"), ("Allocated stand", "allocated_stand"),
-              ("Area chosen", "area"), ("Allocated by", "allocated_by"), ("Allocated at", "allocated_at"), ("Waiting-list number", "waiting_position"),
+              ("Business centre chosen", "area"), ("Allocated by", "allocated_by"), ("Allocated at", "allocated_at"), ("Waiting-list number", "waiting_position"),
               ("Waiting-list fee", "fee_bill"), ("Stand price bill", "deposit_bill"), ("Notes", "notes")]
 
     def get_context_data(self, **kwargs):

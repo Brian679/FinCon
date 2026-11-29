@@ -321,7 +321,7 @@ fun StandsScreen(ctx: CCtx) {
             if (list.isEmpty()) item { Empty("No applications.") }
             items(list.sortedByDescending { it.createdAt }, key = { it.id }) { s ->
                 SectionCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}") {
-                    KeyValue("Area", s.areaName.ifBlank { s.preferredLocation })
+                    KeyValue("Business centre", s.areaName.ifBlank { s.preferredLocation })
                     Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
                     when (s.status) {
                         "FEE_DUE" -> if (s.feeBill != null && !paid(s.feeBill))
@@ -353,7 +353,7 @@ fun ApplyStandScreen(ctx: CCtx) {
         ScrollColumn {
             ChoicePicker("Stand type", Choices.standTypes, type) { type = it; area = null }
             if (areas.isEmpty()) Empty("No stands of this type are available right now.")
-            else Picker("Area", areas, area, { it.second }, { area = it })
+            else Picker("Business centre", areas, area, { it.second }, { area = it })
             KeyValue("Waiting-list fee", "USD ${money(fee)}")
             PrimaryButton("Apply", enabled = area != null, onClick = {
                 val id = ctx.sdk.newId()

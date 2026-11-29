@@ -831,25 +831,25 @@ def areas_overview(request):
             "collected": lambda r: -r["collected"]}.get(sort, lambda r: -r["owed"])
     rows.sort(key=keyf)
     if request.GET.get("export") == "csv":
-        log_export(request, "areas overview")
+        log_export(request, "business centres revenue compliance")
         resp = HttpResponse(content_type="text/csv")
-        resp["Content-Disposition"] = 'attachment; filename="areas-overview.csv"'
+        resp["Content-Disposition"] = 'attachment; filename="business-centres.csv"'
         w = SafeCsvWriter(resp)
-        w.writerow(["Area", "Type", "Ward", "Shops / stands", "Paid up", "Not paid up", "Owed (USD)", "No valid licence", "Not on app",
+        w.writerow(["Business centre", "Type", "Ward", "Shops / stands", "Paid up", "Not paid up", "Owed (USD)", "No valid licence", "Not on app",
                     "Paid this year (USD)"])
         for r in rows:
             a = r["area"]
             w.writerow([a.name, a.get_kind_display(), a.ward or "", r["shops"], r["paid"], r["owing"], r["owed"], r["no_licence"], r["not_on_app"],
                         r["collected"]])
         return resp
-    return render(request, "finance/areas_overview.html", {"title": "Areas overview – shops paid & owing", "rows": rows, "total": total,
+    return render(request, "finance/areas_overview.html", {"title": "Business Centres – Revenue Compliance", "rows": rows, "total": total,
                                                            "sort": sort, "q": q, "year": timezone.localdate().year})
 
 
 class AreaList(GenericListView):
     model = TradingArea
     required_caps = ("areas.view", "accounts.manage")
-    title = "Trading areas – shopping centres, growth points, townships, markets"
+    title = "Business Centres Register"
     columns = [("Name", "name"), ("Type", "kind"), ("Ward", "ward"), ("Stands / shops", lambda a: a.properties.alive().count()),
                ("Active", "is_active")]
     search_fields = ["name", "description"]
@@ -1019,7 +1019,7 @@ class ClaimList(GenericListView):
     required_caps = ("claims.review",)
     title = "Stand / shop registration requests from clients"
     columns = [("Ref.", "reference"), ("Date", "created_at"), ("Client", "user"), ("Type", "claim_type"), ("Stand", "stand_number"),
-               ("Area", lambda c: c.area.name if c.area else c.location), ("Business", "business_name"),
+               ("Business centre", lambda c: c.area.name if c.area else c.location), ("Business", "business_name"),
                ("Matched in register", lambda c: str(c.matched_property) if c.matched_property else "No"), ("Status", "status")]
     search_fields = ["reference", "stand_number", "business_name", "user__first_name", "user__last_name", "phone"]
     detail_url_name = "finance:claim"

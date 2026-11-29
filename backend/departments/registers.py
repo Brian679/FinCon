@@ -33,9 +33,9 @@ def _form(model, fields, dates=()):
 
 # key: model, url slug, title, view caps, manage caps, list columns, form fields, date fields, filter field, search
 SPECS = {
-    "available": (AvailableStand, "growth/available-stands", "Stands available for allocation (by area)", ("stands.view", "stands.manage"),
+    "available": (AvailableStand, "growth/available-stands", "Stands Available for Allocation – by Business Centre", ("stands.view", "stands.manage"),
                   ("stands.manage",),
-                  [("Stand", "stand_number"), ("Area", "area"), ("Type", "stand_type"), ("Size (m²)", "size_sqm"), ("Price (USD)", "price"),
+                  [("Stand", "stand_number"), ("Business centre", "area"), ("Type", "stand_type"), ("Size (m²)", "size_sqm"), ("Price (USD)", "price"),
                    ("Reserved for", "application"), ("Status", "status")],
                   ["stand_number", "area", "stand_type", "size_sqm", "price", "status", "notes"], (), "status", ["stand_number", "area__name"]),
     "roads": (Road, "technical/roads", "Road network – construction, rehabilitation & maintenance", ("roads.view", "roads.manage"), ("roads.manage",),
