@@ -682,6 +682,11 @@ def bank_detail(request, pk):
     bank = get_object_or_404(BankAccount.objects.alive(), pk=pk)
     entries = [(r.created_at, f"Receipt {r.number} {r.payer_name}", r.amount, Decimal(0)) for r in bank.receipts.alive().filter(status__in=Receipt.COUNTABLE)]
     entries += [(v.paid_at, f"PV {v.number} {v.payee_name} ({v.payment_reference})", Decimal(0), v.amount) for v in bank.vouchers.alive().filter(status="PAID")]
+    from datetime import datetime, time
+
+    entries += [(timezone.make_aware(datetime.combine(p.paid_on, time(12))), f"Salary {p.payslip.reference} {p.payslip.employee.get_full_name()} "
+                 f"({p.reference or p.get_method_display()})", Decimal(0), p.amount)
+                for p in bank.salary_payments.filter(is_deleted=False).select_related("payslip__employee")]
     entries.sort(key=lambda e: e[0])
     running = bank.opening_balance
     book = []
@@ -755,17 +760,23 @@ def reports(request):
     end = request.GET.get("to") or today.isoformat()
     receipts = Receipt.objects.alive().filter(status__in=Receipt.COUNTABLE, created_at__date__gte=start, created_at__date__lte=end)
     vouchers = PaymentVoucher.objects.alive().filter(status=PaymentVoucher.Status.PAID, paid_at__date__gte=start, paid_at__date__lte=end)
+    from payroll.models import SalaryPayment
+
+    salaries = SalaryPayment.objects.filter(is_deleted=False, paid_on__gte=start, paid_on__lte=end).select_related("payslip__employee")
+    salary_total = salaries.aggregate(t=Sum("amount"))["t"] or 0
     ctx = {
         "title": "Financial reports", "start": start, "end": end,
         "income_total": receipts.aggregate(t=Sum("base_amount"))["t"] or 0,
-        "expense_total": vouchers.aggregate(t=Sum("base_amount"))["t"] or 0,
+        "expense_total": (vouchers.aggregate(t=Sum("base_amount"))["t"] or 0) + salary_total,
+        "salary_total": salary_total,
         "by_head": receipts.values("revenue_head__code", "revenue_head__name").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
         "by_method": receipts.values("method", "currency").annotate(t=Sum("amount"), n=Count("id")).order_by("method"),
         "by_channel": receipts.values("channel").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
         "by_ward": receipts.filter(account__isnull=False).values("account__ward").annotate(t=Sum("base_amount")).order_by("account__ward"),
         "by_cashier": receipts.values("received_by__username").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
         "by_vote": vouchers.values("budget_line__vote_code", "budget_line__description").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
-        "by_category": vouchers.values("category").annotate(t=Sum("base_amount")).order_by("-t"),
+        "by_category": list(vouchers.values("category").annotate(t=Sum("base_amount")).order_by("-t"))
+        + ([{"category": "Salaries & wages (payroll)", "t": salary_total}] if salary_total else []),
         "voided": Receipt.objects.alive().filter(status=Receipt.Status.VOIDED, voided_at__date__gte=start, voided_at__date__lte=end).count(),
     }
     ctx["net"] = ctx["income_total"] - ctx["expense_total"]
@@ -796,6 +807,9 @@ def reports(request):
         for v in vouchers.select_related("budget_line"):
             w.writerow([v.number, timezone.localtime(v.paid_at).strftime("%Y-%m-%d %H:%M"), v.payee_name, v.category,
                         v.budget_line.vote_code if v.budget_line else "", v.currency, v.amount, v.base_amount, v.payment_reference])
+        for p in salaries:
+            w.writerow([p.payslip.reference, p.paid_on.isoformat(), p.payslip.employee.get_full_name(), "SALARIES", "", p.payslip.currency, p.amount,
+                        p.amount, p.reference])
         return resp
     return render(request, "finance/reports.html", ctx)
 

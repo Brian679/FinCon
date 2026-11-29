@@ -23,6 +23,7 @@ ZERO_D = Decimal("0.00")
 
 from .models import (  # noqa: E402
     ApprovalRecord,
+    BankAccount,
     Bill,
     CashUp,
     ClientAccount,
@@ -67,6 +68,14 @@ def users_with_cap(cap, department=None):
     return [u for u in qs if u.has_cap(cap)]
 
 
+def default_bank_account(currency):
+    """The council's main account for a currency: income is credited and salaries are paid from it unless another is chosen."""
+    acc = BankAccount.objects.alive().filter(currency=currency, is_active=True).order_by("opening_date", "name").first()
+    if acc is None:
+        raise ValidationError(f"No active {currency} bank account is set up.")
+    return acc
+
+
 # --------------------------------------------------------------------- revenue
 @transaction.atomic
 def issue_receipt(user, *, revenue_head, amount, payer_name="", account=None, bill=None, currency="USD",
@@ -93,6 +102,10 @@ def issue_receipt(user, *, revenue_head, amount, payer_name="", account=None, bi
     kwargs = {}
     if receipt_id:
         kwargs["id"] = receipt_id
+    if bank_account is None:
+        bank_account = default_bank_account(currency)
+    elif bank_account.currency != currency:
+        raise ValidationError("The bank account currency does not match the receipt currency.")
     receipt = Receipt(
         account=account, bill=bill, payer_name=payer_name or (account.name if account else ""),
         revenue_head=revenue_head, description=description or revenue_head.name, currency=currency,
@@ -730,8 +743,8 @@ def pay_voucher(user, voucher, *, bank_account, payment_reference):
         raise ValidationError("Enter the cheque / RTGS / transaction reference.")
     if bank_account.currency != voucher.currency:
         raise ValidationError("Bank account currency does not match the voucher currency.")
-    if voucher.method != PaymentVoucher.Method.CASH and bank_account.balance() < voucher.amount:
-        raise ValidationError(f"Insufficient funds in {bank_account.name}: balance {bank_account.balance()}.")
+    if bank_account.balance() < voucher.amount:
+        raise ValidationError(f"Insufficient funds in {bank_account.name}: balance {bank_account.balance():,.2f}.")
     voucher.status = PaymentVoucher.Status.PAID
     voucher.bank_account = bank_account
     voucher.payment_reference = payment_reference

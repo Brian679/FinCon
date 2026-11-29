@@ -135,6 +135,13 @@ def pay_payslip(user, payslip, *, amount, method="EFT", reference="", bank_accou
         raise ValidationError(f"Enter an amount between 0.01 and the balance owed ({payslip.balance:,.2f}).")
     if method != "CASH" and not reference:
         raise ValidationError("Enter the bank / transaction reference.")
+    from finance.services import default_bank_account
+
+    bank_account = bank_account or default_bank_account(payslip.currency)
+    if bank_account.currency != payslip.currency:
+        raise ValidationError("The bank account currency does not match the payslip currency.")
+    if bank_account.balance() < amount:
+        raise ValidationError(f"Insufficient funds in {bank_account.name}: balance {bank_account.balance():,.2f}.")
     pay = SalaryPayment.objects.create(payslip=payslip, amount=amount, method=method, reference=reference, bank_account=bank_account, paid_by=user,
                                        created_by=user)
     payslip.amount_paid = (payslip.amount_paid + amount).quantize(Decimal("0.01"))

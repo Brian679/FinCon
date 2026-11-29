@@ -171,7 +171,9 @@ class BankAccount(SyncModel):
         return q2(self.receipts.alive().filter(status__in=Receipt.COUNTABLE).aggregate(t=Sum("amount"))["t"])
 
     def payments_total(self):
-        return q2(self.vouchers.alive().filter(status=PaymentVoucher.Status.PAID).aggregate(t=Sum("amount"))["t"])
+        vouchers = q2(self.vouchers.alive().filter(status=PaymentVoucher.Status.PAID).aggregate(t=Sum("amount"))["t"])
+        salaries = q2(self.salary_payments.filter(is_deleted=False).aggregate(t=Sum("amount"))["t"])
+        return vouchers + salaries
 
     def balance(self):
         return q2(self.opening_balance) + self.receipts_total() - self.payments_total()

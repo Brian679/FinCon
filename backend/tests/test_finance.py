@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import override_settings
 
 from finance import services
-from finance.models import Bill, Property, BudgetLine, Licence, PaymentVoucher, Receipt, Requisition, RequisitionItem, Supplier
+from finance.models import Bill, BudgetLine, Licence, PaymentVoucher, Property, Receipt, Requisition, RequisitionItem, RevenueHead, Supplier
 
 from .base import CouncilTestCase
 
@@ -207,11 +207,31 @@ class ExpenditureTests(CouncilTestCase):
             services.decide_voucher(self.user("ceo"), v, True)
 
     def test_cannot_pay_more_than_bank_balance(self):
+        self.fund_bank(-self.usd_bank.balance() + self.usd_bank.opening_balance + Decimal("50"))   # leave USD 50 in the account
         v = self._voucher("100")
         services.decide_voucher(self.user("ceo"), v, True)
         services.decide_voucher(self.user("treasurer"), v, True)
         with self.assertRaises(ValidationError):
             services.pay_voucher(self.user("exp.clerk"), v, bank_account=self.usd_bank, payment_reference="X")
+
+    def test_money_in_and_out_reaches_the_bank_balance(self):
+        """Receipts credit the main account; paid vouchers and salaries debit it."""
+        from payroll import services as pr
+        from payroll.models import Payslip
+
+        start = self.usd_bank.balance()
+        r = services.issue_receipt(self.user("cashier"), revenue_head=RevenueHead.objects.get(code="MARKET"), amount=Decimal("40"), payer_name="Walk-in")
+        self.assertEqual(r.bank_account, self.usd_bank)
+        self.assertEqual(self.usd_bank.balance(), start + Decimal("40"))
+        slip = Payslip.objects.filter(status__in=["APPROVED", "PART"]).exclude(employee__username="exp.clerk").first()
+        if slip is None:
+            y, m = 2031, 5
+            pr.run_payroll(self.user("accountant"), y, m)
+            pr.approve_payroll(self.user("treasurer"), y, m)
+            slip = Payslip.objects.filter(year=y, month=m).exclude(employee__username="exp.clerk").first()
+        before = self.usd_bank.balance()
+        pr.pay_payslip(self.user("exp.clerk"), slip, amount=Decimal("10"), method="EFT", reference="SAL-1")
+        self.assertEqual(self.usd_bank.balance(), before - Decimal("10"))
 
     def test_blacklisted_supplier_blocked(self):
         s = Supplier.objects.first()

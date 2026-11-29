@@ -193,6 +193,11 @@ class Command(BaseCommand):
 
     def _demo(self, User):
         pwd = "Chipinge@2026"
+        # demo: the main accounts carry the balance brought forward at the start of the financial year
+        from datetime import date
+
+        BankAccount.objects.filter(currency="USD").update(opening_balance=185000, opening_date=date(timezone.localdate().year, 1, 1))
+        BankAccount.objects.filter(currency="ZWG").update(opening_balance=640000, opening_date=date(timezone.localdate().year, 1, 1))
         n = 1000
         for username, first, last, role in DEMO_STAFF:
             n += 1
