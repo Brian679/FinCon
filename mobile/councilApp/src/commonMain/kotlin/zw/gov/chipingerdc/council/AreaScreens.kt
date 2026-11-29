@@ -102,7 +102,7 @@ fun AreasScreen(ctx: Ctx) {
                 }
             }
             item { AreaHeaderRow() }
-            if (rows.isEmpty()) item { Empty("No trading areas synced.") }
+            if (rows.isEmpty()) item { Empty("No trading areas.") }
             items(rows, key = { it.first.id }) { (a, t) -> AreaRow(a, t) { ctx.go(Screen.AreaBoard(a.id)) } }
             item { AreaRow(null, all, null) }
         }
@@ -234,7 +234,7 @@ fun ClaimsScreen(ctx: Ctx) {
 fun ClaimDetailScreen(ctx: Ctx, id: String) {
     val c by ctx.sdk.observeOne(Entities.CLAIMS, id, AccountClaim.serializer()).collectAsState(initial = null)
     AppScreen("Stand claim", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val cl = c ?: return@AppScreen Empty("Not found")
+        val cl = c ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(cl.reference) {
                 KeyValue("Client", cl.userName)
@@ -256,7 +256,7 @@ fun ClaimDetailScreen(ctx: Ctx, id: String) {
                 }
                 ActionPanel("Verify & decide", listOf(FieldSpec("monthly_rates", "Monthly rates for a new stand (USD)", "number"),
                     FieldSpec("note", "Note to client", "multiline")), buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.CLAIMS, cl.id, "Decision queued")
+                    ctx.sdk.markPending(Entities.CLAIMS, cl.id, "Pending synchronisation")
                     ctx.sdk.enqueue("claim.decide", "Stand claim ${cl.reference}", Entities.CLAIMS, cl.id) {
                         put("claim", cl.id); put("approve", action != "reject"); put("create_account", action == "create")
                         put("note", v["note"] ?: ""); v["monthly_rates"]?.takeIf { it.isNotBlank() }?.let { put("monthly_rates", it) }

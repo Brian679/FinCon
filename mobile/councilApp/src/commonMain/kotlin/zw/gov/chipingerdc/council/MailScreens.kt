@@ -54,7 +54,7 @@ import zw.gov.chipingerdc.shared.ui.StatusChip
 import zw.gov.chipingerdc.shared.ui.bottomRule
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
-private const val OFFLINE = "No connection. Try again when you are online."
+private const val OFFLINE = "No connection. Please try again when online."
 
 val FILE_KINDS = listOf("SCAN" to "Scanned letter", "QUOTE" to "Quotation", "INVOICE" to "Invoice", "DELIVERY" to "Delivery note",
     "EVIDENCE" to "Supporting document", "PHOTO" to "Photo", "OTHER" to "Other")
@@ -159,7 +159,7 @@ fun InTrayScreen(ctx: Ctx) {
     AppScreen("Incoming mail", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (ctx.me.can("correspondence.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
         ListScreen {
-            if (mine.isEmpty()) item { Empty("No letters waiting for you.") }
+            if (mine.isEmpty()) item { Empty("No incoming mail.") }
             items(mine, key = { it.id }) { c ->
                 RowCard(c.subject, "${c.reference} · from ${c.sender} · received ${prettyDate(c.dateReceived)}" +
                     (if (c.receivedByName.isNotBlank()) " by ${c.receivedByName}" else "") + (if (c.attachments.isNotEmpty()) " · scan attached" else "") +
@@ -180,7 +180,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
     val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
     val me = ctx.me
     AppScreen("Letter", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val c = cc ?: return@AppScreen Empty("Not found")
+        val c = cc ?: return@AppScreen Empty("Record not found.")
         val canRoute = c.localNote == null && c.status in OPEN_LETTER &&
             (c.addressedTo == me.id || c.assignedTo == me.id || me.can("correspondence.manage") || me.isCeo || (me.isHead && c.department == me.department))
         ScrollColumn {
@@ -202,7 +202,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
             FilesCard(ctx.sdk, "correspondence", c.id, c.attachments, c.localNote == null && me.can("correspondence.manage"), "SCAN", "Scanned letter", "Add a page")
             if (c.taskAssignedTo == me.id && c.taskStatus in listOf("OPEN", "IN_PROGRESS") && c.localNote == null && c.task != null)
                 ActionPanel("Your task ${c.taskReference ?: ""}", listOf(FieldSpec("comment", "What was done", "multiline")), listOf("done" to "Mark as done")) { _, v ->
-                    ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Task marked done – queued")
+                    ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Pending synchronisation")
                     ctx.sdk.enqueue("task.update", "Task ${c.taskReference} done", Entities.TASKS, c.task!!) {
                         put("task", c.task!!); put("progress", 100); put("status", "DONE"); put("comment", v["comment"] ?: "")
                     }
@@ -241,8 +241,8 @@ fun IncomingLetterScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("sender", sender); put("subject", subject)
                     put("department", target?.department ?: "EXEC"); put("addressed_to_name", target?.fullName ?: "")
-                    put("status", "RECEIVED"); put("status_label", "Waiting to send"); put("date_received", ctx.sdk.nowIso().take(10))
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved – sent when you are online")
+                    put("status", "RECEIVED"); put("status_label", "Pending synchronisation"); put("date_received", ctx.sdk.nowIso().take(10))
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("correspondence.create", "Letter from $sender", Entities.CORRESPONDENCE, id, optimistic) {
                     put("id", id); put("sender", sender); put("sender_contact", contact); put("subject", subject)
@@ -280,7 +280,7 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                     m.localNote?.let { InfoBox(it) }
                     if (m.status == "NEW" && m.localNote == null && (m.forUser == ctx.me.id || !ctx.me.can("calls.log")))
                         SecondaryButton("Done – called back", {
-                            ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Done – queued")
+                            ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Pending synchronisation")
                             ctx.sdk.enqueue("phone_message.done", "Phone message ${m.callerName}", Entities.PHONE_MESSAGES, m.id) { put("id", m.id); put("note", "Called back") }
                         })
                 }
@@ -315,8 +315,8 @@ fun NewPhoneMessageScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("caller_name", caller); put("caller_phone", phone); put("message", message); put("call_back", callBack)
                     put("for_user_name", target?.fullName ?: ""); put("for_department_label", Choices.departments.firstOrNull { it.first == forDept }?.second ?: "")
-                    put("taken_by_name", ctx.me.fullName); put("status", "NEW"); put("status_label", "Waiting to send"); put("created_at", ctx.sdk.nowIso())
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved – passed on when you are online")
+                    put("taken_by_name", ctx.me.fullName); put("status", "NEW"); put("status_label", "Pending synchronisation"); put("created_at", ctx.sdk.nowIso())
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("phone_message.create", "Phone message from $caller", Entities.PHONE_MESSAGES, id, optimistic) {
                     put("id", id); put("caller_name", caller); put("caller_phone", phone); put("message", message); put("call_back", callBack)
@@ -339,7 +339,7 @@ fun LetterActionScreen(ctx: Ctx, id: String, @Suppress("UNUSED_PARAMETER") actio
     var due by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     AppScreen("Give task", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val c = cc ?: return@AppScreen Empty("Not found")
+        val c = cc ?: return@AppScreen Empty("Record not found.")
         if (what.isBlank()) what = c.subject
         ScrollColumn {
             SectionCard(c.reference) {
@@ -351,7 +351,7 @@ fun LetterActionScreen(ctx: Ctx, id: String, @Suppress("UNUSED_PARAMETER") actio
             Field("Due date (YYYY-MM-DD)", due, { due = it })
             Field("Instructions", note, { note = it }, singleLine = false, minLines = 3)
             PrimaryButton("Give task", enabled = toUser.isNotBlank(), onClick = {
-                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Task queued")
+                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Pending synchronisation")
                 ctx.sdk.enqueue("letter.route", "Letter ${c.reference}: task", Entities.CORRESPONDENCE, c.id) {
                     put("id", c.id); put("action", "task"); put("to_user", toUser); put("title", what); put("note", note)
                     if (due.isNotBlank()) put("due_date", due)

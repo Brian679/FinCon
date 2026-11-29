@@ -113,8 +113,8 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                     put("id", id); put("number", "(pending sync)"); put("payer_name", payerName); put("account", account?.id)
                     put("account_number", account?.accountNumber); put("revenue_head", head!!.id); put("revenue_head_name", head!!.name)
                     put("currency", currency); put("amount", amount); put("method", method); put("reference", reference)
-                    put("status", "VALID"); put("status_label", "Pending sync"); put("created_at", now); put("updated_at", now)
-                    put("received_by", ctx.me.id); put("local_note", "Captured offline – receipt number issued on sync")
+                    put("status", "VALID"); put("status_label", "Pending synchronisation"); put("created_at", now); put("updated_at", now)
+                    put("received_by", ctx.me.id); put("local_note", "Saved offline – pending synchronisation")
                 }
                 sdk.enqueue("receipt.create", "Receipt $currency $amount – $payerName", Entities.RECEIPTS, id, optimistic) {
                     put("id", id); put("account", account?.id); put("bill", bill?.id); put("payer_name", payerName)
@@ -135,7 +135,7 @@ fun ReceiptsScreen(ctx: Ctx) {
     AppScreen("Receipts", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         Field("Search", q, { q = it }, Modifier.padding(12.dp))
         ListScreen {
-            if (list.isEmpty()) item { Empty("No receipts on this phone yet.") }
+            if (list.isEmpty()) item { Empty("No receipts.") }
             items(list, key = { it.id }) { r ->
                 RowCard(r.number, "${r.payerName} · ${r.revenueHeadName}\n${prettyDate(r.createdAt)} · ${r.methodLabel.ifBlank { r.method }}",
                     "${r.currency} ${money(r.amount)}", r.statusLabel.ifBlank { r.status }, r.status, r.localNote) { ctx.go(Screen.ReceiptDetail(r.id)) }
@@ -149,7 +149,7 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
     val r by ctx.sdk.observeOne(Entities.RECEIPTS, id, Receipt.serializer()).collectAsState(initial = null)
     var reason by remember { mutableStateOf("") }
     AppScreen("Receipt", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val rc = r ?: return@AppScreen Empty("Not found")
+        val rc = r ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("CHIPINGE RURAL DISTRICT COUNCIL – OFFICIAL RECEIPT") {
                 KeyValue("Receipt no.", rc.number)
@@ -168,7 +168,7 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
                 SectionCard("Request void") {
                     Field("Reason", reason, { reason = it })
                     PrimaryButton("Request void", enabled = reason.isNotBlank(), color = CrdcColors.Danger, onClick = {
-                        ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Void request queued")
+                        ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Pending synchronisation")
                         ctx.sdk.enqueue("receipt.void_request", "Void ${rc.number}", Entities.RECEIPTS, rc.id) { put("receipt", rc.id); put("reason", reason) }
                     })
                 }
@@ -176,7 +176,7 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
             if (rc.status == "VOID_REQ" && rc.localNote == null && ctx.me.can("receipt.void_approve") && rc.voidRequestedBy != ctx.me.id && rc.receivedBy != ctx.me.id) {
                 InfoBox("Void requested: ${rc.voidReason}", CrdcColors.Warning)
                 DecisionPanel("Void decision", "Approve void") { ok, comment ->
-                    ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Void decision queued")
+                    ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Pending synchronisation")
                     ctx.sdk.enqueue("receipt.void_decide", "Void decision ${rc.number}", Entities.RECEIPTS, rc.id) {
                         put("receipt", rc.id); put("approve", ok); put("comment", comment)
                     }
@@ -211,7 +211,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
     val receipts by sdk.observe(Entities.RECEIPTS, Receipt.serializer()).collectAsState(initial = emptyList())
     val props by sdk.observe(Entities.PROPERTIES, Property.serializer()).collectAsState(initial = emptyList())
     AppScreen("Account", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val acc = a ?: return@AppScreen Empty("Not found")
+        val acc = a ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(acc.name) {
                 KeyValue("Account no.", acc.accountNumber)
@@ -270,7 +270,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
     var notes by remember { mutableStateOf("") }
     var fee by remember { mutableStateOf("") }
     AppScreen("Licence", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val lic = l ?: return@AppScreen Empty("Not found")
+        val lic = l ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${lic.licenceTypeLabel} – ${lic.number}") {
                 KeyValue("Business", lic.businessName)
@@ -303,7 +303,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
                 "Approval" -> {
                     Field("Licence fee (USD) – leave blank for default ${lic.fee}", fee, { fee = it }, number = true)
                     DecisionPanel("Licence decision") { ok, comment ->
-                        ctx.sdk.markPending(Entities.LICENCES, lic.id, "Decision queued")
+                        ctx.sdk.markPending(Entities.LICENCES, lic.id, "Pending synchronisation")
                         ctx.sdk.enqueue("licence.decide", "Licence ${lic.number} decision", Entities.LICENCES, lic.id) {
                             put("licence", lic.id); put("approve", ok); put("comment", comment); if (fee.isNotBlank()) put("fee", fee)
                         }
@@ -316,7 +316,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
 }
 
 private fun inspect(ctx: Ctx, lic: Licence, passed: Boolean, notes: String) {
-    ctx.sdk.markPending(Entities.LICENCES, lic.id, "Inspection result queued")
+    ctx.sdk.markPending(Entities.LICENCES, lic.id, "Pending synchronisation")
     ctx.sdk.enqueue("licence.inspect", "Inspection ${lic.number}", Entities.LICENCES, lic.id) {
         put("licence", lic.id); put("passed", passed); put("notes", notes)
     }
@@ -329,11 +329,11 @@ fun ApprovalsScreen(ctx: Ctx) {
     var leaveOpen by remember { mutableStateOf<String?>(null) }
     AppScreen("Waiting for my action", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            if (approvals.isEmpty()) item { Empty("Nothing waiting for you.") }
+            if (approvals.isEmpty()) item { Empty("No items pending your action.") }
             items(approvals, key = { it.kind + it.ref + it.text }) { a ->
                 if (a.leave != null && leaveOpen == a.leave.id) {
                     DecisionPanel("Leave: ${a.leave.employeeName} – ${a.text}") { ok, comment ->
-                        ctx.sdk.markPending(Entities.LEAVE, a.leave.id, "Decision queued")
+                        ctx.sdk.markPending(Entities.LEAVE, a.leave.id, "Pending synchronisation")
                         ctx.sdk.enqueue("leave.decide", "Leave decision ${a.leave.employeeName}", Entities.LEAVE, a.leave.id) {
                             put("leave", a.leave.id); put("approve", ok); put("comment", comment)
                         }
@@ -354,7 +354,7 @@ fun ApprovalsScreen(ctx: Ctx) {
 fun VoucherDetailScreen(ctx: Ctx, id: String) {
     val v by ctx.sdk.observeOne(Entities.VOUCHERS, id, Voucher.serializer()).collectAsState(initial = null)
     AppScreen("Payment voucher", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val pv = v ?: return@AppScreen Empty("Not found")
+        val pv = v ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(pv.number) {
                 KeyValue("Payee", pv.payeeName)
@@ -373,7 +373,7 @@ fun VoucherDetailScreen(ctx: Ctx, id: String) {
             }
             voucherStage(ctx.me, pv)?.let { stage ->
                 DecisionPanel("Your decision: $stage") { ok, comment ->
-                    ctx.sdk.markPending(Entities.VOUCHERS, pv.id, "Decision queued")
+                    ctx.sdk.markPending(Entities.VOUCHERS, pv.id, "Pending synchronisation")
                     ctx.sdk.enqueue("voucher.decide", "Voucher ${pv.number}: ${if (ok) "approve" else "reject"}", Entities.VOUCHERS, pv.id) {
                         put("voucher", pv.id); put("approve", ok); put("comment", comment)
                     }

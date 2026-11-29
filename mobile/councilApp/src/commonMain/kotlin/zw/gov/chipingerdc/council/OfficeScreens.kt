@@ -99,7 +99,7 @@ fun VoucherPayPanel(ctx: Ctx, v: Voucher) {
         FieldSpec("bank", "Pay from", "choice", usable.map { it.id to "${it.name} · balance ${it.currency} ${money(it.balance)}" }),
         FieldSpec("ref", "Cheque / RTGS / transaction reference"),
     ), listOf("pay" to "Record payment")) { _, vals ->
-        ctx.sdk.markPending(Entities.VOUCHERS, v.id, "Payment queued")
+        ctx.sdk.markPending(Entities.VOUCHERS, v.id, "Pending synchronisation")
         ctx.sdk.enqueue("voucher.pay", "Pay ${v.number}", Entities.VOUCHERS, v.id) {
             put("voucher", v.id); put("bank_account", vals["bank"] ?: ""); put("payment_reference", vals["ref"] ?: "")
         }
@@ -141,9 +141,9 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("payee_name", supplier?.name ?: payee); put("description", description)
-                    put("amount", amount); put("currency", currency); put("status", "PREPARED"); put("status_label", "Pending sync")
+                    put("amount", amount); put("currency", currency); put("status", "PREPARED"); put("status_label", "Pending synchronisation")
                     put("category_label", Choices.voucherCategories.first { it.first == category }.second); put("prepared_by", ctx.me.id)
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved – sent to the Accountant on sync")
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("voucher.prepare", "Voucher: ${supplier?.name ?: payee}", Entities.VOUCHERS, id, optimistic) {
                     put("id", id); put("category", category); put("description", description); put("amount", amount); put("currency", currency)
@@ -172,7 +172,7 @@ fun CashUpsScreen(ctx: Ctx) {
                     ChoicePicker("Currency", Choices.currencies, currency) { currency = it }
                     Field("Cash counted", declared, { declared = it }, number = true)
                     Field("Notes (optional)", notes, { notes = it })
-                    if (sent) Message("Cash-up queued – the Accountant verifies it.", MessageKind.SUCCESS)
+                    if (sent) Message("Cash-up submitted.", MessageKind.SUCCESS)
                     PrimaryButton("Submit cash-up", enabled = (declared.toDoubleOrNull() ?: -1.0) >= 0, onClick = {
                         ctx.sdk.enqueue("cashup.submit", "Cash-up $currency $declared") {
                             put("currency", currency); put("declared_cash", declared); put("notes", notes)
@@ -190,7 +190,7 @@ fun CashUpsScreen(ctx: Ctx) {
                 if (c.status == "SUBMITTED" && ctx.me.can("cashup.verify") && c.cashierId != ctx.me.id && c.localNote == null) {
                     ActionPanel("Verify cash-up of ${c.cashierName}", listOf(FieldSpec("notes", "Notes")), listOf("ok" to "Verify – cash agrees",
                         "reject" to "Query the variance")) { a, vals ->
-                        ctx.sdk.markPending(Entities.CASHUPS, c.id, "Decision queued")
+                        ctx.sdk.markPending(Entities.CASHUPS, c.id, "Pending synchronisation")
                         ctx.sdk.enqueue("cashup.verify", "Cash-up ${c.cashierName}", Entities.CASHUPS, c.id) {
                             put("cashup", c.id); put("ok", a == "ok"); put("notes", vals["notes"] ?: "")
                         }
@@ -229,7 +229,7 @@ fun requisitionReady(r: Requisition) = r.status == "APPROVED"
 fun OrderDetailScreen(ctx: Ctx, id: String) {
     val po by ctx.sdk.observeOne(Entities.PURCHASE_ORDERS, id, PurchaseOrder.serializer()).collectAsState(initial = null)
     AppScreen("Purchase order", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val o = po ?: return@AppScreen Empty("Not found")
+        val o = po ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(o.number) {
                 KeyValue("Supplier", o.supplierName)
@@ -244,7 +244,7 @@ fun OrderDetailScreen(ctx: Ctx, id: String) {
             if (o.status == "ISSUED" && ctx.me.can("procurement.order", "voucher.prepare") && o.localNote == null) {
                 ActionPanel("Goods / services received", listOf(FieldSpec("notes", "What was delivered (GRV notes)", "multiline")),
                     listOf("receive" to "Confirm received")) { _, v ->
-                    ctx.sdk.markPending(Entities.PURCHASE_ORDERS, o.id, "Receipt of goods queued")
+                    ctx.sdk.markPending(Entities.PURCHASE_ORDERS, o.id, "Pending synchronisation")
                     ctx.sdk.enqueue("po.receive", "Goods received ${o.number}", Entities.PURCHASE_ORDERS, o.id) { put("po", o.id); put("notes", v["notes"] ?: "") }
                 }
             }
@@ -263,7 +263,7 @@ fun IssueOrderPanel(ctx: Ctx, r: Requisition) {
         FieldSpec("amount", "Order amount (blank = approved total ${money(r.total)})", "number"),
         FieldSpec("delivery", "Expected delivery (YYYY-MM-DD)"), FieldSpec("notes", "Notes", "multiline"),
     ), listOf("order" to "Issue order")) { _, v ->
-        ctx.sdk.markPending(Entities.REQUISITIONS, r.id, "Purchase order queued")
+        ctx.sdk.markPending(Entities.REQUISITIONS, r.id, "Pending synchronisation")
         ctx.sdk.enqueue("po.create", "Order for ${r.number}", Entities.PURCHASE_ORDERS) {
             put("requisition", r.id); put("supplier", v["supplier"] ?: ""); v["amount"]?.takeIf { it.isNotBlank() }?.let { put("amount", it) }
             v["delivery"]?.takeIf { it.isNotBlank() }?.let { put("expected_delivery", it) }; put("notes", v["notes"] ?: "")
@@ -294,7 +294,7 @@ fun CorrespondenceScreen(ctx: Ctx) {
 fun CorrespondenceDetailScreen(ctx: Ctx, id: String) {
     val cc by ctx.sdk.observeOne(Entities.CORRESPONDENCE, id, Correspondence.serializer()).collectAsState(initial = null)
     AppScreen("Letter", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val c = cc ?: return@AppScreen Empty("Not found")
+        val c = cc ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(c.reference) {
                 KeyValue("From", "${c.sender} ${c.senderContact}")
@@ -310,7 +310,7 @@ fun CorrespondenceDetailScreen(ctx: Ctx, id: String) {
             }
             if (c.localNote == null) ActionPanel("Update", listOf(FieldSpec("status", "Status", "choice", Choices.correspondenceStatuses, c.status),
                 FieldSpec("summary", "Response summary", "multiline", initial = c.responseSummary)), listOf("save" to "Save")) { _, v ->
-                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Update queued")
+                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Pending synchronisation")
                 ctx.sdk.enqueue("correspondence.update", "Letter ${c.reference}", Entities.CORRESPONDENCE, c.id) {
                     put("id", c.id); put("status", v["status"] ?: ""); put("response_summary", v["summary"] ?: "")
                 }
@@ -337,8 +337,8 @@ fun NewCorrespondenceScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("sender", sender); put("subject", subject); put("department", dept)
-                    put("department_label", Choices.departments.first { it.first == dept }.second); put("status", "RECEIVED"); put("status_label", "Pending sync")
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved – registered on sync")
+                    put("department_label", Choices.departments.first { it.first == dept }.second); put("status", "RECEIVED"); put("status_label", "Pending synchronisation")
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("correspondence.create", "Letter from $sender", Entities.CORRESPONDENCE, id, optimistic) {
                     put("id", id); put("sender", sender); put("sender_contact", contact); put("subject", subject); put("department", dept); put("file_reference", fileRef)
@@ -381,7 +381,7 @@ private fun OnlineScreen(ctx: Ctx, title: String, path: String, content: @Compos
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             error?.let {
-                Message("This report is worked out by the council server and needs a connection. $it", MessageKind.WARNING)
+                Message("Report unavailable offline. $it", MessageKind.WARNING)
                 SecondaryButton("Try again", { reload++ })
             }
             data?.let { d -> if (d["detail"] != null) Message(d.str("detail"), MessageKind.ERROR) else content(d) } ?: if (error == null) Text("Loading…") else Unit

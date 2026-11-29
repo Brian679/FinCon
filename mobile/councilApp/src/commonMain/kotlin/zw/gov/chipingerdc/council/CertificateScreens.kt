@@ -51,7 +51,7 @@ fun CertificatesToIssueScreen(ctx: Ctx) {
 fun CertificateDetailScreen(ctx: Ctx, id: String) {
     val cert by ctx.sdk.observeOne(Entities.CERTIFICATES, id, Certificate.serializer()).collectAsState(initial = null)
     AppScreen("Letter / certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val c = cert ?: return@AppScreen Empty("Not found")
+        val c = cert ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${c.reference} – ${c.kindLabel}") {
                 KeyValue("Applicant", c.applicantName); KeyValue("National ID", c.nationalId); KeyValue("Phone", c.phone)
@@ -73,7 +73,7 @@ fun CertificateDetailScreen(ctx: Ctx, id: String) {
             if (c.status == "PROCESSING" && ctx.me.can("certificates.issue")) {
                 ActionPanel("Issue or reject", listOf(FieldSpec("note", "Note (required to reject)", "multiline")),
                     listOf("issue" to "Issue", "reject" to "Reject")) { action, v ->
-                    ctx.sdk.markPending(Entities.CERTIFICATES, c.id, "Decision queued")
+                    ctx.sdk.markPending(Entities.CERTIFICATES, c.id, "Pending synchronisation")
                     ctx.sdk.enqueue("certificate.action", "${c.reference}: $action", Entities.CERTIFICATES, c.id) {
                         put("certificate", c.id); put("action", action); put("note", v["note"] ?: "")
                     }

@@ -167,7 +167,7 @@ class InternTests(CouncilTestCase):
 
 class ExpenditureTests(CouncilTestCase):
     def _voucher(self, amount):
-        return services.prepare_voucher(self.user("exp.clerk"), supplier=Supplier.objects.first(), description="Stationery",
+        return services.prepare_voucher(self.user("accountant"), supplier=Supplier.objects.first(), description="Stationery",
                                         amount=Decimal(amount), budget_line=BudgetLine.objects.get(vote_code="E-210"), department="ADMIN")
 
     def test_small_voucher_workflow(self):
@@ -248,7 +248,7 @@ class ProcurementTests(CouncilTestCase):
         po = services.raise_purchase_order(self.user("procurement"), req, Supplier.objects.get(name__startswith="Eastern"))
         self.assertEqual(po.amount, Decimal("200.00"))
         services.receive_goods(self.user("procurement"), po)
-        v = services.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Gravel", amount=po.amount)
+        v = services.prepare_voucher(self.user("accountant"), purchase_order=po, description="Gravel", amount=po.amount)
         self.assertEqual(v.budget_line.vote_code, "E-600")
 
     def test_budget_check_blocks_overspend(self):

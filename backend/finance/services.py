@@ -621,6 +621,14 @@ def prepare_voucher(user, **data):
     if po is not None:
         if po.status != PurchaseOrder.Status.DELIVERED:
             raise ValidationError("Goods/services must be received before payment.")
+        if po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).exists():
+            raise ValidationError(f"Purchase order {po.number} already has a payment voucher.")
+        if data.get("supplier") is not None and data["supplier"].pk != po.supplier_id:
+            raise ValidationError("The payee must be the supplier on the purchase order.")
+        if data.get("amount") is not None and Decimal(str(data["amount"])) > po.amount:
+            raise ValidationError(f"The voucher cannot exceed the purchase order amount ({po.currency} {po.amount}).")
+        data.setdefault("amount", po.amount)
+        data["currency"] = po.currency
         data.setdefault("supplier", po.supplier)
         data.setdefault("budget_line", po.requisition.budget_line)
         data.setdefault("department", po.requisition.department)
@@ -697,6 +705,8 @@ def pay_voucher(user, voucher, *, bank_account, payment_reference):
     _require(user, "voucher.pay")
     if voucher.funds_requests.filter(requested_by=user).exists():
         raise PermissionDenied("Segregation of duties: you cannot release a payment for your own request.")
+    if voucher.prepared_by_id == user.pk:
+        raise PermissionDenied("Segregation of duties: you cannot release payment of a voucher you prepared.")
     if not voucher.is_ready_for_payment:
         raise ValidationError("This voucher has not been fully approved.")
     if not payment_reference:

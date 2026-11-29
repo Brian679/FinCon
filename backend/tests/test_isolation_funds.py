@@ -146,7 +146,7 @@ class FundsRequestFlowTests(CouncilTestCase):
         self.assertEqual(req.status, FundsRequest.Status.PENDING_PAYMENT)
         self.assertTrue(Notification.objects.filter(recipient=officer, title__contains="fully approved").exists())
         # payment: voucher prepared, checked, approved again by Treasurer, paid
-        v = fr.prepare_payment(self.user("exp.clerk"), req)
+        v = fr.prepare_payment(self.user("accountant"), req)
         req.refresh_from_db()
         self.assertEqual(req.status, FundsRequest.Status.PAYMENT_PROCESSING)
         self.assertIn("CEO", fr.where_now(req))
@@ -453,7 +453,7 @@ class AppParityTests(CouncilTestCase):
 
         self.fund_bank()
         sup = Supplier.objects.filter(status="ACTIVE").first()
-        r = self.push(self.api("exp.clerk"), "voucher.prepare", {"supplier": str(sup.pk), "description": "Stationery", "amount": "120",
+        r = self.push(self.api("accountant"), "voucher.prepare", {"supplier": str(sup.pk), "description": "Stationery", "amount": "120",
                                                                   "department": "ADMIN", "category": "SUPPLIER"})
         self.assertEqual(r["status"], "applied", r)
         vid = r["record"]["id"]

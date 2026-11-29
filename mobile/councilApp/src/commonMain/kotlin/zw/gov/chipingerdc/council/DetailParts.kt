@@ -68,7 +68,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
     val me = ctx.me
     val rr by ctx.sdk.observeOne(Entities.FUNDS_REQUESTS, id, FundsRequest.serializer()).collectAsState(initial = null)
     AppScreen("Request for funds", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val r = rr ?: return@AppScreen Empty("Not found")
+        val r = rr ?: return@AppScreen Empty("Record not found.")
         val mine = r.requestedBy == me.id
         ScrollColumn {
             SectionCard(r.reference) {
@@ -85,7 +85,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
             if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
             if (mine && r.status in listOf("RETURNED", "DRAFT")) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
-                enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Submission queued") })
+                enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Pending synchronisation") })
             SectionCard("Open") {
                 if (r.isOpen && r.status != "P_CONF") OpenRow("Track request") { ctx.go(Screen.FundsPart(r.id, "track")) }
                 OpenRow("Details & items", "${r.lines.size} item(s)") { ctx.go(Screen.FundsPart(r.id, "details")) }
@@ -95,7 +95,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             if (r.isOpen && r.status != "P_CONF" && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department)))
                 SecondaryButton("Send reminder", { ctx.go(Screen.FundsPart(r.id, "remind")) })
             if (mine && r.status in listOf("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED"))
-                SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Withdrawal queued") })
+                SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Pending synchronisation") })
         }
     }
 }
@@ -109,7 +109,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
         "decide" -> "Approval"; "pay" -> "Prepare payment voucher"; "confirm" -> "Confirm purchase"; "remind" -> "Send reminder"; else -> "Request"
     }
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val r = rr ?: return@AppScreen Empty("Not found")
+        val r = rr ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             Text("${r.reference} · ${r.title} · ${r.currency} ${money(r.total)}", fontSize = 13.sp, color = CrdcColors.Muted)
             when (part) {
@@ -147,24 +147,24 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                 "decide" -> fundsStage(me, r)?.let { stage ->
                     ActionPanel(stage, listOf(FieldSpec("comment", "Comment", "multiline")),
                         listOf("approve" to "Approve", "return" to "Return for amendment", "reject" to "Decline")) { a, v ->
-                        funds(ctx, r, a, v["comment"] ?: "", "Decision queued: $a"); ctx.back()
+                        funds(ctx, r, a, v["comment"] ?: "", "Pending synchronisation"); ctx.back()
                     }
-                } ?: Empty("Nothing waiting for you.")
+                } ?: Empty("No items pending your action.")
                 "pay" -> if (canPreparePayment(me, r)) ActionPanel("Payment voucher",
                     listOf(FieldSpec("method", "Payment method", "choice", Choices.fundsPayment, r.paymentMethod)), listOf("pay" to "Prepare payment voucher")) { _, v ->
-                    ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Payment voucher queued")
+                    ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Pending synchronisation")
                     ctx.sdk.enqueue("funds.action", "${r.reference}: prepare payment", Entities.FUNDS_REQUESTS, r.id) {
                         put("id", r.id); put("action", "pay"); put("method", v["method"] ?: r.paymentMethod)
                     }
                     ctx.back()
-                } else Empty("Nothing to do.")
+                } else Empty("No action required.")
                 "confirm" -> if (canConfirm(me, r)) {
                     FilesCard(ctx.sdk, "funds", r.id, r.attachments, true, "INVOICE")
                     ActionPanel("Confirm the purchase", listOf(FieldSpec("comment", "Note (e.g. 400 litres delivered to the depot)")),
-                        listOf("confirm" to "Confirm purchase")) { _, v -> funds(ctx, r, "confirm", v["comment"] ?: "", "Confirmation queued"); ctx.back() }
-                } else Empty("Nothing to confirm.")
+                        listOf("confirm" to "Confirm purchase")) { _, v -> funds(ctx, r, "confirm", v["comment"] ?: "", "Pending synchronisation"); ctx.back() }
+                } else Empty("No action required.")
                 "remind" -> ActionPanel("Reminder", listOf(FieldSpec("comment", "Message (optional)")), listOf("remind" to "Send reminder")) { _, v ->
-                    funds(ctx, r, "remind", v["comment"] ?: "", "Reminder queued"); ctx.back()
+                    funds(ctx, r, "remind", v["comment"] ?: "", "Pending synchronisation"); ctx.back()
                 }
             }
         }
@@ -176,7 +176,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
 fun RequisitionDetailScreen(ctx: Ctx, id: String) {
     val r by ctx.sdk.observeOne(Entities.REQUISITIONS, id, Requisition.serializer()).collectAsState(initial = null)
     AppScreen("Requisition", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val req = r ?: return@AppScreen Empty("Not found")
+        val req = r ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(req.number) {
                 Text(req.purpose, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -202,7 +202,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
     val r by ctx.sdk.observeOne(Entities.REQUISITIONS, id, Requisition.serializer()).collectAsState(initial = null)
     val title = when (part) { "track" -> "Track requisition"; "items" -> "Items"; "decide" -> "Approval"; "order" -> "Issue purchase order"; else -> "Requisition" }
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val req = r ?: return@AppScreen Empty("Not found")
+        val req = r ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             Text("${req.number} · ${req.purpose} · USD ${money(req.total)}", fontSize = 13.sp, color = CrdcColors.Muted)
             when (part) {
@@ -213,13 +213,13 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
                 }
                 "decide" -> requisitionStage(ctx.me, req)?.let { stage ->
                     DecisionPanel(stage, rejectText = "Decline") { ok, comment ->
-                        ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Decision queued")
+                        ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Pending synchronisation")
                         ctx.sdk.enqueue("requisition.decide", "Requisition ${req.number}: ${if (ok) "approve" else "reject"}", Entities.REQUISITIONS, req.id) {
                             put("requisition", req.id); put("approve", ok); put("comment", comment)
                         }
                         ctx.back()
                     }
-                } ?: Empty("Nothing waiting for you.")
+                } ?: Empty("No items pending your action.")
                 "order" -> IssueOrderPanel(ctx, req)
             }
         }

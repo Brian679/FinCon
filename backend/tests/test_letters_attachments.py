@@ -25,7 +25,7 @@ def pay_out(case, req):
     from finance import services as fin
     from finance.models import BankAccount
 
-    v = fr.prepare_payment(case.user("exp.clerk"), req)
+    v = fr.prepare_payment(case.user("accountant"), req)
     for who in ("ceo", "treasurer"):
         fin.decide_voucher(case.user(who), v, True)
     fin.pay_voucher(case.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="CASH-1")
@@ -320,7 +320,7 @@ class RequisitionTrackerTests(CouncilTestCase):
         po = fs.raise_purchase_order(self.user("procurement"), req, Supplier.objects.filter(status="ACTIVE").first())
         self.assertEqual("Procurement Office", fs.requisition_where(req))
         fs.receive_goods(self.user("procurement"), po)
-        v = fs.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
+        v = fs.prepare_voucher(self.user("accountant"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
         for who in ("ceo", "treasurer"):
             fs.decide_voucher(self.user(who), v, True)
         fs.pay_voucher(self.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="C1")
@@ -353,3 +353,52 @@ class TravelThroughVoucherTests(CouncilTestCase):
         labels = [r["label"] for r in fr.route(req)]
         self.assertIn("CEO's Office – voucher approval", labels)
         self.assertNotIn("Procurement Office", labels)
+
+
+class LoopholeRound2Tests(CouncilTestCase):
+    def _delivered_po(self, amount="24"):
+        from finance import services as fs
+        from finance.models import Requisition, RequisitionItem, Supplier
+
+        officer = self.user("tech.officer")
+        req = Requisition.objects.create(requested_by=officer, department="TECH", purpose="Cement", created_by=officer)
+        RequisitionItem.objects.create(requisition=req, description="Cement bags", quantity=2, unit_cost=Decimal("12"))
+        fs.submit_requisition(officer, req)
+        for who in ("engineer", "procurement", "admin.officer", "ceo", "accountant", "treasurer"):
+            fs.decide_requisition(self.user(who), req, True)
+        po = fs.raise_purchase_order(self.user("procurement"), req, Supplier.objects.filter(status="ACTIVE").first())
+        fs.receive_goods(self.user("procurement"), po)
+        return po
+
+    def test_purchase_order_cannot_be_paid_twice_or_overpaid(self):
+        from finance import services as fs
+        from finance.models import Supplier
+
+        po = self._delivered_po()
+        with self.assertRaises(ValidationError):
+            fs.prepare_voucher(self.user("accountant"), purchase_order=po, description="Cement", amount=Decimal("500"))
+        other = Supplier.objects.filter(status="ACTIVE").exclude(pk=po.supplier_id).first()
+        if other:
+            with self.assertRaises(ValidationError):
+                fs.prepare_voucher(self.user("accountant"), purchase_order=po, supplier=other, description="Cement", amount=po.amount)
+        fs.prepare_voucher(self.user("accountant"), purchase_order=po, description="Cement", amount=po.amount)
+        with self.assertRaises(ValidationError):
+            fs.prepare_voucher(self.user("accountant"), purchase_order=po, description="Cement again", amount=po.amount)
+
+    def test_actioned_letter_cannot_be_rerouted(self):
+        c = wf.log_correspondence(self.user("reception"), sender="ZESA", subject="Outage", department="EXEC", addressed_to=self.user("ceo"))
+        wf.route_letter(self.user("ceo"), c, "task", to_user=self.user("engineer"))
+        c.refresh_from_db()
+        with self.assertRaises(ValidationError):
+            wf.route_letter(self.user("engineer"), c, "task", to_user=self.user("tech.officer"))
+
+    def test_preparer_cannot_pay_own_voucher(self):
+        from finance import services as fs
+        from finance.models import BankAccount, Supplier
+
+        v = fs.prepare_voucher(self.user("exp.clerk"), supplier=Supplier.objects.filter(status="ACTIVE").first(), description="Stationery",
+                               amount=Decimal("10"), method="CASH")
+        for who in ("ceo", "treasurer"):
+            fs.decide_voucher(self.user(who), v, True)
+        with self.assertRaises(PermissionDenied):
+            fs.pay_voucher(self.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="C")

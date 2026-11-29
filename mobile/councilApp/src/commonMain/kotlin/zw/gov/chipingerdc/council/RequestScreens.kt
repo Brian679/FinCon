@@ -108,7 +108,7 @@ fun FundsScreen(ctx: Ctx) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New request", onClick = { ctx.go(Screen.NewFunds) }) }
         Tabs(tabs, tab) { tab = it }
         ListScreen {
-            if (shown.isEmpty()) item { Empty("No requests here.") }
+            if (shown.isEmpty()) item { Empty("No requests.") }
             items(shown, key = { it.id }) { r ->
                 RowCard(r.title, "${r.reference} · ${r.requestedByName}\n${r.statusLabel}",
                     "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) {
@@ -229,8 +229,8 @@ fun NewFundsScreen(ctx: Ctx) {
                     put("id", id); put("reference", "(pending)"); put("title", title); put("purpose", purpose); put("department", ctx.me.department)
                     put("department_label", ctx.me.departmentLabel); put("requested_by", ctx.me.id); put("requested_by_name", ctx.me.fullName)
                     put("request_type", type); put("request_type_label", Choices.fundsTypes.first { it.first == type }.second)
-                    put("total", total.toString()); put("currency", "USD"); put("status", "P_HOD"); put("status_label", "Pending sync")
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved on phone – goes to your Head of Department when you are online")
+                    put("total", total.toString()); put("currency", "USD"); put("status", "P_HOD"); put("status_label", "Pending synchronisation")
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("funds.create", "Request: $title", Entities.FUNDS_REQUESTS, id, optimistic) {
                     put("id", id); put("request_type", type); put("title", title); put("purpose", purpose); put("destination", destination)
@@ -285,7 +285,7 @@ fun MemoDetailScreen(ctx: Ctx, id: String) {
     val mm by ctx.sdk.observeOne(Entities.MEMOS, id, Memo.serializer()).collectAsState(initial = null)
     val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
     AppScreen("Memo", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val m = mm ?: return@AppScreen Empty("Not found")
+        val m = mm ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${m.reference} – ${m.kindLabel}") {
                 Text(m.subject, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -308,7 +308,7 @@ fun MemoDetailScreen(ctx: Ctx, id: String) {
                 }
             }
             if (m.status != "CLOSED") ActionPanel("Reply", listOf(FieldSpec("body", "Reply", "multiline")), listOf("reply" to "Send reply", "close" to "Reply & close")) { a, v ->
-                ctx.sdk.markPending(Entities.MEMOS, m.id, "Reply queued")
+                ctx.sdk.markPending(Entities.MEMOS, m.id, "Pending synchronisation")
                 ctx.sdk.enqueue("memo.reply", "${m.reference}: reply", Entities.MEMOS, m.id) {
                     put("id", m.id); put("body", v["body"] ?: ""); put("close", a == "close")
                 }
@@ -317,7 +317,7 @@ fun MemoDetailScreen(ctx: Ctx, id: String) {
             if (me.isHead && me.department == m.toDepartment && m.taskReference.isNullOrBlank() && officers.isNotEmpty()) {
                 ActionPanel("Assign as a task to my officer", listOf(FieldSpec("who", "Officer", "choice", officers.map { it.userId.toString() to "${it.fullName} – ${it.roleLabel}" }),
                     FieldSpec("due", "Due date (YYYY-MM-DD)")), listOf("task" to "Create task")) { _, v ->
-                    ctx.sdk.markPending(Entities.MEMOS, m.id, "Task queued")
+                    ctx.sdk.markPending(Entities.MEMOS, m.id, "Pending synchronisation")
                     ctx.sdk.enqueue("memo.reply", "${m.reference}: assign", Entities.MEMOS, m.id) {
                         put("id", m.id); put("assigned_to", v["who"]?.toLongOrNull() ?: 0L); v["due"]?.takeIf { it.isNotBlank() }?.let { put("due_date", it) }
                     }
@@ -348,7 +348,7 @@ fun NewMemoScreen(ctx: Ctx) {
                     put("id", id); put("reference", "(pending)"); put("kind", kind); put("kind_label", Choices.memoKinds.first { it.first == kind }.second)
                     put("sender", ctx.me.id); put("sender_name", ctx.me.fullName); put("from_department_label", ctx.me.departmentLabel)
                     put("to_department", dept); put("to_department_label", label); put("subject", subject); put("body", body)
-                    put("status", "SENT"); put("status_label", "Pending sync"); put("updated_at", ctx.sdk.nowIso()); put("local_note", "Will be sent when you are online")
+                    put("status", "SENT"); put("status_label", "Pending synchronisation"); put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("memo.create", "Memo to $label: $subject", Entities.MEMOS, id, optimistic) {
                     put("id", id); put("kind", kind); put("to_department", dept); put("priority", priority); put("subject", subject); put("body", body)

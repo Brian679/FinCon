@@ -98,7 +98,7 @@ fun MyProfileScreen(ctx: Ctx) {
                 PrimaryButton("Apply for leave", onClick = { ctx.go(Screen.NewLeave) })
             }
             SectionCard("My salary") {
-                if (salary == null) Text("Finance has not set up your salary yet.", fontSize = 13.sp, color = CrdcColors.Muted)
+                if (salary == null) Text("Salary record not yet available.", fontSize = 13.sp, color = CrdcColors.Muted)
                 else {
                     KeyValue("Grade", salary.grade)
                     KeyValue("Basic salary", "${salary.currency} ${money(salary.basicSalary)}")
@@ -114,7 +114,7 @@ fun MyProfileScreen(ctx: Ctx) {
                     Kpi("Paid to me $year", "$${money(paidYear.toString())}", null, CrdcColors.Success, Modifier.weight(1f))
                     Kpi("Still owed to me", "$${money(owed.toString())}", null, if (owed > 0) CrdcColors.Danger else CrdcColors.Green, Modifier.weight(1f))
                 }
-                if (mySlips.isEmpty()) Empty("No payslips yet.")
+                if (mySlips.isEmpty()) Empty("No payslips.")
                 mySlips.take(12).forEach { s ->
                     RowCard(s.period, "Net ${money(s.net)} · paid ${money(s.amountPaid)}" + if (d(s.balance) > 0) " · owed ${money(s.balance)}" else "",
                         null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status) { ctx.go(Screen.PayslipDetail(s.id)) }
@@ -153,7 +153,7 @@ fun PayrollScreen(ctx: Ctx) {
                     })
                 }
             }
-            if (list.isEmpty()) item { Empty("No payslips for this month yet.") }
+            if (list.isEmpty()) item { Empty("No payslips for this month.") }
             items(list, key = { it.id }) { s ->
                 RowCard(s.employeeName, "${Choices.departments.firstOrNull { it.first == s.department }?.second ?: s.department} · net ${money(s.net)} · paid ${money(s.amountPaid)}",
                     if (d(s.balance) > 0) "owes ${money(s.balance)}" else null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status, s.localNote) { ctx.go(Screen.PayslipDetail(s.id)) }
@@ -170,7 +170,7 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
     val ps by ctx.sdk.observeOne(Entities.PAYSLIPS, id, Payslip.serializer()).collectAsState(initial = null)
     val banks by ctx.sdk.observe(Entities.BANK_ACCOUNTS, BankAccount.serializer()).collectAsState(initial = emptyList())
     AppScreen("Payslip", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val s = ps ?: return@AppScreen Empty("Not found")
+        val s = ps ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${s.reference} · ${s.period}") {
                 Text(s.employeeName, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
@@ -190,7 +190,7 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
                 s.localNote?.let { InfoBox(it) }
             }
             SectionCard("Payments") {
-                if (s.payments.isEmpty()) Empty("Nothing paid yet.")
+                if (s.payments.isEmpty()) Empty("No payments recorded.")
                 s.payments.forEach { p -> KeyValue("${p.paidOn} · ${p.method} ${p.reference}", money(p.amount)) }
             }
             if (ctx.me.can("payroll.pay") && s.status in listOf("APPROVED", "PART") && s.employeeId != ctx.me.id && s.localNote == null) {
@@ -200,7 +200,7 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
                     FieldSpec("bank", "Paid from", "choice", listOf("" to "—") + banks.filter { it.currency == s.currency }.map { it.id to it.name }),
                     FieldSpec("ref", "Bank / transaction reference"),
                 ), listOf("pay" to "Record payment")) { _, v ->
-                    ctx.sdk.markPending(Entities.PAYSLIPS, s.id, "Payment queued")
+                    ctx.sdk.markPending(Entities.PAYSLIPS, s.id, "Pending synchronisation")
                     ctx.sdk.enqueue("payslip.pay", "Salary ${s.employeeName} ${s.period}", Entities.PAYSLIPS, s.id) {
                         put("payslip", s.id); put("amount", v["amount"] ?: "0"); put("method", v["method"] ?: "EFT"); put("reference", v["ref"] ?: "")
                         v["bank"]?.takeIf { it.isNotBlank() }?.let { put("bank_account", it) }
@@ -270,7 +270,7 @@ fun SalaryEditScreen(ctx: Ctx, employeeId: Long) {
             }
             if (auto) {
                 Field("Tax credits a month (elderly / blind / disabled)", values["tax_credits"] ?: "", { values["tax_credits"] = it }, number = true)
-                if (table == null) Message("No PAYE table on this device yet – sync, or ask the Treasurer to enter ZIMRA's table.", MessageKind.WARNING)
+                if (table == null) Message("PAYE tax table not available.", MessageKind.WARNING)
                 calc?.let { c ->
                     SectionCard("PAYE worked out (${table!!.name})") {
                         KeyValue("Gross pay", money(gross.toString()))
@@ -288,7 +288,7 @@ fun SalaryEditScreen(ctx: Ctx, employeeId: Long) {
                 Field("NSSA", values["nssa"] ?: "", { values["nssa"] = it }, number = true)
             }
             Text("Gross ${money(gross.toString())} − deductions ${money(ded.toString())} = net ${money((gross - ded).toString())}", fontWeight = FontWeight.SemiBold)
-            if (saved) Message("Saved – the server works out the final PAYE from the same table on sync.", MessageKind.SUCCESS)
+            if (saved) Message("Saved.", MessageKind.SUCCESS)
             PrimaryButton("Save salary", enabled = gross > 0 && gross >= ded, onClick = {
                 ctx.sdk.enqueue("salary.update", "Salary $name") {
                     put("employee", employeeId); put("auto_tax", auto)
@@ -310,8 +310,8 @@ fun TaxTablesScreen(ctx: Ctx) {
     var pension by remember { mutableStateOf("73.80") }
     AppScreen("PAYE tax tables", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            if (t == null) { Empty("No tax table synced."); return@ScrollColumn }
-            if (!t.confirmed) Message("Not yet checked against ZIMRA's published table – the Treasurer should confirm it on the admin website before salaries are paid.", MessageKind.WARNING)
+            if (t == null) { Empty("No tax table available."); return@ScrollColumn }
+            if (!t.confirmed) Message("Pending verification against the ZIMRA published table.", MessageKind.WARNING)
             SectionCard("${t.name} · from ${t.effectiveFrom}") {
                 t.bands.sortedBy { it.lower.toDouble() }.forEach { b -> KeyValue("${money(b.lower)} – ${b.upper?.let { money(it) } ?: "and above"}", "${b.rate}%") }
                 KeyValue("AIDS levy", "${t.aidsLevyRate}% of tax")
@@ -343,7 +343,7 @@ fun ArrearsScreen(ctx: Ctx) {
     AppScreen("Salaries owed to staff", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { Kpi("Total owed", "$${money(rows.sumOf { it.third }.toString())}", "${rows.size} people", CrdcColors.Danger, Modifier.fillMaxWidth()) }
-            if (rows.isEmpty()) item { Empty("Nobody is owed – all approved salaries are paid.") }
+            if (rows.isEmpty()) item { Empty("No outstanding salaries.") }
             items(rows, key = { it.first }) { (name, months, owed) -> RowCard(name, "$months month(s) not fully paid", "$${money(owed.toString())}") }
         }
     }

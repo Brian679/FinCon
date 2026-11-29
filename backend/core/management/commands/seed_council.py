@@ -468,7 +468,7 @@ class Command(BaseCommand):
         from finance import services as fin
         from finance.models import BankAccount
 
-        v = fr.prepare_payment(u["exp.clerk"], req)
+        v = fr.prepare_payment(u["accountant"], req)
         for who in ("ceo", "treasurer"):
             fin.decide_voucher(u[who], v, True)
         bank = BankAccount.objects.filter(currency="USD").order_by("-pk").first()
@@ -534,7 +534,7 @@ class Command(BaseCommand):
             from finance import services as fin
             from finance.models import BankAccount
 
-            v = fr.prepare_payment(u["exp.clerk"], r4)
+            v = fr.prepare_payment(u["accountant"], r4)
             fin.decide_voucher(u["ceo"], v, True)
             fin.decide_voucher(u["treasurer"], v, True)
             v.refresh_from_db()

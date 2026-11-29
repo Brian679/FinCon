@@ -54,7 +54,7 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
     val st by ctx.sdk.observeOne(Entities.STANDS, id, StandApplication.serializer()).collectAsState(initial = null)
     val avail by ctx.sdk.observe(Entities.AVAILABLE_STANDS, zw.gov.chipingerdc.shared.model.AvailableStand.serializer()).collectAsState(initial = emptyList())
     AppScreen("Stand application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val s = st ?: return@AppScreen Empty("Not found")
+        val s = st ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${s.reference} – ${s.applicantName}") {
                 KeyValue("National ID", s.nationalId); KeyValue("Phone", s.phone); KeyValue("Stand type", s.standTypeLabel)
@@ -125,8 +125,8 @@ fun NewIncidentScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId(); val now = ctx.sdk.nowIso()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("title", title); put("incident_type", type); put("location", location)
-                    put("occurred_at", now); put("status", "REPORTED"); put("status_label", "Pending sync"); put("updated_at", now)
-                    put("households_affected", households.toIntOrNull() ?: 0); put("local_note", "Saved on phone – HOD & CEO alerted on sync")
+                    put("occurred_at", now); put("status", "REPORTED"); put("status_label", "Pending synchronisation"); put("updated_at", now)
+                    put("households_affected", households.toIntOrNull() ?: 0); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("incident.create", "Incident: $title", Entities.INCIDENTS, id, opt) {
                     put("id", id); put("incident_type", type); put("title", title); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }
@@ -144,7 +144,7 @@ fun NewIncidentScreen(ctx: Ctx) {
 fun IncidentDetailScreen(ctx: Ctx, id: String) {
     val inc by ctx.sdk.observeOne(Entities.INCIDENTS, id, Incident.serializer()).collectAsState(initial = null)
     AppScreen("Incident", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val i = inc ?: return@AppScreen Empty("Not found")
+        val i = inc ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${i.reference} – ${i.title}") {
                 KeyValue("Type", i.incidentTypeLabel); KeyValue("Where", "${i.location}, ward ${i.ward ?: "-"}"); KeyValue("When", prettyDate(i.occurredAt))
@@ -159,7 +159,7 @@ fun IncidentDetailScreen(ctx: Ctx, id: String) {
                 ActionPanel("Response update", listOf(FieldSpec("response", "Action taken / relief given", "multiline"),
                     FieldSpec("households_affected", "Households affected", "number", initial = i.householdsAffected.toString()),
                     FieldSpec("status", "Status", "choice", statuses, i.status)), listOf("update" to "Save update")) { _, v ->
-                    ctx.sdk.markPending(Entities.INCIDENTS, i.id, "Update queued")
+                    ctx.sdk.markPending(Entities.INCIDENTS, i.id, "Pending synchronisation")
                     ctx.sdk.enqueue("incident.update", "Incident ${i.reference} update", Entities.INCIDENTS, i.id) {
                         put("incident", i.id); put("response", v["response"] ?: ""); put("status", v["status"] ?: "")
                         v["households_affected"]?.toIntOrNull()?.let { put("households_affected", it) }
@@ -205,7 +205,7 @@ fun NewActivityScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("title", title); put("activity_type", type); put("date", date)
-                    put("department", ctx.me.department); put("status", if (report.isBlank()) "PLANNED" else "DONE"); put("status_label", "Pending sync")
+                    put("department", ctx.me.department); put("status", if (report.isBlank()) "PLANNED" else "DONE"); put("status_label", "Pending synchronisation")
                     put("officer_id", ctx.me.id); put("officer_name", ctx.me.fullName); put("updated_at", ctx.sdk.nowIso())
                 }
                 ctx.sdk.enqueue("activity.create", "Activity: $title", Entities.ACTIVITIES, id, opt) {
@@ -223,7 +223,7 @@ fun NewActivityScreen(ctx: Ctx) {
 fun ActivityDetailScreen(ctx: Ctx, id: String) {
     val act by ctx.sdk.observeOne(Entities.ACTIVITIES, id, CommunityActivity.serializer()).collectAsState(initial = null)
     AppScreen("Activity", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val a = act ?: return@AppScreen Empty("Not found")
+        val a = act ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${a.reference} – ${a.title}") {
                 KeyValue("Type", a.activityTypeLabel); KeyValue("Department", a.departmentLabel); KeyValue("Date", prettyDate(a.date))
@@ -234,7 +234,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
             if (a.localNote == null && a.status in listOf("PLANNED", "DONE") && ctx.me.can("activities.manage") && a.officerId == ctx.me.id) {
                 ActionPanel("Submit activity report (stage 1: officer)", listOf(FieldSpec("participants", "Participants", "number", initial = a.participants.toString()),
                     FieldSpec("report", "Report", "multiline", initial = a.report)), listOf("report" to "Submit to Head of Department")) { _, v ->
-                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Report queued")
+                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Pending synchronisation")
                     ctx.sdk.enqueue("activity.report", "Activity report ${a.reference}", Entities.ACTIVITIES, a.id) {
                         put("activity", a.id); put("report", v["report"] ?: ""); put("participants", v["participants"]?.toIntOrNull() ?: 0)
                     }
@@ -243,7 +243,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
             if (a.localNote == null && a.status == "DONE" && isHeadOf(ctx, a.department) && a.officerId != ctx.me.id) {
                 ActionPanel("Verification (stage 2: Head of Department)", listOf(FieldSpec("note", "Comment")),
                     listOf("verify" to "Verify report", "return" to "Return to officer")) { action, v ->
-                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Decision queued")
+                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Pending synchronisation")
                     ctx.sdk.enqueue("activity.verify", "Verify ${a.reference}", Entities.ACTIVITIES, a.id) {
                         put("activity", a.id); put("approve", action == "verify"); put("note", v["note"] ?: "")
                     }
@@ -258,7 +258,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
 fun ProjectDetailScreen(ctx: Ctx, id: String) {
     val pr by ctx.sdk.observeOne(Entities.PROJECTS, id, Project.serializer()).collectAsState(initial = null)
     AppScreen("Project", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val p = pr ?: return@AppScreen Empty("Not found")
+        val p = pr ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${p.code} – ${p.name}") {
                 KeyValue("Category", p.categoryLabel); KeyValue("Where", "${p.location} · ward ${p.ward ?: "-"}")
@@ -297,7 +297,7 @@ fun PlansScreen(ctx: Ctx) {
 fun PlanDetailScreen(ctx: Ctx, id: String) {
     val pl by ctx.sdk.observeOne(Entities.BUILDING_PLANS, id, BuildingPlan.serializer()).collectAsState(initial = null)
     AppScreen("Building plan", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val p = pl ?: return@AppScreen Empty("Not found")
+        val p = pl ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${p.reference} – ${p.applicantName}") {
                 KeyValue("Stand", "${p.standNumber}, ${p.location}"); KeyValue("Development", p.developmentTypeLabel); KeyValue("Floor area", "${p.floorArea} m²")
@@ -319,7 +319,7 @@ fun PlanDetailScreen(ctx: Ctx, id: String) {
                     else -> null to emptyList()
                 }
                 if (title != null) ActionPanel(title, listOf(FieldSpec("note", "Notes / findings", "multiline")), buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.BUILDING_PLANS, p.id, "Decision queued")
+                    ctx.sdk.markPending(Entities.BUILDING_PLANS, p.id, "Pending synchronisation")
                     ctx.sdk.enqueue("plan.action", "Plan ${p.reference}: $action", Entities.BUILDING_PLANS, p.id) {
                         put("plan", p.id); put("action", action); put("note", v["note"] ?: "")
                     }
@@ -350,7 +350,7 @@ fun AssetsScreen(ctx: Ctx) {
 fun AssetDetailScreen(ctx: Ctx, id: String) {
     val asset by ctx.sdk.observeOne(Entities.ASSETS, id, Asset.serializer()).collectAsState(initial = null)
     AppScreen("Asset", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val a = asset ?: return@AppScreen Empty("Not found")
+        val a = asset ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${a.assetNumber} – ${a.name}") {
                 KeyValue("Category", a.categoryLabel); KeyValue("Department", a.departmentLabel); KeyValue("Serial / reg.", a.serialNumber)
@@ -365,7 +365,7 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
             if (ctx.me.can("assets.manage", "assets.condition")) {
                 ActionPanel("Field condition report / repair", listOf(FieldSpec("condition", "Condition now", "choice", Choices.assetConditions, a.condition),
                     FieldSpec("note", "Observation / work done", "multiline"), FieldSpec("cost", "Repair cost (USD)", "number")), listOf("save" to "Save")) { _, v ->
-                    ctx.sdk.markPending(Entities.ASSETS, a.id, "Condition report queued")
+                    ctx.sdk.markPending(Entities.ASSETS, a.id, "Pending synchronisation")
                     ctx.sdk.enqueue("asset.condition", "Asset ${a.assetNumber} condition", Entities.ASSETS, a.id) {
                         put("asset", a.id); put("condition", v["condition"] ?: a.condition); put("note", v["note"] ?: ""); put("cost", v["cost"]?.ifBlank { "0" } ?: "0")
                     }
@@ -380,7 +380,7 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
 fun FindingDetailScreen(ctx: Ctx, id: String) {
     val fd by ctx.sdk.observeOne(Entities.AUDIT_FINDINGS, id, AuditFinding.serializer()).collectAsState(initial = null)
     AppScreen("Audit finding", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val f = fd ?: return@AppScreen Empty("Not found")
+        val f = fd ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${f.reference} – ${f.title}") {
                 KeyValue("Audit type", f.auditTypeLabel); KeyValue("Department", f.departmentLabel); KeyValue("Risk", f.riskRatingLabel)
@@ -437,7 +437,7 @@ fun MeetingDetailScreen(ctx: Ctx, id: String) {
     val m by ctx.sdk.observeOne(Entities.MEETINGS, id, CouncilMeeting.serializer()).collectAsState(initial = null)
     val res by ctx.sdk.observe(Entities.RESOLUTIONS, Resolution.serializer()).collectAsState(initial = emptyList())
     AppScreen("Meeting", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val mt = m ?: return@AppScreen Empty("Not found")
+        val mt = m ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(mt.title) {
                 KeyValue("Type", mt.meetingTypeLabel); KeyValue("Date", prettyDate(mt.date)); KeyValue("Venue", mt.venue); KeyValue("Status", mt.statusLabel)
@@ -469,7 +469,7 @@ fun ResolutionsScreen(ctx: Ctx) {
 fun ResolutionDetailScreen(ctx: Ctx, id: String) {
     val rs by ctx.sdk.observeOne(Entities.RESOLUTIONS, id, Resolution.serializer()).collectAsState(initial = null)
     AppScreen("Resolution", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val r = rs ?: return@AppScreen Empty("Not found")
+        val r = rs ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(r.number) {
                 Text(r.text); KeyValue("Meeting", r.meetingTitle); KeyValue("Department", r.departmentLabel); KeyValue("Responsible", r.responsibleName)
@@ -479,7 +479,7 @@ fun ResolutionDetailScreen(ctx: Ctx, id: String) {
             if (r.localNote == null && (r.responsibleId == ctx.me.id || ctx.me.can("meetings.manage") || isHeadOf(ctx, r.department))) {
                 ActionPanel("Report implementation", listOf(FieldSpec("status", "Status", "choice", Choices.resolutionStatuses, r.status),
                     FieldSpec("note", "Progress note", "multiline")), listOf("save" to "Save")) { _, v ->
-                    ctx.sdk.markPending(Entities.RESOLUTIONS, r.id, "Update queued")
+                    ctx.sdk.markPending(Entities.RESOLUTIONS, r.id, "Pending synchronisation")
                     ctx.sdk.enqueue("resolution.update", "Resolution ${r.number}", Entities.RESOLUTIONS, r.id) {
                         put("resolution", r.id); put("status", v["status"] ?: r.status); put("note", v["note"] ?: "")
                     }
@@ -520,7 +520,7 @@ fun NewTicketScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("subject", subject); put("raised_by_id", ctx.me.id); put("raised_by_name", ctx.me.fullName)
-                    put("status", "OPEN"); put("status_label", "Pending sync"); put("updated_at", ctx.sdk.nowIso())
+                    put("status", "OPEN"); put("status_label", "Pending synchronisation"); put("updated_at", ctx.sdk.nowIso())
                 }
                 ctx.sdk.enqueue("ict.create", "ICT: $subject", Entities.ICT_TICKETS, id, opt) {
                     put("id", id); put("category", category); put("subject", subject); put("description", description); put("priority", priority)
@@ -535,7 +535,7 @@ fun NewTicketScreen(ctx: Ctx) {
 fun TicketDetailScreen(ctx: Ctx, id: String) {
     val tk by ctx.sdk.observeOne(Entities.ICT_TICKETS, id, IctTicket.serializer()).collectAsState(initial = null)
     AppScreen("ICT ticket", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val t = tk ?: return@AppScreen Empty("Not found")
+        val t = tk ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${t.reference} – ${t.subject}") {
                 KeyValue("Raised by", t.raisedByName); KeyValue("Category", t.categoryLabel); KeyValue("Priority", t.priorityLabel)
@@ -548,7 +548,7 @@ fun TicketDetailScreen(ctx: Ctx, id: String) {
                     if (t.status == "RESOLVED" && (t.raisedById == ctx.me.id || ctx.me.can("ict.manage"))) add("close" to "Confirm fixed – close")
                 }
                 if (buttons.isNotEmpty()) ActionPanel("Action", listOf(FieldSpec("note", "Notes", "multiline")), buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.ICT_TICKETS, t.id, "Update queued")
+                    ctx.sdk.markPending(Entities.ICT_TICKETS, t.id, "Pending synchronisation")
                     ctx.sdk.enqueue("ict.action", "Ticket ${t.reference}: $action", Entities.ICT_TICKETS, t.id) {
                         put("ticket", t.id); put("action", action); put("note", v["note"] ?: "")
                     }

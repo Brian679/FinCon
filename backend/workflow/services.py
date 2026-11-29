@@ -276,6 +276,8 @@ def route_letter(user, c, action, *, to_user=None, department="", title="", due_
     if not (c.addressed_to_id == user.pk or c.assigned_to_id == user.pk or user.has_cap("correspondence.manage") or user.sees_all_departments()
             or (user.is_head and c.department == user.department)):
         raise PermissionDenied("This letter was not sent to you.")
+    if c.status not in (Correspondence.Status.RECEIVED, Correspondence.Status.ASSIGNED):
+        raise ValidationError("This letter has already been actioned.")
     if action == "task":
         if to_user is None:
             raise ValidationError("Choose who will do the task.")

@@ -95,7 +95,7 @@ fun StandFormScreen(ctx: Ctx) {
                 val now = ctx.sdk.nowIso()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("applicant_name", name); put("national_id", nid); put("stand_type", type)
-                    put("preferred_location", location); put("status", "RECEIVED"); put("status_label", "Pending sync"); put("updated_at", now)
+                    put("preferred_location", location); put("status", "RECEIVED"); put("status_label", "Pending synchronisation"); put("updated_at", now)
                 }
                 ctx.sdk.enqueue("stand.create", "Stand application: $name", Entities.STANDS, id, optimistic) {
                     put("id", id); put("applicant_name", name); put("national_id", nid); put("phone", phone); put("stand_type", type)
@@ -155,8 +155,8 @@ fun LeaveFormScreen(ctx: Ctx) {
                 val now = ctx.sdk.nowIso()
                 val optimistic = buildJsonObject {
                     put("id", id); put("employee", ctx.me.id); put("employee_name", ctx.me.fullName); put("leave_type", type); put("start_date", start)
-                    put("end_date", end); put("status", "PENDING"); put("status_label", "Pending sync"); put("updated_at", now)
-                    put("local_note", "Saved on phone – will sync")
+                    put("end_date", end); put("status", "PENDING"); put("status_label", "Pending synchronisation"); put("updated_at", now)
+                    put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("leave.apply", "Leave $start – $end", Entities.LEAVE, id, optimistic) {
                     put("id", id); put("leave_type", type); put("start_date", start); put("end_date", end); put("reason", reason)
@@ -176,7 +176,7 @@ fun NotificationsScreen(ctx: Ctx) {
             items(list.sortedByDescending { it.createdAt }, key = { it.id }) { n ->
                 RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
                     if (!n.isRead) {
-                        ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "", mapOf())
+                        ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "Pending synchronisation", mapOf())
                         ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
                     }
                 }
@@ -248,7 +248,7 @@ fun CharterScreen(ctx: Ctx) {
 fun LeaveDetailScreen(ctx: Ctx, id: String) {
     val l by ctx.sdk.observeOne(Entities.LEAVE, id, LeaveRequest.serializer()).collectAsState(initial = null)
     AppScreen("Leave application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val lv = l ?: return@AppScreen Empty("Not found")
+        val lv = l ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${lv.employeeName.ifBlank { ctx.me.fullName }} – ${lv.leaveTypeLabel}") {
                 KeyValue("From", prettyDate(lv.startDate)); KeyValue("To", prettyDate(lv.endDate)); KeyValue("Working days", lv.days.toString())
@@ -266,7 +266,7 @@ fun LeaveDetailScreen(ctx: Ctx, id: String) {
             }
             if (lv.status == "PENDING" && ctx.me.id in lv.approvers && lv.localNote == null) {
                 DecisionPanel("Your decision (${lv.stageLabel})") { ok, comment ->
-                    ctx.sdk.markPending(Entities.LEAVE, lv.id, "Decision queued")
+                    ctx.sdk.markPending(Entities.LEAVE, lv.id, "Pending synchronisation")
                     ctx.sdk.enqueue("leave.decide", "Leave decision ${lv.employeeName}", Entities.LEAVE, lv.id) {
                         put("leave", lv.id); put("approve", ok); put("comment", comment)
                     }
@@ -274,7 +274,7 @@ fun LeaveDetailScreen(ctx: Ctx, id: String) {
             }
             if (lv.employee == ctx.me.id && lv.status in listOf("PENDING", "APPROVED") && lv.localNote == null)
                 SecondaryButton("Cancel my application", {
-                    ctx.sdk.markPending(Entities.LEAVE, lv.id, "Cancellation queued")
+                    ctx.sdk.markPending(Entities.LEAVE, lv.id, "Pending synchronisation")
                     ctx.sdk.enqueue("leave.decide", "Cancel leave ${lv.startDate}", Entities.LEAVE, lv.id) { put("leave", lv.id); put("cancel", true) }
                 })
         }

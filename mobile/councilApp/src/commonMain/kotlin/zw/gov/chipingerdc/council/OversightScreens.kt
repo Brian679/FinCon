@@ -183,7 +183,7 @@ fun NewTaskScreen(ctx: Ctx) {
     AppScreen("Assign task / request / memo", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             if (!me.can("tasks.assign_any", "tasks.assign_department")) {
-                InfoBox("Only heads of department and the CEO can assign tasks.", CrdcColors.Warning)
+                InfoBox("Task assignment is restricted to heads of department and the CEO.", CrdcColors.Warning)
                 return@ScrollColumn
             }
             ChoicePicker("Type", Choices.taskKinds, kind) { kind = it }
@@ -257,8 +257,8 @@ fun NewRequisitionScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("department", ctx.me.department); put("department_label", ctx.me.departmentLabel)
                     put("requested_by", ctx.me.id); put("requested_by_name", ctx.me.fullName); put("purpose", purpose); put("total", total.toString())
-                    put("status", "SUBMITTED"); put("status_label", "Pending sync"); put("updated_at", ctx.sdk.nowIso())
-                    put("local_note", "Saved on phone – will be submitted to your HOD on sync")
+                    put("status", "SUBMITTED"); put("status_label", "Pending synchronisation"); put("updated_at", ctx.sdk.nowIso())
+                    put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("requisition.create", "Requisition: $purpose", Entities.REQUISITIONS, id, optimistic) {
                     put("id", id); put("purpose", purpose); line?.let { put("budget_line", it.id) }; put("submit", true)

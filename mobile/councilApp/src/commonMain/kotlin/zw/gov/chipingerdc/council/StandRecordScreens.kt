@@ -51,7 +51,7 @@ fun StandRecordsScreen(ctx: Ctx) {
     AppScreen("Stands, houses & farms", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         Field("Search stand, place, owner or beneficiary", q, { q = it }, Modifier.padding(12.dp))
         ListScreen {
-            if (list.isEmpty()) item { Empty("Nothing found.") }
+            if (list.isEmpty()) item { Empty("No matching records.") }
             items(list.take(300), key = { it.id }) { p ->
                 val n = people.count { it.property == p.id && it.isActive }
                 RowCard("Stand ${p.standNumber} · ${p.areaName.ifBlank { p.location }}",
@@ -68,7 +68,7 @@ fun StandRecordScreen(ctx: Ctx, id: String) {
     val people by ctx.sdk.observe(Entities.STAND_BENEFICIARIES, StandBeneficiary.serializer()).collectAsState(initial = emptyList())
     val accounts by ctx.sdk.observe(Entities.ACCOUNTS, ClientAccount.serializer()).collectAsState(initial = emptyList())
     AppScreen("Stand", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val p = prop ?: return@AppScreen Empty("Not found")
+        val p = prop ?: return@AppScreen Empty("Record not found.")
         val owner = accounts.firstOrNull { it.id == p.account }
         val mine = people.filter { it.property == p.id && it.isActive }.sortedBy { it.fullName }
         ScrollColumn {
