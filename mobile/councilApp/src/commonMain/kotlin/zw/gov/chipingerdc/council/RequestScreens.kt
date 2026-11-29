@@ -110,7 +110,7 @@ fun FundsScreen(ctx: Ctx) {
         ListScreen {
             if (shown.isEmpty()) item { Empty("No requests here.") }
             items(shown, key = { it.id }) { r ->
-                RowCard(r.title, "${r.reference} · ${r.requestedByName}\n${if (r.isOpen && r.status != "P_CONF") r.whereNow else r.statusLabel}",
+                RowCard(r.title, "${r.reference} · ${r.requestedByName}\n${r.statusLabel}",
                     "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) {
                     ctx.go(Screen.FundsDetail(r.id))
                 }

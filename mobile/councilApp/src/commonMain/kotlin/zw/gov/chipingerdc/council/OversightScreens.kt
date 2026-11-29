@@ -213,7 +213,7 @@ fun RequisitionsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No requisitions.") }
             items(list, key = { it.id }) { r ->
                 RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}" +
-                    (if (r.whereNow.isNotBlank()) "\n${r.whereNow}" else ""), "$${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
+                    "\n${r.statusLabel}", "$${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
                     r.localNote) { ctx.go(Screen.RequisitionDetail(r.id)) }
             }
         }

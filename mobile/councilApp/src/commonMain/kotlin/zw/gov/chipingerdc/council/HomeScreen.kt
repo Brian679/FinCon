@@ -295,7 +295,7 @@ fun HomeScreen(ctx: Ctx) {
                 myTasks.take(4).forEach { t -> RowCard(t.title, "${t.reference} · due ${t.dueDate ?: "-"} · from ${t.assignedByName}", null, t.statusLabel, t.status) { ctx.go(Screen.TaskDetail(t.id)) } }
             }
             if (myFunds.isNotEmpty()) SectionCard("My requests for funds & purchases (${myFunds.size})") {
-                myFunds.forEach { r -> RowCard(r.title, if (r.isOpen && r.status != "P_CONF") r.whereNow else r.statusLabel, "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) { ctx.go(Screen.FundsDetail(r.id)) } }
+                myFunds.forEach { r -> RowCard(r.title, r.statusLabel, "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) { ctx.go(Screen.FundsDetail(r.id)) } }
             }
         }
     }

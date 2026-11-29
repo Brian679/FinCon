@@ -244,7 +244,7 @@ class FundsRequestFlowTests(CouncilTestCase):
         req = FundsRequest.objects.get(title="Bridge inspection Ward 3")
         self.assertEqual(req.status, FundsRequest.Status.PENDING_HOD)
         page = c.get(f"/staff/funds/{req.pk}/")
-        self.assertContains(page, "Current location")
+        self.assertContains(page, "Current status")
         self.assertContains(page, "Send reminder")
         c.login(username="engineer", password=PW)
         self.assertContains(c.get("/staff/funds/?box=awaiting"), req.reference)

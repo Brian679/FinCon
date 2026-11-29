@@ -75,8 +75,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
                 Text(r.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 KeyValue("Amount", "${r.currency} ${money(r.total)}")
                 KeyValue("Requested by", "${r.requestedByName} · ${r.departmentLabel}")
-                Row { StatusChip(r.statusLabel, r.status) }
-                if (r.isOpen && r.status != "P_CONF") KeyValue("Location", r.whereNow)
+                KeyValue("Status", r.statusLabel)
                 r.localNote?.let { InfoBox(it) }
                 if (r.decisionNote.isNotBlank()) Message(r.decisionNote, if (r.status == "RETURNED") MessageKind.WARNING else MessageKind.ERROR)
             }
@@ -114,7 +113,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
         ScrollColumn {
             Text("${r.reference} · ${r.title} · ${r.currency} ${money(r.total)}", fontSize = 13.sp, color = CrdcColors.Muted)
             when (part) {
-                "track" -> WhereNow(r.route, r.statusLabel)
+                "track" -> WhereNow(r.route, r.statusLabel, r.statusLabel)
                 "details" -> {
                     SectionCard("Details") {
                         KeyValue("Type", r.requestTypeLabel)
@@ -183,8 +182,7 @@ fun RequisitionDetailScreen(ctx: Ctx, id: String) {
                 Text(req.purpose, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 KeyValue("Total", "USD ${money(req.total)}")
                 KeyValue("Requested by", "${req.requestedByName} · ${req.departmentLabel}")
-                Row { StatusChip(req.statusLabel, req.status) }
-                if (req.route.any { it.state == "current" }) KeyValue("Location", req.whereNow)
+                KeyValue("Status", req.statusLabel)
                 req.localNote?.let { InfoBox(it) }
                 if (req.rejectionReason.isNotBlank()) Message(req.rejectionReason, MessageKind.ERROR)
             }
@@ -208,7 +206,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
         ScrollColumn {
             Text("${req.number} · ${req.purpose} · USD ${money(req.total)}", fontSize = 13.sp, color = CrdcColors.Muted)
             when (part) {
-                "track" -> WhereNow(req.route, req.statusLabel)
+                "track" -> WhereNow(req.route, req.statusLabel, req.statusLabel)
                 "items" -> SectionCard("Items") {
                     req.items.forEach { KeyValue("${it.quantity} × ${it.description}", "$${money(it.total)}") }
                     KeyValue("Total", "USD ${money(req.total)}")
@@ -231,13 +229,13 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
 
 /** Only where the item is now: the stage, who has it, and since when. */
 @Composable
-fun WhereNow(route: List<zw.gov.chipingerdc.shared.model.RouteStep>, statusLabel: String) {
+fun WhereNow(route: List<zw.gov.chipingerdc.shared.model.RouteStep>, statusLabel: String, current: String = statusLabel) {
     val now = route.firstOrNull { it.state == "current" }
-    SectionCard("Current location") {
+    SectionCard("Current status") {
         if (now == null) {
             Text(statusLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         } else {
-            Text(now.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(current, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (now.`when`.isNotBlank()) KeyValue("Received", prettyDate(now.`when`))
             val days = now.note.filter { it.isDigit() }
             KeyValue("Days pending", days.ifBlank { "0" })

@@ -3,8 +3,8 @@
 {% block tabs %}<ul class="nav nav-tabs mb-3">{% for key, label in tabs %}<li class="nav-item"><a class="nav-link{% if key == tab %} active{% endif %}" href="?tab={{ key }}">{{ label }}</a></li>{% endfor %}</ul>{% endblock %}
 {% block detail_body %}
 {% if object.payee_differs %}<p class="errornote">&#9888; Payment goes to <strong>{{ object.payee_name }}</strong>, not to the requester.</p>{% endif %}
-{% if tab == "track" %}<div class="module"><h2>Current location</h2>
-<p class="fw-bold mb-2">{% if object.is_open %}Location: {{ where }}{% if object.days_waiting %} – {{ object.days_waiting }} day{{ object.days_waiting|pluralize }} pending{% endif %}{% else %}{{ object.get_status_display }}{% endif %}</p>
+{% if tab == "track" %}<div class="module"><h2>Current status</h2>
+<p class="fw-bold mb-2">{% if object.is_open %}Status: {{ object.get_status_display }}{% if object.days_waiting %} – {{ object.days_waiting }} day{{ object.days_waiting|pluralize }} pending{% endif %}{% else %}{{ object.get_status_display }}{% endif %}</p>
 <table class="w-100 route"><thead><tr><th>Stage</th><th>Officer</th><th>Status</th><th>Date</th><th>Note</th></tr></thead>
 {% for s in route %}<tr class="route-{{ s.state }}">
 <td>{{ s.label }}</td><td>{{ s.who|default:"" }}</td>
