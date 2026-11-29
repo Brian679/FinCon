@@ -459,6 +459,10 @@ class FundsDetail(GenericDetailView):
         ctx["methods"] = FundsRequest.PaymentMethod.choices
         ctx["approvals"] = []  # shown in the tracker instead
         ctx["log"] = fr.history(r)
+        ctx["tabs"] = [("track", "Track request"), ("details", "Details & items"), ("files", f"Quotations, invoices & evidence ({len(ctx['files'])})"),
+                       ("history", "History")]
+        ctx["tab"] = self.request.GET.get("tab") if self.request.GET.get("tab") in dict(ctx["tabs"]) else "track"
+        ctx["hide_fields"] = ctx["tab"] != "details"
         return ctx
 
 

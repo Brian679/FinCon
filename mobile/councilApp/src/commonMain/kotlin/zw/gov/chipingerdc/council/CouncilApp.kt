@@ -109,6 +109,8 @@ sealed interface Screen {
     // requests for funds & memos between departments
     data object Funds : Screen
     data class FundsDetail(val id: String) : Screen
+    data class FundsPart(val id: String, val part: String) : Screen
+    data class RequisitionPart(val id: String, val part: String) : Screen
     data object NewFunds : Screen
     data object Memos : Screen
     data class MemoDetail(val id: String) : Screen
@@ -309,6 +311,8 @@ private fun CouncilScreens(ctx: Ctx) {
         Screen.Policies -> PoliciesScreen(ctx)
         Screen.Funds -> FundsScreen(ctx)
         is Screen.FundsDetail -> FundsDetailScreen(ctx, s.id)
+        is Screen.FundsPart -> FundsPartScreen(ctx, s.id, s.part)
+        is Screen.RequisitionPart -> RequisitionPartScreen(ctx, s.id, s.part)
         Screen.NewFunds -> NewFundsScreen(ctx)
         Screen.Memos -> MemosScreen(ctx)
         is Screen.MemoDetail -> MemoDetailScreen(ctx, s.id)

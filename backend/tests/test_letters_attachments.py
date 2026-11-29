@@ -26,7 +26,7 @@ def pay_out(case, req):
     from finance.models import BankAccount
 
     v = fr.prepare_payment(case.user("exp.clerk"), req)
-    for who in ("accountant", "treasurer", "ceo"):
+    for who in ("ceo", "accountant", "treasurer"):
         fin.decide_voucher(case.user(who), v, True)
     fin.pay_voucher(case.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="CASH-1")
     req.refresh_from_db()
@@ -309,16 +309,16 @@ class RequisitionTrackerTests(CouncilTestCase):
         RequisitionItem.objects.create(requisition=req, description="Cement bags", quantity=2, unit_cost=Decimal("12"))
         fs.submit_requisition(officer, req)
         self.assertIn("Head of Department", fs.requisition_where(req))
-        for who in ("engineer", "accountant", "treasurer"):
+        fs.decide_requisition(self.user("engineer"), req, True)
+        self.assertIn("CEO", fs.requisition_where(req))            # even a $24 requisition goes to the CEO, before Finance
+        for who in ("ceo", "accountant", "treasurer"):
             fs.decide_requisition(self.user(who), req, True)
-        self.assertIn("CEO", fs.requisition_where(req))            # even a $24 requisition goes to the CEO
-        fs.decide_requisition(self.user("ceo"), req, True)
         self.assertIn("Procurement", fs.requisition_where(req))
         po = fs.raise_purchase_order(self.user("procurement"), req, Supplier.objects.filter(status="ACTIVE").first())
         self.assertIn("waiting for delivery", fs.requisition_where(req))
         fs.receive_goods(self.user("procurement"), po)
         v = fs.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
-        for who in ("accountant", "treasurer", "ceo"):
+        for who in ("ceo", "accountant", "treasurer"):
             fs.decide_voucher(self.user(who), v, True)
         fs.pay_voucher(self.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="C1")
         rows = fs.requisition_route(req)

@@ -452,8 +452,7 @@ class Command(BaseCommand):
                                         budget_line=BudgetLine.objects.filter(department="TECH").exclude(kind="INCOME").first(), created_by=u["tech.officer"])
         RequisitionItem.objects.create(requisition=rq, description="Road sign (reflective, with post)", quantity=6, unit_cost=45)
         fin_s.submit_requisition(u["tech.officer"], rq)
-        for who in ("engineer", "accountant", "treasurer"):
-            fin_s.decide_requisition(u[who], rq, True)
+        fin_s.decide_requisition(u["engineer"], rq, True)           # now with the CEO
         # a purchase fully approved and paid out – waiting for the invoice / delivery note
         req = FundsRequest.objects.create(requested_by=u["tech.officer"], created_by=u["tech.officer"], request_type="REPAIRS",
                                           title="Grader tyres (2)", purpose="Grader CRDC-07 is off the road – both front tyres worn out.",
@@ -469,7 +468,7 @@ class Command(BaseCommand):
         from finance.models import BankAccount
 
         v = fr.prepare_payment(u["exp.clerk"], req)
-        for who in ("accountant", "treasurer", "ceo"):
+        for who in ("ceo", "accountant", "treasurer"):
             fin.decide_voucher(u[who], v, True)
         bank = BankAccount.objects.filter(currency="USD").order_by("-pk").first()
         try:
@@ -535,9 +534,9 @@ class Command(BaseCommand):
             from finance.models import BankAccount
 
             v = fr.prepare_payment(u["exp.clerk"], r4)
+            fin.decide_voucher(u["ceo"], v, True)
             fin.decide_voucher(u["accountant"], v, True)
             fin.decide_voucher(u["treasurer"], v, True)
-            fin.decide_voucher(u["ceo"], v, True)
             v.refresh_from_db()
             bank = BankAccount.objects.filter(currency="USD").first()
             if v.is_ready_for_payment and bank:

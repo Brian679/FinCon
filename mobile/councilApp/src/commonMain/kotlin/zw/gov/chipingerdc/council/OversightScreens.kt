@@ -128,7 +128,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
                     Triple("High / critical risks", risks.count { it.rating in listOf("HIGH", "CRITICAL") && it.status != "CLOSED" }, Screen.Risks),
                 )
                 "FINANCE" -> listOf(
-                    Triple("Requisitions in approval", reqs.count { it.status in listOf("HOD_OK", "FIN_OK", "APPROVED") }, Screen.Requisitions),
+                    Triple("Requisitions in approval", reqs.count { it.status in listOf("SUBMITTED", "HOD_OK", "AUTHORISED", "FIN_OK") }, Screen.Requisitions),
                 )
                 else -> emptyList()
             }

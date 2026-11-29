@@ -498,6 +498,9 @@ class RequisitionDetail(GenericDetailView):
         ctx["po"] = getattr(r, "purchase_order", None)
         ctx["route"] = services.requisition_route(r)
         ctx["where"] = services.requisition_where(r)
+        ctx["tabs"] = [("track", "Track requisition"), ("details", "Details & items")]
+        ctx["tab"] = "details" if self.request.GET.get("tab") == "details" else "track"
+        ctx["hide_fields"] = ctx["tab"] != "details"
         return ctx
 
 

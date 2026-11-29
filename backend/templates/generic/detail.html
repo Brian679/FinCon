@@ -8,12 +8,13 @@
 </ul>
 <div class="row g-4">
   <div class="col-xl-7">
-    <fieldset class="module aligned">
+    {% block tabs %}{% endblock %}
+    {% if not hide_fields %}<fieldset class="module aligned">
       <h2>Details</h2>
       {% for label, value in field_rows %}
       <div class="form-row"><div><div class="flex-container"><label>{{ label }}:</label><div class="readonly">{{ value|linebreaksbr }}</div></div></div></div>
       {% endfor %}
-    </fieldset>
+    </fieldset>{% endif %}
     {% block detail_body %}{% endblock %}
     {% block below_details %}{% endblock %}
   </div>

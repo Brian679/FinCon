@@ -68,7 +68,7 @@ val PURCHASE_TYPES = listOf("PURCHASE", "FUEL", "REPAIRS", "TRAINING")
 fun fundsStage(me: Me, r: FundsRequest): String? =
     if (r.localNote == null && me.id in r.deciders && r.requestedBy != me.id) r.statusLabel.removePrefix("Waiting for ") else null
 
-private fun canPreparePayment(me: Me, r: FundsRequest) = r.status == "P_PAY" && me.can("voucher.prepare") && r.localNote == null
+fun canPreparePayment(me: Me, r: FundsRequest) = r.status == "P_PAY" && me.can("voucher.prepare") && r.localNote == null
 
 fun fundsApprovals(me: Me, list: List<FundsRequest>): List<Approval> = buildList {
     list.forEach { r ->
@@ -149,92 +149,6 @@ fun RouteTracker(steps: List<RouteStep>) {
                 }
                 Text(when (s.state) { "done" -> "Done"; "current" -> "With them now"; "skipped" -> "Not needed"; "rejected" -> "Rejected"
                     "returned" -> "Returned"; else -> "Waiting" }, fontSize = 11.sp, color = color)
-            }
-        }
-    }
-}
-
-@Composable
-fun FundsDetailScreen(ctx: Ctx, id: String) {
-    val me = ctx.me
-    val rr by ctx.sdk.observeOne(Entities.FUNDS_REQUESTS, id, FundsRequest.serializer()).collectAsState(initial = null)
-    AppScreen("Request for funds", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val r = rr ?: return@AppScreen Empty("Not found")
-        fun act(action: String, comment: String = "", note: String) {
-            ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, note)
-            ctx.sdk.enqueue("funds.action", "${r.reference}: $action", Entities.FUNDS_REQUESTS, r.id) {
-                put("id", r.id); put("action", action); put("comment", comment)
-            }
-        }
-        ScrollColumn {
-            SectionCard(r.reference) {
-                Text(r.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Row { StatusChip(r.statusLabel, r.status) }
-                if (r.localNote != null) InfoBox(r.localNote!!)
-                if (r.isOpen) Message("Currently with: ${r.whereNow}" + if (r.daysWaiting > 0) " – waiting ${r.daysWaiting} day(s)" else "", MessageKind.WARNING)
-                if (r.decisionNote.isNotBlank()) Message(r.decisionNote, if (r.status == "RETURNED") MessageKind.WARNING else MessageKind.ERROR)
-            }
-            if (r.payeeDiffers) Message("Payment goes to ${r.payeeName}, not to the requester.", MessageKind.ERROR)
-            SectionCard("Where is it now?") { RouteTracker(r.route) }
-            SectionCard("Details") {
-                KeyValue("Type", r.requestTypeLabel)
-                KeyValue("Department", r.departmentLabel)
-                KeyValue("Requested by", r.requestedByName)
-                KeyValue("Purpose", r.purpose)
-                if (r.destination.isNotBlank()) KeyValue("Destination", r.destination)
-                if (r.departDate != null) KeyValue("Travel dates", "${r.departDate} – ${r.returnDate ?: ""}")
-                if (r.travellers.isNotBlank()) KeyValue("Officers travelling", r.travellers)
-                r.neededBy?.let { KeyValue("Needed by", it) }
-                KeyValue("Pay to", r.payeeName.ifBlank { r.requestedByName } + " · " + r.paymentMethodLabel)
-                if (r.paymentDetails.isNotBlank()) KeyValue("Bank / mobile money", r.paymentDetails)
-                r.voucherNumber?.takeIf { it.isNotBlank() }?.let { KeyValue("Payment voucher", "$it – ${r.voucherStatus}") }
-            }
-            SectionCard("What is requested") {
-                r.lines.forEach { KeyValue("${it.quantity.removeSuffix(".00")} × ${it.description} @ ${money(it.unitCost)}", money(it.total)) }
-                KeyValue("Total", "${r.currency} ${money(r.total)}")
-            }
-            val mineReq = r.requestedBy == me.id
-            FilesCard(ctx.sdk, "funds", r.id, r.attachments,
-                r.localNote == null && r.status !in listOf("PAID", "COMPLETED", "REJECTED", "CANCELLED") &&
-                    (mineReq || me.can("procurement.order", "voucher.prepare", "funds.accountant_approve")),
-                when { r.status == "P_CONF" -> "INVOICE"; r.status in listOf("DRAFT", "RETURNED") && r.requestType in PURCHASE_TYPES -> "QUOTE"; else -> "EVIDENCE" },
-                "Quotations, invoices & evidence")
-            if (r.status == "P_CONF" && r.localNote == null && (mineReq || me.can("procurement.order"))) {
-                ActionPanel("Confirm the purchase", listOf(FieldSpec("comment", "Note (e.g. 400 litres delivered to the depot)")),
-                    listOf("confirm" to "Confirm purchase")) { _, v -> act("confirm", v["comment"] ?: "", "Confirmation queued") }
-            }
-            fundsStage(me, r)?.let { stage ->
-                ActionPanel("Your decision – $stage", listOf(FieldSpec("comment", "Comment (required to return or reject)", "multiline")),
-                    listOf("approve" to "Approve – send to next stage", "return" to "Return for changes", "reject" to "Reject")) { a, v ->
-                    act(a, v["comment"] ?: "", "Decision queued: $a")
-                }
-            }
-            if (canPreparePayment(me, r)) {
-                ActionPanel("Finance – prepare payment", listOf(FieldSpec("method", "Payment method", "choice", Choices.fundsPayment, r.paymentMethod)),
-                    listOf("pay" to "Prepare payment voucher")) { _, v ->
-                    ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Payment voucher queued")
-                    ctx.sdk.enqueue("funds.action", "${r.reference}: prepare payment", Entities.FUNDS_REQUESTS, r.id) {
-                        put("id", r.id); put("action", "pay"); put("method", v["method"] ?: r.paymentMethod)
-                    }
-                }
-            }
-            val mine = r.requestedBy == me.id
-            if (r.isOpen && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department))) {
-                ActionPanel("Follow up", listOf(FieldSpec("comment", "Message (optional)")), listOf("remind" to "Send reminder")) { _, v ->
-                    act("remind", v["comment"] ?: "", "Reminder queued")
-                }
-            }
-            if (mine && r.status in listOf("RETURNED", "DRAFT")) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
-                enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { act("submit", note = "Submission queued") })
-            if (mine && r.status in listOf("P_HOD", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED")) SecondaryButton("Cancel request", { act("cancel", note = "Cancellation queued") })
-            if (r.history.isNotEmpty()) SectionCard("History") {
-                r.history.forEach { h ->
-                    Column(Modifier.fillMaxWidth().bottomRule().padding(vertical = 6.dp)) {
-                        Text("${h.stage} – ${h.decision.lowercase().replaceFirstChar { it.uppercase() }}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${h.user} · ${prettyDate(h.`when`)}", fontSize = 12.sp, color = CrdcColors.Muted)
-                        if (h.comment.isNotBlank()) Text(h.comment, fontSize = 12.sp)
-                    }
-                }
             }
         }
     }

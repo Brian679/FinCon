@@ -349,39 +349,6 @@ fun ApprovalsScreen(ctx: Ctx) {
     }
 }
 
-@Composable
-fun RequisitionDetailScreen(ctx: Ctx, id: String) {
-    val r by ctx.sdk.observeOne(Entities.REQUISITIONS, id, Requisition.serializer()).collectAsState(initial = null)
-    AppScreen("Requisition", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val req = r ?: return@AppScreen Empty("Not found")
-        ScrollColumn {
-            SectionCard(req.number) {
-                KeyValue("Department", req.departmentLabel)
-                KeyValue("Requested by", req.requestedByName)
-                KeyValue("Purpose", req.purpose)
-                KeyValue("Total", "USD ${money(req.total)}")
-                Row { StatusChip(req.statusLabel, req.status) }
-                if (req.localNote != null) InfoBox(req.localNote!!)
-            }
-            if (req.route.isNotEmpty()) SectionCard("Track requisition") {
-                if (req.whereNow.isNotBlank()) Text("Now: ${req.whereNow}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                RouteTracker(req.route)
-            }
-            SectionCard("Items") {
-                req.items.forEach { KeyValue("${it.quantity} × ${it.description}", "$${money(it.total)}") }
-            }
-            requisitionStage(ctx.me, req)?.let { stage ->
-                DecisionPanel("Your decision: $stage") { ok, comment ->
-                    ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Decision queued")
-                    ctx.sdk.enqueue("requisition.decide", "Requisition ${req.number}: ${if (ok) "approve" else "reject"}", Entities.REQUISITIONS, req.id) {
-                        put("requisition", req.id); put("approve", ok); put("comment", comment)
-                    }
-                }
-            }
-            IssueOrderPanel(ctx, req)
-        }
-    }
-}
 
 @Composable
 fun VoucherDetailScreen(ctx: Ctx, id: String) {

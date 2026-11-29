@@ -87,7 +87,7 @@ fun VouchersScreen(ctx: Ctx) {
     }
 }
 
-fun voucherReady(v: Voucher) = v.status == "AUTHORISED" || (v.status == "APPROVED" && !v.needsCeo)
+fun voucherReady(v: Voucher) = v.status == "APPROVED"
 
 /** Pay an approved voucher from the phone / desktop (bank account + cheque / RTGS reference). */
 @Composable
@@ -223,7 +223,7 @@ fun OrdersScreen(ctx: Ctx) {
     }
 }
 
-fun requisitionReady(r: Requisition) = r.status == "AUTHORISED" || (r.status == "APPROVED" && !r.needsCeo)
+fun requisitionReady(r: Requisition) = r.status == "APPROVED"
 
 @Composable
 fun OrderDetailScreen(ctx: Ctx, id: String) {

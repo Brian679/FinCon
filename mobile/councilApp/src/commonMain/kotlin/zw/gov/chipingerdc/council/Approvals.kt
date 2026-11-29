@@ -18,9 +18,9 @@ fun requisitionStage(me: Me, r: Requisition): String? {
     if (r.requestedBy == me.id || r.localNote != null) return null
     return when (r.status) {
         "SUBMITTED" -> if (me.can("requisition.hod_approve") && (r.department == me.department || me.isCeo)) "Head of Department" else null
-        "HOD_OK" -> if (me.can("requisition.finance_check")) "Funds check" else null
+        "HOD_OK" -> if (me.can("requisition.authorise")) "CEO authorisation" else null
+        "AUTHORISED" -> if (me.can("requisition.finance_check")) "Funds check" else null
         "FIN_OK" -> if (me.can("requisition.approve")) "Treasurer approval" else null
-        "APPROVED" -> if (r.needsCeo && me.can("requisition.authorise")) "CEO authorisation" else null
         else -> null
     }
 }
@@ -28,9 +28,9 @@ fun requisitionStage(me: Me, r: Requisition): String? {
 fun voucherStage(me: Me, v: Voucher): String? {
     if (v.preparedBy == me.id || v.localNote != null) return null
     return when (v.status) {
-        "PREPARED" -> if (me.can("voucher.check")) "Checking" else null
+        "PREPARED" -> if (me.can("voucher.authorise")) "CEO authorisation" else null
+        "AUTHORISED" -> if (me.can("voucher.check")) "Checking" else null
         "CHECKED" -> if (me.can("voucher.approve")) "Treasurer approval" else null
-        "APPROVED" -> if (v.needsCeo && me.can("voucher.authorise")) "CEO authorisation" else null
         else -> null
     }
 }

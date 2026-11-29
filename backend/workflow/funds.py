@@ -1,8 +1,8 @@
 """Requests for funds / purchases raised by any department.
 
 Route: requester (with the quotation / supporting documents attached) -> Head of Department -> Administration Officer
--> CEO -> Accountant -> Treasurer -> payment voucher: Finance prepares it, the Accountant checks it, the Treasurer
-approves the payment, the CEO authorises it, the cashier pays -> for purchases, fuel and repairs: once the money is paid
+-> CEO -> Accountant -> Treasurer -> payment voucher: Finance prepares it, the CEO authorises it, the Accountant
+checks it, the Treasurer approves the payment, the cashier pays -> for purchases, fuel and repairs: once the money is paid
 out the purchase is confirmed with the invoice / delivery note -> the request is complete.
 
 Every move is written to the approval history and the audit trail, the next
@@ -67,11 +67,11 @@ def _voucher_holders(v):
     from finance.services import users_with_cap
 
     if v.status == PV.Status.PREPARED:
+        return "CEO – authorising the payment", users_with_cap("voucher.authorise")
+    if v.status == PV.Status.AUTHORISED:
         return "Accountant – checking the payment voucher", users_with_cap("voucher.check", Department.FINANCE)
     if v.status == PV.Status.CHECKED:
         return "Treasurer – approving the payment", users_with_cap("voucher.approve", Department.FINANCE)
-    if v.status == PV.Status.APPROVED and v.needs_ceo:
-        return "CEO – authorising the payment", users_with_cap("voucher.authorise")
     if v.is_ready_for_payment:
         return "Cashier – paying out", users_with_cap("voucher.pay", Department.FINANCE)
     return v.get_status_display(), []
@@ -431,9 +431,9 @@ def route(req):
 
         vrecs = {r.stage: r for r in ApprovalRecord.for_object(v)} if v else {}
         steps = [("Finance prepares payment voucher", "Preparation", PV.Status.PREPARED),
+                 ("CEO authorises the payment", "Authorisation (CEO)", PV.Status.AUTHORISED),
                  ("Accountant checks the voucher", "Checking (Accountant)", PV.Status.CHECKED),
                  ("Treasurer approves the payment", "Approval (Treasurer)", PV.Status.APPROVED)]
-        steps.append(("CEO authorises the payment", "Authorisation (CEO)", PV.Status.AUTHORISED))
         steps.append(("Cashier pays out – requester notified", "Payment", PV.Status.PAID))
         current_found = False
         for label, stage, _st in steps:

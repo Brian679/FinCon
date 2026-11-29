@@ -173,15 +173,17 @@ class ExpenditureTests(CouncilTestCase):
     def test_small_voucher_workflow(self):
         self.fund_bank()
         v = self._voucher("500")
+        with self.assertRaises(PermissionDenied):  # only the CEO authorises first
+            services.decide_voucher(self.user("accountant"), v, True)
+        services.decide_voucher(self.user("ceo"), v, True)    # CEO -> Accountant -> Treasurer
         with self.assertRaises(PermissionDenied):  # preparer cannot check own voucher
             services.decide_voucher(self.user("exp.clerk"), v, True)
         services.decide_voucher(self.user("accountant"), v, True)
         with self.assertRaises(PermissionDenied):  # the accountant cannot also approve
             services.decide_voucher(self.user("accountant"), v, True)
-        services.decide_voucher(self.user("treasurer"), v, True)
         v.refresh_from_db()
-        self.assertFalse(v.is_ready_for_payment)            # the CEO authorises every voucher
-        services.decide_voucher(self.user("ceo"), v, True)
+        self.assertFalse(v.is_ready_for_payment)
+        services.decide_voucher(self.user("treasurer"), v, True)
         v.refresh_from_db()
         self.assertTrue(v.is_ready_for_payment)
         before = self.usd_bank.balance()
@@ -195,10 +197,6 @@ class ExpenditureTests(CouncilTestCase):
     def test_every_voucher_needs_ceo(self):
         self.fund_bank()
         v = self._voucher("25")
-        services.decide_voucher(self.user("accountant"), v, True)
-        services.decide_voucher(self.user("treasurer"), v, True)
-        v.refresh_from_db()
-        self.assertFalse(v.is_ready_for_payment)
         with self.assertRaises(ValidationError):
             services.pay_voucher(self.user("exp.clerk"), v, bank_account=self.usd_bank, payment_reference="X")
         services.decide_voucher(self.user("ceo"), v, True)
@@ -207,12 +205,14 @@ class ExpenditureTests(CouncilTestCase):
 
     def test_same_person_cannot_check_and_approve(self):
         v = self._voucher("50")
+        services.decide_voucher(self.user("ceo"), v, True)
         services.decide_voucher(self.user("treasurer"), v, True)  # treasurer covers the checking stage
         with self.assertRaises(PermissionDenied):
             services.decide_voucher(self.user("treasurer"), v, True)
 
     def test_cannot_pay_more_than_bank_balance(self):
         v = self._voucher("100")
+        services.decide_voucher(self.user("ceo"), v, True)
         services.decide_voucher(self.user("accountant"), v, True)
         services.decide_voucher(self.user("treasurer"), v, True)
         with self.assertRaises(ValidationError):
@@ -237,11 +237,13 @@ class ProcurementTests(CouncilTestCase):
         with self.assertRaises(PermissionDenied):  # other department's head
             services.decide_requisition(self.user("social.director"), req, True)
         services.decide_requisition(self.user("engineer"), req, True)
+        with self.assertRaises(PermissionDenied):          # the CEO comes before the Accountant
+            services.decide_requisition(self.user("accountant"), req, True)
+        services.decide_requisition(self.user("ceo"), req, True)   # every requisition, even a small one
         services.decide_requisition(self.user("accountant"), req, True)
-        services.decide_requisition(self.user("treasurer"), req, True)
         req.refresh_from_db()
-        self.assertFalse(req.is_ready_for_order)          # the CEO approves every requisition, even a small one
-        services.decide_requisition(self.user("ceo"), req, True)
+        self.assertFalse(req.is_ready_for_order)
+        services.decide_requisition(self.user("treasurer"), req, True)
         req.refresh_from_db()
         self.assertTrue(req.is_ready_for_order)
         po = services.raise_purchase_order(self.user("procurement"), req, Supplier.objects.get(name__startswith="Eastern"))
@@ -257,5 +259,6 @@ class ProcurementTests(CouncilTestCase):
         RequisitionItem.objects.create(requisition=req, description="Laptop", quantity=10, unit_cost=1000)
         services.submit_requisition(officer, req)
         services.decide_requisition(self.user("chief.auditor"), req, True)
+        services.decide_requisition(self.user("ceo"), req, True)
         with self.assertRaises(ValidationError):
             services.decide_requisition(self.user("accountant"), req, True)
