@@ -77,6 +77,7 @@ class StaffUserForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["role"].required = True
+        self.fields["role"].choices = [c for c in self.fields["role"].choices if c[0] != "CONTRACTOR"]
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
         self.fields["annual_leave_days"].required = False

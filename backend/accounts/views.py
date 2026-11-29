@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -94,6 +95,9 @@ class UserListView(GenericListView):
 @cap_required("users.manage")
 def user_form(request, pk=None):
     instance = get_object_or_404(User, pk=pk, user_type=User.UserType.STAFF) if pk else None
+    if instance is not None and instance.role == "CONTRACTOR":
+        messages.info(request, "Contracted personnel are managed by the head of department under Contracted Personnel.")
+        return redirect("accounts:users")
     form = StaffUserForm(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
         user = form.save()
@@ -184,14 +188,27 @@ def contract_detail(request, pk):
         try:
             if request.POST.get("action") == "new_code":
                 request.session["contract_code"] = {"id": c.pk, "code": ct.reissue_code(request.user, c)}
+            elif request.POST.get("action") == "cashup":
+                from decimal import Decimal, InvalidOperation
+
+                from finance.services import submit_cashup
+
+                try:
+                    declared = Decimal(request.POST.get("declared_cash") or "x")
+                except InvalidOperation:
+                    raise VE("Enter the cash handed over.")
+                cu = submit_cashup(request.user, currency=request.POST.get("currency", "USD"), declared_cash=declared,
+                                   notes=request.POST.get("notes", ""), cashier=c.user)
+                messages.success(request, f"Cash-up recorded: expected {cu.currency} {cu.expected_cash}, declared {cu.declared_cash}. Another officer verifies it.")
             elif request.POST.get("action") == "revoke":
                 ct.revoke(request.user, c, request.POST.get("reason", ""))
                 messages.success(request, f"Access for {c.reference} revoked.")
-        except VE as e:
-            messages.error(request, " ".join(e.messages))
+        except (VE, PermissionDenied) as e:
+            messages.error(request, " ".join(getattr(e, "messages", [str(e)])))
         return redirect("accounts:contract", pk=c.pk)
     shown = request.session.pop("contract_code", None)
     code = shown["code"] if shown and shown.get("id") == c.pk else None
     return render(request, "accounts/contract_detail.html", {
-        "title": f"{c.reference} – {c.user.get_full_name()}", "c": c, "code": code, "activity": ct.activity(c),
+        "title": f"{c.reference} – {c.user.get_full_name()}", "c": c, "code": code, "activity": ct.activity(c), "collections": ct.collections(c),
+        "can_cashup": request.user.has_cap("cashup.verify") and not c.is_current and any(r["outstanding"] for r in ct.collections(c)),
         "feature_labels": [ct.FEATURE_LABELS.get(f, f) for f in c.features]})

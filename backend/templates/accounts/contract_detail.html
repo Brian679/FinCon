@@ -21,6 +21,10 @@
 <div class="form-row"><div class="flex-container"><label>Issued by:</label><div class="readonly">{{ c.issued_by.get_full_name }}, {{ c.issued_at|date:"d M Y" }}</div></div></div>
 {% if c.revoked_at %}<div class="form-row"><div class="flex-container"><label>Revoked:</label><div class="readonly">{{ c.revoked_at|date:"d M Y H:i" }} by {{ c.revoked_by.get_full_name }} – {{ c.revoke_reason }}</div></div></div>{% endif %}
 </fieldset>
+{% if collections %}<div class="module"><h2>Collections</h2><table class="w-100">
+<thead><tr><th>Currency</th><th class="text-end">Receipts</th><th class="text-end">Total collected</th><th class="text-end">Not yet cashed up</th></tr></thead>
+{% for r in collections %}<tr><td>{{ r.currency }}</td><td class="text-end">{{ r.count }}</td><td class="text-end">{{ r.total|floatformat:2 }}</td>
+<td class="text-end{% if r.outstanding %} text-danger fw-bold{% endif %}">{{ r.outstanding|floatformat:2 }}</td></tr>{% endfor %}</table></div>{% endif %}
 <div class="module"><h2>Features they may use</h2><table class="w-100">{% for f in feature_labels %}<tr><td>{{ f }}</td></tr>{% endfor %}</table></div>
 <div class="module"><h2>Activity</h2><table class="w-100">
 <thead><tr><th>Date</th><th>Action</th><th>Record</th><th>Details</th><th>Channel</th></tr></thead>
@@ -28,6 +32,13 @@
 {% empty %}<tr><td colspan="5" class="quiet">No activity.</td></tr>{% endfor %}</table></div>
 </div>
 <div class="col-xl-5 no-print">
+{% if can_cashup %}
+<div class="module"><h2>Cash-up on behalf</h2><form method="post" class="p-2">{% csrf_token %}
+<select name="currency" class="form-select mb-2">{% for r in collections %}{% if r.outstanding %}<option value="{{ r.currency }}">{{ r.currency }} – {{ r.outstanding|floatformat:2 }} outstanding</option>{% endif %}{% endfor %}</select>
+<input class="form-control mb-2" name="declared_cash" placeholder="Cash handed over" inputmode="decimal" required>
+<input class="form-control mb-2" name="notes" placeholder="Notes">
+<div class="submit-row m-0"><button class="btn btn-primary" name="action" value="cashup">Record cash-up</button></div></form></div>
+{% endif %}
 {% if not c.revoked_at %}
 <div class="module"><h2>New access code</h2><form method="post" class="p-2">{% csrf_token %}
 <div class="submit-row m-0"><button class="btn btn-primary" name="action" value="new_code" onclick="return confirm('Issue a new code? The current code stops working.')">Issue new code</button></div></form></div>

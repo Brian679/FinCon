@@ -103,7 +103,7 @@ class StaffDirectory(GenericListView):
     filter_field = "department"
 
     def base_queryset(self):
-        return User.objects.filter(user_type=User.UserType.STAFF)
+        return User.objects.filter(user_type=User.UserType.STAFF).exclude(role="CONTRACTOR")
 
 
 # --------------------------------------------------------- social services

@@ -23,7 +23,7 @@ def _registers():
     return [
         ("Finance", [("Client accounts", fm.ClientAccount), ("Stands / shops / farms", fm.Property), ("Bills", fm.Bill), ("Receipts", fm.Receipt),
                      ("Licences", fm.Licence), ("Fines", fm.Fine)]),
-        ("Administration", [("Staff", User.objects.filter(user_type="STAFF")), ("Registry files", dm.RecordFile), ("Land parcels", dm.LandParcel),
+        ("Administration", [("Staff", User.objects.filter(user_type="STAFF").exclude(role="CONTRACTOR")), ("Registry files", dm.RecordFile), ("Land parcels", dm.LandParcel),
                             ("Assets", dm.Asset), ("Stakeholder meetings", dm.Engagement), ("Public notices", dm.PublicNotice)]),
         ("Social Services", [("Farms", sm.Farm), ("Wildlife records", sm.WildlifeRecord), ("Resource permits", sm.ResourcePermit),
                              ("Water points", sm.WaterPoint), ("Health inspections", sm.HealthInspection)]),
@@ -56,7 +56,7 @@ def quality_checks():
          Property.objects.alive().exclude(business_name="").filter(area__isnull=True), [("Stand", "stand_number"), ("Business", "business_name"),
                                                                                          ("Location", "location")]),
         ("no-empno", "Staff without an employee number", "Administration",
-         User.objects.filter(user_type="STAFF", is_active=True).filter(Q(employee_number="") | Q(employee_number__isnull=True)),
+         User.objects.filter(user_type="STAFF", is_active=True).exclude(role="CONTRACTOR").filter(Q(employee_number="") | Q(employee_number__isnull=True)),
          [("Username", "username"), ("Name", "get_full_name"), ("Department", "department")]),
         ("no-staff-phone", "Staff without a phone number", "Administration",
          User.objects.filter(user_type="STAFF", is_active=True, phone=""), [("Username", "username"), ("Name", "get_full_name"), ("Department", "department")]),

@@ -152,3 +152,43 @@ class ContractTests(CouncilTestCase):
         t = Client()
         t.login(username="treasurer", password=PW)
         self.assertContains(t.get("/staff/contracts/new/"), "Revenue collection")
+
+    def test_contracted_personnel_stay_out_of_payroll_hr_and_user_admin(self):
+        contract, _code = self.issue()
+        t = Client()
+        t.login(username="treasurer", password=PW)
+        self.assertNotContains(t.get("/staff/finance/payroll/salaries/"), "Tendai Moyo")
+        self.assertNotEqual(t.get(f"/staff/finance/payroll/salaries/{contract.user_id}/").status_code, 200)
+        from departments.registers import form_for
+
+        self.assertFalse(form_for("staff_records")().fields["employee"].queryset.filter(pk=contract.user_id).exists())
+        a = Client()
+        a.login(username="ict.admin", password=PW)
+        self.assertRedirects(a.get(f"/staff/users/{contract.user_id}/"), "/staff/users/", fetch_redirect_response=False)
+
+    def test_ending_notices_and_uncashed_collections(self):
+        from finance import services as fs
+        from finance.models import CashUp
+        from core.models import Notification
+
+        contract, code = self.issue()
+        self.bearer(code).post("/api/v1/sync/push/", {"operations": [{"op_id": str(uuid.uuid4()), "type": "receipt.create", "payload": {
+            "id": str(uuid.uuid4()), "account": str(self.acc.pk), "revenue_head": str(self.rates.pk), "amount": "40", "currency": "USD", "method": "CASH"}}]},
+            format="json")
+        self.assertEqual(ct.collections(contract)[0]["outstanding"], 40)
+        ContractAccess.objects.filter(pk=contract.pk).update(end_date=timezone.localdate() + timedelta(days=3))
+        self.assertEqual(ct.notify_ending(), 1)
+        self.assertTrue(Notification.objects.filter(recipient=contract.user, title__contains="ends in 3 days").exists())
+        # Finance cannot cash up for someone whose access is still current
+        with self.assertRaises(PermissionDenied):
+            fs.submit_cashup(self.user("accountant"), currency="USD", declared_cash="40", cashier=contract.user)
+        contract.refresh_from_db()
+        ct.revoke(self.user("treasurer"), contract, "Contract terminated")
+        self.assertTrue(Notification.objects.filter(recipient=self.user("accountant"), title__contains="Uncashed collections").exists())
+        cu = fs.submit_cashup(self.user("accountant"), currency="USD", declared_cash="40", cashier=contract.user)
+        self.assertEqual((cu.cashier, cu.expected_cash, cu.variance), (contract.user, 40, 0))
+        with self.assertRaises(PermissionDenied):
+            fs.verify_cashup(self.user("accountant"), cu, True)        # the officer who recorded it cannot verify it
+        fs.verify_cashup(self.user("treasurer"), cu, True)
+        self.assertEqual(ct.collections(contract)[0]["outstanding"], 0)
+        self.assertEqual(CashUp.objects.get(pk=cu.pk).status, "VERIFIED")

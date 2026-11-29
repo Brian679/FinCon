@@ -195,6 +195,13 @@ fun ContractDetailScreen(ctx: Ctx, id: Int) {
                 KeyValue("Issued by", r.ctStr("issued_by"))
                 if (r.ctStr("revoke_reason").isNotBlank()) KeyValue("Revoked", r.ctStr("revoke_reason"))
             }
+            val cols = r.ctList("collections")
+            if (cols.isNotEmpty()) SectionCard("Collections") {
+                cols.forEach { x ->
+                    KeyValue("${x.ctStr("currency")} collected", "${x.ctStr("total")} (${x.ctStr("count")} receipts)")
+                    KeyValue("${x.ctStr("currency")} not yet cashed up", x.ctStr("outstanding"))
+                }
+            }
             if (editing) {
                 SectionCard("Change contract") { Field("End date (YYYY-MM-DD)", end, { end = it }) }
                 FeatureChecks(features, chosen)

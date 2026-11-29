@@ -32,5 +32,8 @@ class Command(BaseCommand):
                 services.notify(heads + list(User.objects.filter(role="CEO")), f"Charter breach: {c.reference} not acknowledged in 48h", c.subject,
                                 f"/staff/complaints/{c.pk}/")
             self.stdout.write(f"{breached.count()} complaint(s) past 48h without acknowledgement")
+            from accounts.contracts import notify_ending
+
+            self.stdout.write(f"{notify_ending()} contract notice(s) sent")
         finally:
             audit._actor.reset(token)

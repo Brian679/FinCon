@@ -306,25 +306,37 @@ def _old_monthly_rates_billing(user, year: int, month: int, revenue_head=None):
 
 
 @transaction.atomic
-def submit_cashup(user, *, currency, declared_cash, notes=""):
-    _require(user, "cashup.submit", "receipt.create")
-    receipts = Receipt.objects.alive().filter(received_by=user, cashup__isnull=True, currency=currency, status__in=Receipt.COUNTABLE)
+def submit_cashup(user, *, currency, declared_cash, notes="", cashier=None):
+    """The cashier declares the cash in hand. ``cashier``: Finance records the cash-up for contracted personnel whose access
+    has ended (they can no longer log in); someone else must still verify it."""
+    if cashier is not None and cashier != user:
+        _require(user, "cashup.verify")
+        contract = getattr(cashier, "contract", None) if cashier.role == "CONTRACTOR" else None
+        if contract is None or contract.is_current:
+            raise PermissionDenied("Only the cash-up of contracted personnel whose access has ended can be recorded for them.")
+        notes = f"Recorded by {user.get_full_name()} after access ended. {notes}".strip()
+    else:
+        cashier = user
+        _require(user, "cashup.submit", "receipt.create")
+    receipts = Receipt.objects.alive().filter(received_by=cashier, cashup__isnull=True, currency=currency, status__in=Receipt.COUNTABLE)
     expected_cash = q2(sum((r.amount for r in receipts if r.method == Receipt.Method.CASH), Decimal(0)))
     expected_other = q2(sum((r.amount for r in receipts if r.method != Receipt.Method.CASH), Decimal(0)))
-    cashup = CashUp.objects.create(cashier=user, currency=currency, declared_cash=q2(declared_cash), expected_cash=expected_cash,
+    if not receipts.exists():
+        raise ValidationError(f"There are no {currency} receipts waiting to be cashed up.")
+    cashup = CashUp.objects.create(cashier=cashier, currency=currency, declared_cash=q2(declared_cash), expected_cash=expected_cash,
                                    expected_other=expected_other, variance=q2(declared_cash) - expected_cash, notes=notes, created_by=user)
     receipts.update(cashup=cashup, updated_at=timezone.now())
     if cashup.variance != 0:
         notify(users_with_cap("cashup.verify", "FINANCE"), f"Cash-up variance {currency} {cashup.variance}",
-               f"{user} declared {declared_cash}, expected {expected_cash}")
+               f"{cashier} declared {declared_cash}, expected {expected_cash}")
     return cashup
 
 
 @transaction.atomic
 def verify_cashup(user, cashup, ok: bool, notes=""):
     _require(user, "cashup.verify")
-    if cashup.cashier_id == user.pk:
-        raise PermissionDenied("You cannot verify your own cash-up.")
+    if cashup.cashier_id == user.pk or cashup.created_by_id == user.pk:
+        raise PermissionDenied("You cannot verify a cash-up you submitted.")
     cashup.status = CashUp.Status.VERIFIED if ok else CashUp.Status.QUERIED
     cashup.verified_by = user
     cashup.verified_at = timezone.now()

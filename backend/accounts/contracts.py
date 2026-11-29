@@ -222,6 +222,7 @@ def revoke(issuer, contract, reason):
     u = contract.user
     u.is_active = False
     u.save()          # signs the person out of every device
+    _alert_uncashed(contract, f"access revoked ({reason.strip()})")
     audit.log(AuditLog.Action.VOID, contract, user=issuer, message=f"Contract access {contract.reference} revoked: {reason}")
     return contract
 
@@ -261,6 +262,53 @@ def authenticate_code(code, request=None):
     return contract.user
 
 
+def collections(contract):
+    """Money the person received for the council, by currency: total, cashed up, and still to be cashed up."""
+    from django.db.models import Q, Sum
+
+    from finance.models import Receipt
+
+    rows = []
+    qs = Receipt.objects.alive().filter(received_by=contract.user, status__in=Receipt.COUNTABLE)
+    for cur in qs.values_list("currency", flat=True).distinct():
+        r = qs.filter(currency=cur).aggregate(total=Sum("amount"), open=Sum("amount", filter=Q(cashup__isnull=True)))
+        rows.append({"currency": cur, "total": r["total"] or 0, "outstanding": r["open"] or 0, "count": qs.filter(currency=cur).count()})
+    return rows
+
+
+def _alert_uncashed(contract, why):
+    """Access has ended while collections are not yet cashed up: Finance must bring the cash to account."""
+    from finance.services import notify, users_with_cap
+
+    open_ = [r for r in collections(contract) if r["outstanding"]]
+    if not open_:
+        return
+    money = ", ".join(f"{r['currency']} {r['outstanding']:,.2f}" for r in open_)
+    notify(users_with_cap("cashup.verify") + [contract.issued_by], f"Uncashed collections – {contract.reference}",
+           f"{contract.user.get_full_name()} ({contract.position}): {why}. Collections not yet cashed up: {money}.", f"/staff/contracts/{contract.pk}/")
+
+
+def notify_ending(today=None):
+    """Daily: tell the issuing head (and the person) when a contract is about to end, and when access has stopped."""
+    from finance.services import notify
+
+    today = today or timezone.localdate()
+    sent = 0
+    for c in ContractAccess.objects.filter(revoked_at__isnull=True).select_related("user", "issued_by"):
+        left = (c.end_date - today).days
+        if left in (14, 3):
+            notify([c.issued_by, c.user], f"Contract {c.reference} ends in {left} days",
+                   f"{c.user.get_full_name()} – {c.position}: access ends on {c.end_date:%d %b %Y}."
+                   + (" Synchronise the app and submit the cash-up before then." if "receipt.create" in c.caps else ""), f"/staff/contracts/{c.pk}/")
+            sent += 1
+        elif left == -1:
+            notify([c.issued_by], f"Contract {c.reference} ended",
+                   f"Access for {c.user.get_full_name()} ({c.position}) stopped on {c.end_date:%d %b %Y}.", f"/staff/contracts/{c.pk}/")
+            _alert_uncashed(c, "the contract has ended")
+            sent += 1
+    return sent
+
+
 def activity(contract, limit=200):
     from core.models import AuditLog as A
 
@@ -280,6 +328,7 @@ def as_dict(contract, with_activity=False):
         "last_used_at": contract.last_used_at.isoformat() if contract.last_used_at else None,
         "revoke_reason": contract.revoke_reason,
     }
+    d["collections"] = [{**r, "total": f"{r['total']:.2f}", "outstanding": f"{r['outstanding']:.2f}"} for r in collections(contract)]
     if with_activity:
         d["activity"] = [{"at": a.timestamp.isoformat(), "action": a.get_action_display(), "what": a.model, "message": a.message,
                           "channel": a.channel if hasattr(a, "channel") else ""} for a in activity(contract)]

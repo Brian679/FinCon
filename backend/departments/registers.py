@@ -157,7 +157,10 @@ def _limit_people(form_cls):
     User = get_user_model()
     for name in ("employee", "driver", "issued_to"):
         if name in form_cls.base_fields:
-            form_cls.base_fields[name].queryset = User.objects.filter(user_type=User.UserType.STAFF, is_active=True).order_by("first_name")
+            qs = User.objects.filter(user_type=User.UserType.STAFF, is_active=True)
+            if name == "employee":
+                qs = qs.exclude(role="CONTRACTOR")
+            form_cls.base_fields[name].queryset = qs.order_by("first_name")
     if "funds_request" in form_cls.base_fields:
         from workflow.models import FundsRequest
 

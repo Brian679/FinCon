@@ -83,13 +83,14 @@ def payslip_detail(request, pk):
 
 @cap_required("payroll.view", "payroll.manage")
 def salaries(request):
-    staff = User.objects.filter(user_type=User.UserType.STAFF, is_active=True).select_related("salary").order_by("department", "first_name")
+    staff = User.objects.filter(user_type=User.UserType.STAFF, is_active=True).exclude(role="CONTRACTOR").select_related("salary") \
+        .order_by("department", "first_name")
     return render(request, "payroll/salaries.html", {"title": "Salaries", "staff": staff, "can_edit": request.user.has_cap("payroll.manage")})
 
 
 @cap_required("payroll.manage")
 def salary_edit(request, user_id):
-    emp = get_object_or_404(User, pk=user_id, user_type=User.UserType.STAFF)
+    emp = get_object_or_404(User.objects.exclude(role="CONTRACTOR"), pk=user_id, user_type=User.UserType.STAFF)
     if emp.pk == request.user.pk:
         raise PermissionDenied("Someone else in Finance must change your own salary.")
     profile = getattr(emp, "salary", None)
