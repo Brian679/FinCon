@@ -172,7 +172,7 @@ class PurchaseChainTests(CouncilTestCase):
         fr.confirm_purchase(officer, req, "Delivered")
         self.assertEqual(req.status, FundsRequest.Status.PAID)
         rows = fr.route(req)
-        self.assertEqual(rows[-1]["label"], "Purchase confirmed – invoice / delivery note")
+        self.assertEqual(rows[-1]["label"], "Purchase confirmation")
         self.assertIn("CEO approves the voucher", [r["label"] for r in rows])
         self.assertTrue(all(r["state"] in ("done", "skipped") for r in rows), rows)
 
@@ -318,7 +318,7 @@ class RequisitionTrackerTests(CouncilTestCase):
             fs.decide_requisition(self.user(who), req, True)
         self.assertIn("Procurement", fs.requisition_where(req))
         po = fs.raise_purchase_order(self.user("procurement"), req, Supplier.objects.filter(status="ACTIVE").first())
-        self.assertIn("waiting for delivery", fs.requisition_where(req))
+        self.assertIn("– delivery", fs.requisition_where(req))
         fs.receive_goods(self.user("procurement"), po)
         v = fs.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
         for who in ("ceo", "treasurer"):

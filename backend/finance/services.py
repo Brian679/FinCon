@@ -1584,7 +1584,7 @@ def requisition_holders(req):
     staff = User.objects.filter(user_type=User.UserType.STAFF, is_active=True)
     S = Requisition.Status
     if req.status == S.DRAFT:
-        return "Requester – not yet submitted", [req.requested_by]
+        return "Requester – draft", [req.requested_by]
     if req.status == S.SUBMITTED:
         return "Head of Department", [u for u in staff.filter(department=req.department) if u.is_head]
     if req.status in STAGES:
@@ -1592,13 +1592,13 @@ def requisition_holders(req):
         return label, [u for u in staff if u.has_cap(cap) and u.pk != req.requested_by_id]
     po = getattr(req, "purchase_order", None)
     if req.is_ready_for_order and po is None:
-        return "Procurement – raising the purchase order", [u for u in staff if u.has_cap("procurement.order")]
+        return "Procurement – purchase order", [u for u in staff if u.has_cap("procurement.order")]
     if po is not None:
         if po.status == PurchaseOrder.Status.ISSUED:
-            return f"Supplier {po.supplier.name} – waiting for delivery", [u for u in staff if u.has_cap("procurement.order")]
+            return f"Supplier {po.supplier.name} – delivery", [u for u in staff if u.has_cap("procurement.order")]
         v = po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).first()
         if po.status == PurchaseOrder.Status.DELIVERED and v is None:
-            return "Finance – preparing the payment voucher", [u for u in staff if u.has_cap("voucher.prepare")]
+            return "Accounts – payment voucher", [u for u in staff if u.has_cap("voucher.prepare")]
         if v is not None and v.status != PaymentVoucher.Status.PAID:
             from workflow.funds import _voucher_holders
 

@@ -114,10 +114,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
         ScrollColumn {
             Text("${r.reference} · ${r.title} · ${r.currency} ${money(r.total)}", fontSize = 13.sp, color = CrdcColors.Muted)
             when (part) {
-                "track" -> SectionCard("Where is it now?") {
-                    if (r.isOpen) Text("Now: ${r.whereNow}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    RouteTracker(r.route)
-                }
+                "track" -> WhereNow(r.route, r.statusLabel)
                 "details" -> {
                     SectionCard("Details") {
                         KeyValue("Type", r.requestTypeLabel)
@@ -211,10 +208,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
         ScrollColumn {
             Text("${req.number} · ${req.purpose} · USD ${money(req.total)}", fontSize = 13.sp, color = CrdcColors.Muted)
             when (part) {
-                "track" -> SectionCard("Where is it now?") {
-                    if (req.whereNow.isNotBlank()) Text("Now: ${req.whereNow}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    RouteTracker(req.route)
-                }
+                "track" -> WhereNow(req.route, req.statusLabel)
                 "items" -> SectionCard("Items") {
                     req.items.forEach { KeyValue("${it.quantity} × ${it.description}", "$${money(it.total)}") }
                     KeyValue("Total", "USD ${money(req.total)}")
@@ -230,6 +224,23 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
                 } ?: Empty("Nothing waiting for you.")
                 "order" -> IssueOrderPanel(ctx, req)
             }
+        }
+    }
+}
+
+
+/** Only where the item is now: the stage, who has it, and since when. */
+@Composable
+fun WhereNow(route: List<zw.gov.chipingerdc.shared.model.RouteStep>, statusLabel: String) {
+    val now = route.firstOrNull { it.state == "current" }
+    SectionCard("Where it is") {
+        if (now == null) {
+            Text(statusLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        } else {
+            Text(now.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            if (now.who.isNotBlank()) KeyValue("With", now.who)
+            if (now.`when`.isNotBlank()) KeyValue("Since", prettyDate(now.`when`))
+            if (now.note.isNotBlank()) KeyValue("Waiting", now.note.removePrefix("Waiting ").removePrefix("Since ").replaceFirstChar { it.uppercase() })
         }
     }
 }

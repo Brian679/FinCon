@@ -71,11 +71,11 @@ def _voucher_holders(v):
     from finance.services import users_with_cap
 
     if v.status == PV.Status.PREPARED:
-        return "CEO – authorising the payment", users_with_cap("voucher.authorise")
+        return "CEO – payment voucher", users_with_cap("voucher.authorise")
     if v.status == PV.Status.AUTHORISED:
-        return "Treasurer – approving the payment", users_with_cap("voucher.approve", Department.FINANCE)
+        return "Treasurer – payment voucher", users_with_cap("voucher.approve", Department.FINANCE)
     if v.is_ready_for_payment:
-        return "Cashier – paying out", users_with_cap("voucher.pay", Department.FINANCE)
+        return "Cashier – payment", users_with_cap("voucher.pay", Department.FINANCE)
     return v.get_status_display(), []
 
 
@@ -84,16 +84,15 @@ def current_holder(req):
     if req.status in STAGE_LABEL:
         return STAGE_LABEL[req.status], [u for u in eligible(req) if u.pk != req.requested_by_id]
     if req.status == S.PENDING_CONFIRMATION:
-        return "Confirm the purchase – attach the invoice / delivery note", [req.requested_by] + [
-            u for u in _staff() if u.has_cap("procurement.order")]
+        return "Purchase confirmation", [req.requested_by] + [u for u in _staff() if u.has_cap("procurement.approve")]
     if req.status == S.PENDING_PAYMENT:
         from finance.services import users_with_cap
 
-        return "Finance – preparing the payment voucher", users_with_cap("voucher.prepare", Department.FINANCE)
+        return "Accounts – payment voucher", users_with_cap("voucher.prepare", Department.FINANCE)
     if req.status == S.PAYMENT_PROCESSING and req.voucher_id:
         return _voucher_holders(req.voucher)
     if req.status == S.RETURNED:
-        return "Requester – make the changes asked for and resubmit", [req.requested_by]
+        return "Requester – returned for changes", [req.requested_by]
     return req.get_status_display(), []
 
 
@@ -455,13 +454,13 @@ def route(req):
         if req.request_type in CONFIRM_TYPES:
             if req.status == S.PENDING_CONFIRMATION:
                 _l, people = current_holder(req)
-                rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "current",
+                rows.append({"label": "Purchase confirmation", "state": "current",
                              "who": ", ".join(p.get_full_name() or p.username for p in people), "when": req.stage_since, "note": _waiting(req)})
             elif req.purchase_confirmed_at:
-                rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "done", "who": req.purchase_confirmed_by,
+                rows.append({"label": "Purchase confirmation", "state": "done", "who": req.purchase_confirmed_by,
                              "when": req.purchase_confirmed_at, "note": req.confirmation_note})
             else:
-                rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "waiting", "who": "", "when": None, "note": ""})
+                rows.append({"label": "Purchase confirmation", "state": "waiting", "who": "", "when": None, "note": ""})
     else:
         rows.append({"label": "Requester notified – complete", "state": "done" if req.status == S.COMPLETED else "waiting", "who": req.requested_by,
                      "when": req.completed_at, "note": ""})
