@@ -66,7 +66,13 @@ val PURCHASE_TYPES = listOf("PURCHASE", "FUEL", "REPAIRS", "TRAINING")
 
 /** Can this officer decide the request now? (the server lists who may). */
 fun fundsStage(me: Me, r: FundsRequest): String? =
-    if (r.localNote == null && me.id in r.deciders && r.requestedBy != me.id) r.statusLabel.removePrefix("Waiting for ") else null
+    if (r.localNote == null && me.id in r.deciders && r.requestedBy != me.id) r.statusLabel.removePrefix("Pending approval – ") else null
+
+/** Short status tag for lists. */
+fun fundsShortStatus(status: String) = when (status) {
+    "DRAFT" -> "Draft"; "RETURNED" -> "Returned"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"
+    "P_PAY", "PAYING", "DONE" -> "Approved"; "P_CONF", "PAID" -> "Paid"; else -> "Pending"
+}
 
 fun canPreparePayment(me: Me, r: FundsRequest) = r.status == "P_PAY" && me.can("voucher.prepare") && r.localNote == null
 
@@ -99,13 +105,13 @@ fun FundsScreen(ctx: Ctx) {
         else -> all.filter { it.requestedBy == me.id }
     }
     AppScreen("Requests for funds", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New request (T&S, advance, purchase …)", onClick = { ctx.go(Screen.NewFunds) }) }
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New request", onClick = { ctx.go(Screen.NewFunds) }) }
         Tabs(tabs, tab) { tab = it }
         ListScreen {
             if (shown.isEmpty()) item { Empty("No requests here.") }
             items(shown, key = { it.id }) { r ->
-                val where = if (r.isOpen || r.status == "RETURNED") "Now: ${r.whereNow}" + if (r.daysWaiting > 0) " · ${r.daysWaiting} day(s)" else "" else r.departmentLabel
-                RowCard(r.title, "${r.reference} · ${r.requestedByName} · $where", "${r.currency} ${money(r.total)}", r.statusLabel, r.status, r.localNote) {
+                RowCard(r.title, "${r.reference} · ${r.requestedByName}\n${if (r.isOpen && r.status != "P_CONF") r.whereNow else r.statusLabel}",
+                    "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) {
                     ctx.go(Screen.FundsDetail(r.id))
                 }
             }

@@ -76,27 +76,27 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Amount", "${r.currency} ${money(r.total)}")
                 KeyValue("Requested by", "${r.requestedByName} · ${r.departmentLabel}")
                 Row { StatusChip(r.statusLabel, r.status) }
-                if (r.isOpen) KeyValue("Now with", r.whereNow + if (r.daysWaiting > 0) " – ${r.daysWaiting} day(s)" else "")
+                if (r.isOpen && r.status != "P_CONF") KeyValue("Location", r.whereNow)
                 r.localNote?.let { InfoBox(it) }
                 if (r.decisionNote.isNotBlank()) Message(r.decisionNote, if (r.status == "RETURNED") MessageKind.WARNING else MessageKind.ERROR)
             }
             if (r.payeeDiffers) Message("Payment goes to ${r.payeeName}, not to the requester.", MessageKind.ERROR)
             // what this officer can do now
-            fundsStage(me, r)?.let { PrimaryButton("Approve or return", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
+            fundsStage(me, r)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
             if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
             if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
             if (mine && r.status in listOf("RETURNED", "DRAFT")) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
                 enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Submission queued") })
             SectionCard("Open") {
-                OpenRow("Track request") { ctx.go(Screen.FundsPart(r.id, "track")) }
+                if (r.isOpen && r.status != "P_CONF") OpenRow("Track request") { ctx.go(Screen.FundsPart(r.id, "track")) }
                 OpenRow("Details & items", "${r.lines.size} item(s)") { ctx.go(Screen.FundsPart(r.id, "details")) }
                 OpenRow("Quotations, invoices & evidence", "${r.attachments.size}") { ctx.go(Screen.FundsPart(r.id, "files")) }
                 if (r.history.isNotEmpty()) OpenRow("History", "${r.history.size}") { ctx.go(Screen.FundsPart(r.id, "history")) }
             }
-            if (r.isOpen && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department)))
+            if (r.isOpen && r.status != "P_CONF" && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department)))
                 SecondaryButton("Send reminder", { ctx.go(Screen.FundsPart(r.id, "remind")) })
             if (mine && r.status in listOf("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED"))
-                SecondaryButton("Cancel request", { funds(ctx, r, "cancel", "", "Cancellation queued") })
+                SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Withdrawal queued") })
         }
     }
 }
@@ -107,7 +107,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
     val rr by ctx.sdk.observeOne(Entities.FUNDS_REQUESTS, id, FundsRequest.serializer()).collectAsState(initial = null)
     val title = when (part) {
         "track" -> "Track request"; "details" -> "Details & items"; "files" -> "Quotations, invoices & evidence"; "history" -> "History"
-        "decide" -> "Approve or return"; "pay" -> "Prepare payment voucher"; "confirm" -> "Confirm purchase"; "remind" -> "Send reminder"; else -> "Request"
+        "decide" -> "Approval"; "pay" -> "Prepare payment voucher"; "confirm" -> "Confirm purchase"; "remind" -> "Send reminder"; else -> "Request"
     }
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         val r = rr ?: return@AppScreen Empty("Not found")
@@ -146,8 +146,8 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                     }
                 }
                 "decide" -> fundsStage(me, r)?.let { stage ->
-                    ActionPanel("Your decision – $stage", listOf(FieldSpec("comment", "Comment (required to return or reject)", "multiline")),
-                        listOf("approve" to "Approve", "return" to "Return for changes", "reject" to "Reject")) { a, v ->
+                    ActionPanel(stage, listOf(FieldSpec("comment", "Comment", "multiline")),
+                        listOf("approve" to "Approve", "return" to "Return for amendment", "reject" to "Decline")) { a, v ->
                         funds(ctx, r, a, v["comment"] ?: "", "Decision queued: $a"); ctx.back()
                     }
                 } ?: Empty("Nothing waiting for you.")
@@ -184,15 +184,15 @@ fun RequisitionDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Total", "USD ${money(req.total)}")
                 KeyValue("Requested by", "${req.requestedByName} · ${req.departmentLabel}")
                 Row { StatusChip(req.statusLabel, req.status) }
-                if (req.whereNow.isNotBlank()) KeyValue("Now with", req.whereNow)
+                if (req.route.any { it.state == "current" }) KeyValue("Location", req.whereNow)
                 req.localNote?.let { InfoBox(it) }
                 if (req.rejectionReason.isNotBlank()) Message(req.rejectionReason, MessageKind.ERROR)
             }
-            requisitionStage(ctx.me, req)?.let { PrimaryButton("Approve or reject", onClick = { ctx.go(Screen.RequisitionPart(req.id, "decide")) }) }
+            requisitionStage(ctx.me, req)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.RequisitionPart(req.id, "decide")) }) }
             if (requisitionReady(req) && ctx.me.can("procurement.order") && req.localNote == null)
                 PrimaryButton("Issue purchase order", onClick = { ctx.go(Screen.RequisitionPart(req.id, "order")) })
             SectionCard("Open") {
-                OpenRow("Track requisition") { ctx.go(Screen.RequisitionPart(req.id, "track")) }
+                if (req.route.any { it.state == "current" }) OpenRow("Track requisition") { ctx.go(Screen.RequisitionPart(req.id, "track")) }
                 OpenRow("Items", "${req.items.size}") { ctx.go(Screen.RequisitionPart(req.id, "items")) }
             }
         }
@@ -202,7 +202,7 @@ fun RequisitionDetailScreen(ctx: Ctx, id: String) {
 @Composable
 fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
     val r by ctx.sdk.observeOne(Entities.REQUISITIONS, id, Requisition.serializer()).collectAsState(initial = null)
-    val title = when (part) { "track" -> "Track requisition"; "items" -> "Items"; "decide" -> "Approve or reject"; "order" -> "Issue purchase order"; else -> "Requisition" }
+    val title = when (part) { "track" -> "Track requisition"; "items" -> "Items"; "decide" -> "Approval"; "order" -> "Issue purchase order"; else -> "Requisition" }
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         val req = r ?: return@AppScreen Empty("Not found")
         ScrollColumn {
@@ -214,7 +214,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
                     KeyValue("Total", "USD ${money(req.total)}")
                 }
                 "decide" -> requisitionStage(ctx.me, req)?.let { stage ->
-                    DecisionPanel("Your decision: $stage") { ok, comment ->
+                    DecisionPanel(stage, rejectText = "Decline") { ok, comment ->
                         ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Decision queued")
                         ctx.sdk.enqueue("requisition.decide", "Requisition ${req.number}: ${if (ok) "approve" else "reject"}", Entities.REQUISITIONS, req.id) {
                             put("requisition", req.id); put("approve", ok); put("comment", comment)
@@ -233,14 +233,14 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
 @Composable
 fun WhereNow(route: List<zw.gov.chipingerdc.shared.model.RouteStep>, statusLabel: String) {
     val now = route.firstOrNull { it.state == "current" }
-    SectionCard("Where it is") {
+    SectionCard("Current location") {
         if (now == null) {
             Text(statusLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         } else {
             Text(now.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            if (now.who.isNotBlank()) KeyValue("With", now.who)
-            if (now.`when`.isNotBlank()) KeyValue("Since", prettyDate(now.`when`))
-            if (now.note.isNotBlank()) KeyValue("Waiting", now.note.removePrefix("Waiting ").removePrefix("Since ").replaceFirstChar { it.uppercase() })
+            if (now.`when`.isNotBlank()) KeyValue("Received", prettyDate(now.`when`))
+            val days = now.note.filter { it.isDigit() }
+            KeyValue("Days pending", days.ifBlank { "0" })
         }
     }
 }

@@ -135,7 +135,7 @@ class FundsRequestFlowTests(CouncilTestCase):
             fr.decide(self.user("social.director"), req, "approve")
         fr.decide(self.user("engineer"), req, "approve", "Needed")
         self.assertEqual(req.status, FundsRequest.Status.PENDING_ADMIN)
-        self.assertTrue(Notification.objects.filter(recipient=officer, title__contains="Administration Officer").exists())
+        self.assertTrue(Notification.objects.filter(recipient=officer, title__contains="HR & Administration Office").exists())
         fr.decide(self.user("admin.officer"), req, "approve")
         self.assertEqual(req.status, FundsRequest.Status.PENDING_CEO)
         fr.decide(self.user("ceo"), req, "approve")

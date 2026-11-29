@@ -31,12 +31,12 @@ S = FundsRequest.Status
 
 # status -> (stage label, who decides)
 STAGES = [
-    (S.PENDING_HOD, "Head of Department"),
-    (S.PENDING_PROCUREMENT, "Procurement"),
-    (S.PENDING_ADMIN, "Administration Officer"),
-    (S.PENDING_CEO, "Chief Executive Officer"),
-    (S.PENDING_ACCOUNTANT, "Accountant"),
-    (S.PENDING_TREASURER, "Treasurer"),
+    (S.PENDING_HOD, "Head of Department's Office"),
+    (S.PENDING_PROCUREMENT, "Procurement Office"),
+    (S.PENDING_ADMIN, "HR & Administration Office"),
+    (S.PENDING_CEO, "CEO's Office"),
+    (S.PENDING_ACCOUNTANT, "Accounts Office"),
+    (S.PENDING_TREASURER, "Treasurer's Office"),
 ]
 STAGE_LABEL = dict(STAGES)
 STAGE_CAP = {S.PENDING_PROCUREMENT: "procurement.approve", S.PENDING_ADMIN: "funds.admin_approve", S.PENDING_ACCOUNTANT: "funds.accountant_approve", S.PENDING_TREASURER: "funds.treasurer_approve",
@@ -71,11 +71,11 @@ def _voucher_holders(v):
     from finance.services import users_with_cap
 
     if v.status == PV.Status.PREPARED:
-        return "CEO – payment voucher", users_with_cap("voucher.authorise")
+        return "CEO's Office", users_with_cap("voucher.authorise")
     if v.status == PV.Status.AUTHORISED:
-        return "Treasurer – payment voucher", users_with_cap("voucher.approve", Department.FINANCE)
+        return "Treasurer's Office", users_with_cap("voucher.approve", Department.FINANCE)
     if v.is_ready_for_payment:
-        return "Cashier – payment", users_with_cap("voucher.pay", Department.FINANCE)
+        return "Cash Office", users_with_cap("voucher.pay", Department.FINANCE)
     return v.get_status_display(), []
 
 
@@ -84,22 +84,21 @@ def current_holder(req):
     if req.status in STAGE_LABEL:
         return STAGE_LABEL[req.status], [u for u in eligible(req) if u.pk != req.requested_by_id]
     if req.status == S.PENDING_CONFIRMATION:
-        return "Purchase confirmation", [req.requested_by] + [u for u in _staff() if u.has_cap("procurement.approve")]
+        return "Procurement Office", [req.requested_by] + [u for u in _staff() if u.has_cap("procurement.approve")]
     if req.status == S.PENDING_PAYMENT:
         from finance.services import users_with_cap
 
-        return "Accounts – payment voucher", users_with_cap("voucher.prepare", Department.FINANCE)
+        return "Accounts Office", users_with_cap("voucher.prepare", Department.FINANCE)
     if req.status == S.PAYMENT_PROCESSING and req.voucher_id:
         return _voucher_holders(req.voucher)
     if req.status == S.RETURNED:
-        return "Requester – returned for changes", [req.requested_by]
+        return "Requester", [req.requested_by]
     return req.get_status_display(), []
 
 
 def where_now(req):
     label, people = current_holder(req)
-    names = ", ".join(sorted({p.get_full_name() or p.username for p in people}))
-    return f"{label} ({names})" if names and req.is_open else label
+    return label if (req.is_open or req.status == S.RETURNED) else req.get_status_display()
 
 
 # ------------------------------------------------------------------ helpers
@@ -412,7 +411,7 @@ def route(req):
         last[r.stage] = r
     rows = []
     sub = next((r for r in recs if r.stage == "Requester"), None)
-    rows.append({"label": "Submitted by requester", "state": "done" if sub else "current", "who": req.requested_by,
+    rows.append({"label": "Submitted", "state": "done" if sub else "current", "who": req.requested_by,
                  "when": sub.timestamp if sub else None, "note": ""})
     for status, label in STAGES:
         if status == S.PENDING_PROCUREMENT and req.request_type not in CONFIRM_TYPES:
@@ -434,10 +433,10 @@ def route(req):
         from finance.models import ApprovalRecord, PaymentVoucher as PV
 
         vrecs = {r.stage: r for r in ApprovalRecord.for_object(v)} if v else {}
-        steps = [("Accounts prepare the payment voucher", "Preparation", PV.Status.PREPARED),
-                 ("CEO approves the voucher", "Authorisation (CEO)", PV.Status.AUTHORISED),
-                 ("Treasurer approves the voucher", "Approval (Treasurer)", PV.Status.APPROVED)]
-        steps.append(("Cashier pays out – requester notified", "Payment", PV.Status.PAID))
+        steps = [("Accounts Office – payment voucher", "Preparation", PV.Status.PREPARED),
+                 ("CEO's Office – voucher approval", "Authorisation (CEO)", PV.Status.AUTHORISED),
+                 ("Treasurer's Office – voucher approval", "Approval (Treasurer)", PV.Status.APPROVED)]
+        steps.append(("Cash Office – payment", "Payment", PV.Status.PAID))
         current_found = False
         for label, stage, _st in steps:
             r = vrecs.get(stage)
@@ -454,14 +453,14 @@ def route(req):
         if req.request_type in CONFIRM_TYPES:
             if req.status == S.PENDING_CONFIRMATION:
                 _l, people = current_holder(req)
-                rows.append({"label": "Purchase confirmation", "state": "current",
+                rows.append({"label": "Procurement Office – purchase confirmation", "state": "current",
                              "who": ", ".join(p.get_full_name() or p.username for p in people), "when": req.stage_since, "note": _waiting(req)})
             elif req.purchase_confirmed_at:
-                rows.append({"label": "Purchase confirmation", "state": "done", "who": req.purchase_confirmed_by,
+                rows.append({"label": "Procurement Office – purchase confirmation", "state": "done", "who": req.purchase_confirmed_by,
                              "when": req.purchase_confirmed_at, "note": req.confirmation_note})
             else:
-                rows.append({"label": "Purchase confirmation", "state": "waiting", "who": "", "when": None, "note": ""})
+                rows.append({"label": "Procurement Office – purchase confirmation", "state": "waiting", "who": "", "when": None, "note": ""})
     else:
-        rows.append({"label": "Requester notified – complete", "state": "done" if req.status == S.COMPLETED else "waiting", "who": req.requested_by,
+        rows.append({"label": "Completed", "state": "done" if req.status == S.COMPLETED else "waiting", "who": req.requested_by,
                      "when": req.completed_at, "note": ""})
     return rows

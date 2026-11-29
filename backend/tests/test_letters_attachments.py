@@ -172,8 +172,8 @@ class PurchaseChainTests(CouncilTestCase):
         fr.confirm_purchase(officer, req, "Delivered")
         self.assertEqual(req.status, FundsRequest.Status.PAID)
         rows = fr.route(req)
-        self.assertEqual(rows[-1]["label"], "Purchase confirmation")
-        self.assertIn("CEO approves the voucher", [r["label"] for r in rows])
+        self.assertEqual(rows[-1]["label"], "Procurement Office – purchase confirmation")
+        self.assertIn("CEO's Office – voucher approval", [r["label"] for r in rows])
         self.assertTrue(all(r["state"] in ("done", "skipped") for r in rows), rows)
 
     def test_others_cannot_attach_to_a_request(self):
@@ -318,14 +318,14 @@ class RequisitionTrackerTests(CouncilTestCase):
             fs.decide_requisition(self.user(who), req, True)
         self.assertIn("Procurement", fs.requisition_where(req))
         po = fs.raise_purchase_order(self.user("procurement"), req, Supplier.objects.filter(status="ACTIVE").first())
-        self.assertIn("– delivery", fs.requisition_where(req))
+        self.assertEqual("Procurement Office", fs.requisition_where(req))
         fs.receive_goods(self.user("procurement"), po)
         v = fs.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
         for who in ("ceo", "treasurer"):
             fs.decide_voucher(self.user(who), v, True)
         fs.pay_voucher(self.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="C1")
         rows = fs.requisition_route(req)
-        self.assertEqual([r["label"] for r in rows][-1], "Supplier paid")
+        self.assertEqual([r["label"] for r in rows][-1], "Cash Office – supplier paid")
         self.assertTrue(all(r["state"] == "done" for r in rows), rows)
         api = APIClient()
         tok = api.post("/api/v1/auth/login/", {"username": "tech.officer", "password": PW, "app": "council"}, format="json").data["access"]
@@ -351,5 +351,5 @@ class TravelThroughVoucherTests(CouncilTestCase):
         pay_out(self, req)                                                    # voucher: accounts -> CEO -> Treasurer -> paid
         self.assertEqual(req.status, FundsRequest.Status.PAID)
         labels = [r["label"] for r in fr.route(req)]
-        self.assertIn("CEO approves the voucher", labels)
-        self.assertNotIn("Procurement", labels)
+        self.assertIn("CEO's Office – voucher approval", labels)
+        self.assertNotIn("Procurement Office", labels)

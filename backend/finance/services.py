@@ -527,12 +527,12 @@ def _requisition_to_next(req, status, actor):
 STAGES = {
     # current status: (capability, next status, stage label)
     # HOD -> Procurement -> Administration Officer -> CEO -> Accountant -> Treasurer
-    Requisition.Status.SUBMITTED: ("requisition.hod_approve", Requisition.Status.HOD_APPROVED, "Head of Department"),
-    Requisition.Status.HOD_APPROVED: ("procurement.approve", Requisition.Status.PROCUREMENT_APPROVED, "Procurement"),
-    Requisition.Status.PROCUREMENT_APPROVED: ("funds.admin_approve", Requisition.Status.ADMIN_APPROVED, "Administration Officer"),
-    Requisition.Status.ADMIN_APPROVED: ("requisition.authorise", Requisition.Status.AUTHORISED, "CEO authorisation"),
-    Requisition.Status.AUTHORISED: ("requisition.finance_check", Requisition.Status.FINANCE_CHECKED, "Funds check (Accountant)"),
-    Requisition.Status.FINANCE_CHECKED: ("requisition.approve", Requisition.Status.APPROVED, "Treasurer approval"),
+    Requisition.Status.SUBMITTED: ("requisition.hod_approve", Requisition.Status.HOD_APPROVED, "Head of Department's Office"),
+    Requisition.Status.HOD_APPROVED: ("procurement.approve", Requisition.Status.PROCUREMENT_APPROVED, "Procurement Office"),
+    Requisition.Status.PROCUREMENT_APPROVED: ("funds.admin_approve", Requisition.Status.ADMIN_APPROVED, "HR & Administration Office"),
+    Requisition.Status.ADMIN_APPROVED: ("requisition.authorise", Requisition.Status.AUTHORISED, "CEO's Office"),
+    Requisition.Status.AUTHORISED: ("requisition.finance_check", Requisition.Status.FINANCE_CHECKED, "Accounts Office – funds check"),
+    Requisition.Status.FINANCE_CHECKED: ("requisition.approve", Requisition.Status.APPROVED, "Treasurer's Office"),
 }
 REQUISITION_ORDER = [Requisition.Status.SUBMITTED, Requisition.Status.HOD_APPROVED, Requisition.Status.PROCUREMENT_APPROVED,
                      Requisition.Status.ADMIN_APPROVED, Requisition.Status.AUTHORISED, Requisition.Status.FINANCE_CHECKED]
@@ -1584,21 +1584,21 @@ def requisition_holders(req):
     staff = User.objects.filter(user_type=User.UserType.STAFF, is_active=True)
     S = Requisition.Status
     if req.status == S.DRAFT:
-        return "Requester – draft", [req.requested_by]
+        return "Requester", [req.requested_by]
     if req.status == S.SUBMITTED:
-        return "Head of Department", [u for u in staff.filter(department=req.department) if u.is_head]
+        return "Head of Department's Office", [u for u in staff.filter(department=req.department) if u.is_head]
     if req.status in STAGES:
         cap, _n, label = STAGES[req.status]
         return label, [u for u in staff if u.has_cap(cap) and u.pk != req.requested_by_id]
     po = getattr(req, "purchase_order", None)
     if req.is_ready_for_order and po is None:
-        return "Procurement – purchase order", [u for u in staff if u.has_cap("procurement.order")]
+        return "Procurement Office", [u for u in staff if u.has_cap("procurement.order")]
     if po is not None:
         if po.status == PurchaseOrder.Status.ISSUED:
-            return f"Supplier {po.supplier.name} – delivery", [u for u in staff if u.has_cap("procurement.order")]
+            return "Procurement Office", [u for u in staff if u.has_cap("procurement.order")]
         v = po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).first()
         if po.status == PurchaseOrder.Status.DELIVERED and v is None:
-            return "Accounts – payment voucher", [u for u in staff if u.has_cap("voucher.prepare")]
+            return "Accounts Office", [u for u in staff if u.has_cap("voucher.prepare")]
         if v is not None and v.status != PaymentVoucher.Status.PAID:
             from workflow.funds import _voucher_holders
 
@@ -1607,9 +1607,8 @@ def requisition_holders(req):
 
 
 def requisition_where(req):
-    label, people = requisition_holders(req)
-    names = _names(people)
-    return f"{label} ({names})" if names else label
+    label, _people = requisition_holders(req)
+    return label
 
 
 def requisition_route(req):
@@ -1618,7 +1617,7 @@ def requisition_route(req):
     recs = list(ApprovalRecord.for_object(req))
     rows = []
     sub = next((r for r in recs if r.decision == "SUBMITTED"), None)
-    rows.append({"label": "Submitted by requester", "state": "done" if sub or req.status != S.DRAFT else "current",
+    rows.append({"label": "Submitted", "state": "done" if sub or req.status != S.DRAFT else "current",
                  "who": req.requested_by, "when": sub.timestamp if sub else req.created_at, "note": ""})
     here, people = requisition_holders(req)
     for st in REQUISITION_ORDER:
@@ -1638,17 +1637,17 @@ def requisition_route(req):
         return rows
     po = getattr(req, "purchase_order", None)
     ready = req.is_ready_for_order or req.status == S.ORDERED
-    rows.append({"label": "Purchase order issued", "state": "done" if po else ("current" if ready else "waiting"),
+    rows.append({"label": "Procurement Office – purchase order", "state": "done" if po else ("current" if ready else "waiting"),
                  "who": (po.supplier.name if po else (_names(people) if ready else "")), "when": po.created_at if po else None,
                  "note": po.number if po else ""})
     delivered = po is not None and po.status in (PurchaseOrder.Status.DELIVERED, PurchaseOrder.Status.PAID)
-    rows.append({"label": "Goods / services received", "state": "done" if delivered else ("current" if po else "waiting"),
+    rows.append({"label": "Procurement Office – goods received", "state": "done" if delivered else ("current" if po else "waiting"),
                  "who": (po.received_by if delivered else (_names(people) if po else "")), "when": po.delivered_at if delivered else None, "note": ""})
     v = po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).first() if po else None
     vrecs = {r.stage: r for r in ApprovalRecord.for_object(v)} if v else {}
     found_current = False
-    for label, stage in (("Accounts prepare the payment voucher", "Preparation"), ("CEO approves the voucher", "Authorisation (CEO)"),
-                         ("Treasurer approves the voucher", "Approval (Treasurer)"), ("Supplier paid", "Payment")):
+    for label, stage in (("Accounts Office – payment voucher", "Preparation"), ("CEO's Office – voucher approval", "Authorisation (CEO)"),
+                         ("Treasurer's Office – voucher approval", "Approval (Treasurer)"), ("Cash Office – supplier paid", "Payment")):
         r = vrecs.get(stage)
         if r:
             rows.append({"label": label, "state": "done", "who": r.user, "when": r.timestamp, "note": v.number if stage == "Preparation" else r.comment})
