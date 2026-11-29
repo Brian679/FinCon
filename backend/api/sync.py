@@ -656,11 +656,6 @@ def op_funds_action(user, p):
         fr.cancel(user, req, note)
     elif a == "pay":
         fr.prepare_payment(user, req, method=p.get("method") or None)
-    elif a == "pay_travel":
-        from finance.models import BankAccount
-
-        fr.pay_travel(user, req, bank_account=_get(BankAccount, p.get("bank_account")), payment_reference=p.get("payment_reference", ""),
-                      method=p.get("method") or None)
     elif a == "confirm":
         fr.confirm_purchase(user, req, note)
     else:

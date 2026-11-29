@@ -447,13 +447,7 @@ class FundsDetail(GenericDetailView):
         ctx["can_edit"] = ctx["is_owner"] and r.status in (FundsRequest.Status.DRAFT, FundsRequest.Status.RETURNED)
         ctx["can_remind"] = r.is_open and not ctx["can_decide"] and (ctx["is_owner"] or (u.is_head and u.department == r.department))
         ctx["can_cancel"] = ctx["is_owner"] and r.status in ("DRAFT", "RETURNED") + FundsRequest.PENDING
-        travel = r.request_type == FundsRequest.RequestType.TRAVEL
-        ctx["can_pay"] = r.status == FundsRequest.Status.PENDING_PAYMENT and u.has_cap("voucher.prepare") and not travel
-        ctx["can_pay_travel"] = r.status == FundsRequest.Status.PENDING_PAYMENT and u.has_cap("voucher.pay") and travel
-        if ctx["can_pay_travel"]:
-            from finance.models import BankAccount
-
-            ctx["banks"] = BankAccount.objects.filter(is_active=True, currency=r.currency)
+        ctx["can_pay"] = r.status == FundsRequest.Status.PENDING_PAYMENT and u.has_cap("voucher.prepare")
         from . import attachments as att
 
         ctx["files"] = att.for_object("funds", r)
@@ -491,12 +485,6 @@ def fund_action(request, pk):
         run_action(request, fr.cancel, req, note, success="Request cancelled.")
     elif a == "confirm":
         run_action(request, fr.confirm_purchase, req, note, success="Purchase confirmed – Finance now prepares the payment.")
-    elif a == "pay_travel":
-        from finance.models import BankAccount
-
-        run_action(request, fr.pay_travel, req, bank_account=BankAccount.objects.filter(pk=request.POST.get("bank_account") or None).first(),
-                   payment_reference=request.POST.get("payment_reference", "").strip(), method=request.POST.get("method") or None,
-                   success="T&S paid.")
     elif a == "pay":
         v = run_action(request, fr.prepare_payment, req, method=request.POST.get("method") or None,
                        success="Payment voucher prepared – it now goes through payment approval.")

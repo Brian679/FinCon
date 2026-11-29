@@ -43,14 +43,6 @@
 <select name="method" class="form-select mb-2">{% for v, l in methods %}<option value="{{ v }}"{% if v == object.payment_method %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
 <div class="submit-row m-0"><button class="btn btn-primary" name="action" value="pay">Prepare payment voucher</button></div></form></div>
 {% endif %}
-{% if can_pay_travel %}
-<div class="module"><h2>Pay the T&amp;S</h2><form method="post" action="{% url 'workflow:fund_action' object.pk %}" class="p-2">{% csrf_token %}
-<p class="small">{{ object.currency }} {{ object.total }} to {{ object.payee_name|default:object.requested_by.get_full_name }}</p>
-<select name="method" class="form-select mb-2">{% for v, l in methods %}<option value="{{ v }}"{% if v == object.payment_method %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-<select name="bank_account" class="form-select mb-2" required>{% for b in banks %}<option value="{{ b.pk }}">{{ b.name }}</option>{% endfor %}</select>
-<input name="payment_reference" class="form-control mb-2" placeholder="Reference (cash receipt / RTGS / EcoCash)" required>
-<div class="submit-row m-0"><button class="btn btn-primary" name="action" value="pay_travel">Pay T&amp;S</button></div></form></div>
-{% endif %}
 {% if object.voucher %}<div class="module"><h2>Payment</h2><p class="p-2 mb-0">Voucher <a href="{% url 'finance:voucher' object.voucher.pk %}">{{ object.voucher.number }}</a> – {{ object.voucher.get_status_display }}{% if object.voucher.payment_reference %} · ref {{ object.voucher.payment_reference }}{% endif %}</p></div>{% endif %}
 {% if can_remind %}
 <div class="module"><h2>Follow up</h2><form method="post" action="{% url 'workflow:fund_action' object.pk %}" class="p-2">{% csrf_token %}

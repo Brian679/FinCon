@@ -68,15 +68,12 @@ val PURCHASE_TYPES = listOf("PURCHASE", "FUEL", "REPAIRS", "TRAINING")
 fun fundsStage(me: Me, r: FundsRequest): String? =
     if (r.localNote == null && me.id in r.deciders && r.requestedBy != me.id) r.statusLabel.removePrefix("Waiting for ") else null
 
-fun canPreparePayment(me: Me, r: FundsRequest) = r.status == "P_PAY" && r.requestType != "TRAVEL" && me.can("voucher.prepare") && r.localNote == null
-fun canPayTravel(me: Me, r: FundsRequest) = r.status == "P_PAY" && r.requestType == "TRAVEL" && me.can("voucher.pay") && r.localNote == null &&
-    r.requestedBy != me.id
+fun canPreparePayment(me: Me, r: FundsRequest) = r.status == "P_PAY" && me.can("voucher.prepare") && r.localNote == null
 
 fun fundsApprovals(me: Me, list: List<FundsRequest>): List<Approval> = buildList {
     list.forEach { r ->
         fundsStage(me, r)?.let { add(Approval("Request for funds", r.reference, "${r.departmentLabel} · ${r.title} · ${r.currency} ${money(r.total)}", it, Screen.FundsDetail(r.id))) }
         if (canPreparePayment(me, r)) add(Approval("Request for funds", r.reference, "${r.title} · ${r.currency} ${money(r.total)}", "Prepare payment voucher", Screen.FundsDetail(r.id)))
-        if (canPayTravel(me, r)) add(Approval("Request for funds", r.reference, "${r.title} · ${r.currency} ${money(r.total)}", "Pay T&S", Screen.FundsDetail(r.id)))
         if (r.status == "P_CONF" && r.localNote == null && (r.requestedBy == me.id || me.can("procurement.order")))
             add(Approval("Request for funds", r.reference, "${r.title} · ${r.currency} ${money(r.total)}", "Attach invoice & confirm purchase", Screen.FundsDetail(r.id)))
     }

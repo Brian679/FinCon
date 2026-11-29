@@ -3,7 +3,7 @@
 Route: requester (with the quotation / supporting documents attached) -> Head of Department -> Procurement (purchases only)
 -> Administration Officer
 -> CEO -> Accountant -> Treasurer -> payment voucher: the accounts office prepares it, the CEO approves it, the
-Treasurer approves it, the cashier pays (T&S is paid straight away, without a voucher) -> for purchases, fuel and repairs: once the money is paid
+Treasurer approves it, the cashier pays -> for purchases, fuel and repairs: once the money is paid
 out the purchase is confirmed with the invoice / delivery note -> the request is complete.
 
 Every move is written to the approval history and the audit trail, the next
@@ -89,8 +89,6 @@ def current_holder(req):
     if req.status == S.PENDING_PAYMENT:
         from finance.services import users_with_cap
 
-        if req.request_type == FundsRequest.RequestType.TRAVEL:
-            return "Finance – paying the T&S", users_with_cap("voucher.pay", Department.FINANCE)
         return "Finance – preparing the payment voucher", users_with_cap("voucher.prepare", Department.FINANCE)
     if req.status == S.PAYMENT_PROCESSING and req.voucher_id:
         return _voucher_holders(req.voucher)
@@ -349,8 +347,6 @@ def prepare_payment(user, req, *, method=None, budget_line=None):
         raise PermissionDenied("Segregation of duties: someone else in Finance must prepare the payment of your own request.")
     if req.status != S.PENDING_PAYMENT:
         raise ValidationError("The request is not waiting for payment.")
-    if req.request_type == FundsRequest.RequestType.TRAVEL:
-        raise ValidationError("T&S is paid straight away – no payment voucher.")
     category = PaymentVoucher.Category.ALLOWANCES if req.request_type in ("TRAVEL", "ADVANCE") else PaymentVoucher.Category.OTHER
     voucher = fin.prepare_voucher(
         user, category=category, payee_name=req.payee_name or req.requested_by.get_full_name() or req.requested_by.username,
@@ -439,12 +435,9 @@ def route(req):
         from finance.models import ApprovalRecord, PaymentVoucher as PV
 
         vrecs = {r.stage: r for r in ApprovalRecord.for_object(v)} if v else {}
-        if req.request_type == FundsRequest.RequestType.TRAVEL:
-            steps = []                                # T&S is paid without a payment voucher
-        else:
-            steps = [("Accounts prepare the payment voucher", "Preparation", PV.Status.PREPARED),
-                     ("CEO approves the voucher", "Authorisation (CEO)", PV.Status.AUTHORISED),
-                     ("Treasurer approves the voucher", "Approval (Treasurer)", PV.Status.APPROVED)]
+        steps = [("Accounts prepare the payment voucher", "Preparation", PV.Status.PREPARED),
+                 ("CEO approves the voucher", "Authorisation (CEO)", PV.Status.AUTHORISED),
+                 ("Treasurer approves the voucher", "Approval (Treasurer)", PV.Status.APPROVED)]
         steps.append(("Cashier pays out – requester notified", "Payment", PV.Status.PAID))
         current_found = False
         for label, stage, _st in steps:
@@ -473,30 +466,3 @@ def route(req):
         rows.append({"label": "Requester notified – complete", "state": "done" if req.status == S.COMPLETED else "waiting", "who": req.requested_by,
                      "when": req.completed_at, "note": ""})
     return rows
-
-
-@transaction.atomic
-def pay_travel(user, req, *, bank_account, payment_reference, method=None):
-    """T&S: once fully approved, Finance pays it straight away – no payment voucher approvals."""
-    from finance import services as fin
-    from finance.models import PaymentVoucher
-
-    fin._require(user, "voucher.pay")
-    if req.request_type != FundsRequest.RequestType.TRAVEL:
-        raise ValidationError("Only travel & subsistence is paid without a payment voucher.")
-    if req.status != S.PENDING_PAYMENT:
-        raise ValidationError("The request is not waiting for payment.")
-    if req.requested_by_id == user.pk:
-        raise PermissionDenied("Segregation of duties: someone else in Finance must pay your own T&S.")
-    v = PaymentVoucher(prepared_by=user, created_by=user, category=PaymentVoucher.Category.ALLOWANCES,
-                       payee_name=req.payee_name or req.requested_by.get_full_name() or req.requested_by.username, department=req.department,
-                       description=f"{req.reference}: T&S – {req.title}", currency=req.currency, amount=req.total,
-                       method=method or req.payment_method, budget_line=req.budget_line, status=PaymentVoucher.Status.APPROVED)
-    v.full_clean(exclude=["number", "exchange_rate", "base_amount", "prepared_by"])
-    v.save()
-    fin._record(v, "T&S – paid without voucher approvals", "APPROVED", user, req.reference)
-    req.voucher = v
-    _move_to(req, S.PAYMENT_PROCESSING, user)
-    fin.pay_voucher(user, v, bank_account=bank_account, payment_reference=payment_reference)
-    req.refresh_from_db()
-    return req
