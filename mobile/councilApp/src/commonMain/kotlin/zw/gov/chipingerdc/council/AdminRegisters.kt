@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
 /** Administration registers: HR file, recruitment, training, discipline, fleet and supplier quotations. */
-private fun JsonObject.v(k: String) = (this[k] as? JsonPrimitive)?.content ?: ""
+private fun JsonObject.v(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content ?: ""
 
 private val DEPTS = listOf("ADMIN" to "Administration", "FINANCE" to "Finance", "SOCIAL" to "Social Services", "TECH" to "Technical Services",
     "AUDIT" to "Internal Audit", "EXEC" to "Office of the CEO", "GROWTH" to "Growth Points")

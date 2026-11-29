@@ -9,7 +9,7 @@ import zw.gov.chipingerdc.shared.model.Entities
 import zw.gov.chipingerdc.shared.ui.IndexModule
 import zw.gov.chipingerdc.shared.ui.IndexRow
 
-private fun JsonObject.v(k: String) = (this[k] as? JsonPrimitive)?.content ?: ""
+private fun JsonObject.v(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content ?: ""
 
 /** Administration – what needs action now (figures from the data on this device). */
 @Composable

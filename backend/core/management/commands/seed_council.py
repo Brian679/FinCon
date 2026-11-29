@@ -467,8 +467,8 @@ class Command(BaseCommand):
         rq.recalc_total()
         rq.save()
         sups = list(Supplier.objects.all()[:3])
-        for sup, amount, days, sel in zip(sups, (Decimal("2600"), Decimal("2790"), Decimal("2450")), (7, 5, 14), (True, False, False)):
-            dm.SupplierQuotation.objects.create(requisition=rq, supplier=sup, supplier_name=sup.name, quote_number=f"Q-{sup.pk}"[:20], amount=amount,
+        for i, (sup, amount, days, sel) in enumerate(zip(sups, (Decimal("2600"), Decimal("2790"), Decimal("2450")), (7, 5, 14), (True, False, False))):
+            dm.SupplierQuotation.objects.create(requisition=rq, supplier=sup, supplier_name=sup.name, quote_number=f"QT-{2041 + i}", amount=amount,
                                                 delivery_days=days, selected=sel, created_by=u["procurement"],
                                                 selection_reason="Lowest price that delivers within 7 days." if sel else "")
 
