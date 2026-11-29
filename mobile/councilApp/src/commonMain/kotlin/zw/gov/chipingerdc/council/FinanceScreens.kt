@@ -360,9 +360,12 @@ fun RequisitionDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Requested by", req.requestedByName)
                 KeyValue("Purpose", req.purpose)
                 KeyValue("Total", "USD ${money(req.total)}")
-                KeyValue("CEO authorisation", if (req.needsCeo) "Required" else "Not required")
                 Row { StatusChip(req.statusLabel, req.status) }
                 if (req.localNote != null) InfoBox(req.localNote!!)
+            }
+            if (req.route.isNotEmpty()) SectionCard("Track requisition") {
+                if (req.whereNow.isNotBlank()) Text("Now: ${req.whereNow}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                RouteTracker(req.route)
             }
             SectionCard("Items") {
                 req.items.forEach { KeyValue("${it.quantity} × ${it.description}", "$${money(it.total)}") }

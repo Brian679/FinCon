@@ -143,11 +143,27 @@ class RequisitionSerializer(SyncSerializer):
     requested_by_name = serializers.CharField(source="requested_by.get_full_name", read_only=True)
     items = serializers.SerializerMethodField()
     needs_ceo = serializers.BooleanField(read_only=True)
+    route = serializers.SerializerMethodField()
+    where_now = serializers.SerializerMethodField()
 
     class Meta:
         model = Requisition
         fields = _sync_fields(Requisition, ["number", "department", "requested_by", "requested_by_name", "purpose", "total", "status",
-                                            "rejection_reason", "items", "needs_ceo"])
+                                            "rejection_reason", "items", "needs_ceo", "route", "where_now"])
+
+    def get_route(self, obj):
+        from finance import services as fs
+
+        def s(v):
+            return "" if v is None else (v.isoformat() if hasattr(v, "isoformat") else (v.get_full_name() if hasattr(v, "get_full_name") else str(v)))
+
+        return [{"label": r["label"], "state": r["state"], "who": s(r["who"]), "when": s(r["when"]) or None, "note": s(r["note"])}
+                for r in fs.requisition_route(obj)]
+
+    def get_where_now(self, obj):
+        from finance import services as fs
+
+        return fs.requisition_where(obj)
 
     def get_items(self, obj):
         return [{"description": i.description, "quantity": str(i.quantity), "unit_cost": str(i.unit_cost), "total": str(i.total)} for i in obj.items.all()]

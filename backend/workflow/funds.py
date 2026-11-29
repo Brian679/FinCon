@@ -1,9 +1,9 @@
 """Requests for funds / purchases raised by any department.
 
 Route: requester (with the quotation / supporting documents attached) -> Head of Department -> Administration Officer
--> CEO -> Accountant -> Treasurer -> for purchases, fuel and repairs: the purchase is confirmed (invoice / delivery note
-attached) -> payment voucher: Finance prepares it, the Accountant checks it, the Treasurer approves the payment again (and
-the CEO authorises it when it is above the threshold), the cashier pays -> the requester is told it is done.
+-> CEO -> Accountant -> Treasurer -> payment voucher: Finance prepares it, the Accountant checks it, the Treasurer
+approves the payment, the CEO authorises it, the cashier pays -> for purchases, fuel and repairs: once the money is paid
+out the purchase is confirmed with the invoice / delivery note -> the request is complete.
 
 Every move is written to the approval history and the audit trail, the next
 approvers are notified, and the requester is told where the request is. The
@@ -168,11 +168,7 @@ def _advance(req, actor):
             return req
         idx += 1
     # all approvals done
-    if req.requires_payment and req.total > 0 and req.request_type in CONFIRM_TYPES and not req.purchase_confirmed_at:
-        _move_to(req, S.PENDING_CONFIRMATION, actor)
-        _tell([req.requested_by] + [u for u in _staff() if u.has_cap("procurement.order")], f"Request {req.reference} approved – confirm the purchase",
-              "Attach the invoice or delivery note and confirm the purchase; Finance then prepares the payment.", req)
-    elif req.requires_payment and req.total > 0:
+    if req.requires_payment and req.total > 0:
         from finance.services import users_with_cap
 
         _move_to(req, S.PENDING_PAYMENT, actor)
@@ -314,12 +310,12 @@ def remind(user, req, message=""):
 
 @transaction.atomic
 def confirm_purchase(user, req, note=""):
-    """After approval: the goods / service were bought – with the invoice or delivery note attached Finance may pay."""
+    """After the money is paid out: the goods / service were bought – the invoice or delivery note closes the request."""
     from . import attachments as att
     from .models import Attachment
 
     if req.status != S.PENDING_CONFIRMATION:
-        raise ValidationError("This request is not waiting for the purchase to be confirmed.")
+        raise ValidationError("The purchase is confirmed once the money has been approved and paid out.")
     if not (req.requested_by_id == user.pk or user.has_cap("procurement.order")):
         raise PermissionDenied("Only the requester or Procurement can confirm the purchase.")
     if not att.for_object("funds", req).filter(kind__in=[Attachment.Kind.INVOICE, Attachment.Kind.DELIVERY]).exists():
@@ -329,16 +325,17 @@ def confirm_purchase(user, req, note=""):
     _record(req, "Purchase confirmed", "CONFIRMED", user, note)
     from finance.services import users_with_cap
 
-    _move_to(req, S.PENDING_PAYMENT, user)
-    _tell(users_with_cap("voucher.prepare", Department.FINANCE), f"Request {req.reference} – purchase confirmed, prepare payment",
-          f"Pay {req.payee_name or req.requested_by.get_full_name()} {req.currency} {req.total:,.2f} for: {req.title}. Invoice attached.", req)
+    req.completed_at = timezone.now()
+    _move_to(req, S.PAID, user)
+    _tell(users_with_cap("voucher.prepare", Department.FINANCE), f"Request {req.reference} – purchase confirmed",
+          f"{req.title}: invoice / delivery note attached. The request is complete.", req)
     return req
 
 
 @transaction.atomic
 def prepare_payment(user, req, *, method=None, budget_line=None):
     """Finance turns the approved request into a payment voucher, which then
-    goes through the voucher approvals (check, Treasurer, CEO if large, pay)."""
+    goes through the voucher approvals (check, Treasurer, CEO, pay)."""
     from finance import services as fin
     from finance.models import PaymentVoucher
 
@@ -366,7 +363,15 @@ def voucher_changed(voucher, user):
     from finance.models import PaymentVoucher as PV
 
     for req in FundsRequest.objects.alive().filter(voucher=voucher, status=S.PAYMENT_PROCESSING):
-        if voucher.status == PV.Status.PAID:
+        if voucher.status == PV.Status.PAID and req.request_type in CONFIRM_TYPES and not req.purchase_confirmed_at:
+            req.status = S.PENDING_CONFIRMATION
+            req.stage_since = timezone.now()
+            req.save()
+            _record(req, "Payment", "PAID", user, voucher.payment_reference)
+            _tell([req.requested_by] + [u for u in _staff() if u.has_cap("procurement.order")], f"Request {req.reference} paid – confirm the purchase",
+                  f"{req.currency} {req.total:,.2f} paid to {voucher.payee_name} (ref {voucher.payment_reference}). "
+                  "Attach the invoice or delivery note and confirm the purchase.", req)
+        elif voucher.status == PV.Status.PAID:
             req.status = S.PAID
             req.completed_at = timezone.now()
             req.stage_since = timezone.now()
@@ -420,16 +425,6 @@ def route(req):
             rows.append({"label": label, "state": state, "who": r.user if state != "skipped" else "—", "when": r.timestamp, "note": r.comment})
         else:
             rows.append({"label": label, "state": "waiting", "who": "", "when": None, "note": ""})
-    if req.requires_payment and req.request_type in CONFIRM_TYPES:
-        if req.status == S.PENDING_CONFIRMATION:
-            _l, people = current_holder(req)
-            rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "current",
-                         "who": ", ".join(p.get_full_name() or p.username for p in people), "when": req.stage_since, "note": _waiting(req)})
-        elif req.purchase_confirmed_at:
-            rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "done", "who": req.purchase_confirmed_by,
-                         "when": req.purchase_confirmed_at, "note": req.confirmation_note})
-        else:
-            rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "waiting", "who": "", "when": None, "note": ""})
     if req.requires_payment:
         v = req.voucher
         from finance.models import ApprovalRecord, PaymentVoucher as PV
@@ -438,9 +433,8 @@ def route(req):
         steps = [("Finance prepares payment voucher", "Preparation", PV.Status.PREPARED),
                  ("Accountant checks the voucher", "Checking (Accountant)", PV.Status.CHECKED),
                  ("Treasurer approves the payment", "Approval (Treasurer)", PV.Status.APPROVED)]
-        if v is not None and v.needs_ceo:
-            steps.append(("CEO authorises the payment", "Authorisation (CEO)", PV.Status.AUTHORISED))
-        steps.append(("Cashier pays – requester notified", "Payment", PV.Status.PAID))
+        steps.append(("CEO authorises the payment", "Authorisation (CEO)", PV.Status.AUTHORISED))
+        steps.append(("Cashier pays out – requester notified", "Payment", PV.Status.PAID))
         current_found = False
         for label, stage, _st in steps:
             r = vrecs.get(stage)
@@ -454,6 +448,16 @@ def route(req):
                              "when": req.stage_since, "note": _waiting(req)})
             else:
                 rows.append({"label": label, "state": "waiting", "who": "", "when": None, "note": ""})
+        if req.request_type in CONFIRM_TYPES:
+            if req.status == S.PENDING_CONFIRMATION:
+                _l, people = current_holder(req)
+                rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "current",
+                             "who": ", ".join(p.get_full_name() or p.username for p in people), "when": req.stage_since, "note": _waiting(req)})
+            elif req.purchase_confirmed_at:
+                rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "done", "who": req.purchase_confirmed_by,
+                             "when": req.purchase_confirmed_at, "note": req.confirmation_note})
+            else:
+                rows.append({"label": "Purchase confirmed – invoice / delivery note", "state": "waiting", "who": "", "when": None, "note": ""})
     else:
         rows.append({"label": "Requester notified – complete", "state": "done" if req.status == S.COMPLETED else "waiting", "who": req.requested_by,
                      "when": req.completed_at, "note": ""})

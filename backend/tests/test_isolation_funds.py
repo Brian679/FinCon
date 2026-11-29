@@ -152,6 +152,9 @@ class FundsRequestFlowTests(CouncilTestCase):
         req.refresh_from_db()
         self.assertIn("Treasurer", fr.where_now(req))
         fin.decide_voucher(self.user("treasurer"), v, True)
+        req.refresh_from_db()
+        self.assertIn("CEO", fr.where_now(req))
+        fin.decide_voucher(self.user("ceo"), v, True)
         self.fund_bank()
         v.refresh_from_db()
         fin.pay_voucher(self.user("exp.clerk"), v, bank_account=self.usd_bank, payment_reference="RTGS-1")
@@ -457,6 +460,7 @@ class AppParityTests(CouncilTestCase):
         vid = r["record"]["id"]
         self.push(self.api("accountant"), "voucher.decide", {"voucher": vid, "approve": True})
         self.push(self.api("treasurer"), "voucher.decide", {"voucher": vid, "approve": True})
+        self.push(self.api("ceo"), "voucher.decide", {"voucher": vid, "approve": True})
         r = self.push(self.api("exp.clerk"), "voucher.pay", {"voucher": vid, "bank_account": str(self.usd_bank.pk), "payment_reference": "RTGS-77"})
         self.assertEqual(r["record"]["status"], "PAID", r)
 

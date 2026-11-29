@@ -287,7 +287,7 @@ class FundsRequest(SyncModel):
         PENDING_ACCOUNTANT = "P_ACC", "Waiting for Accountant"
         PENDING_TREASURER = "P_TREAS", "Waiting for Treasurer"
         PENDING_CEO = "P_CEO", "Waiting for CEO"
-        PENDING_CONFIRMATION = "P_CONF", "Approved – confirm the purchase (invoice / delivery note)"
+        PENDING_CONFIRMATION = "P_CONF", "Paid – confirm the purchase (invoice / delivery note)"
         PENDING_PAYMENT = "P_PAY", "Approved – Finance to prepare payment"
         PAYMENT_PROCESSING = "PAYING", "Payment voucher in approval"
         PAID = "PAID", "Paid – completed"

@@ -444,15 +444,38 @@ class Command(BaseCommand):
         wf.take_phone_message(rec, caller_name="Mrs R. Sibanda", caller_phone="0715 880 214", message="Asking when the rates statement for stand 612 will be ready.",
                               for_department="FINANCE", call_back=True)
         wf.take_phone_message(rec, caller_name="Office of the PDC", caller_phone="020 2 2601", message="Please call back about Thursday's meeting.", for_user=ceo)
-        # a purchase fully approved – waiting for the invoice before Finance pays
+        # a requisition with the CEO (every requisition needs the CEO, whatever the amount)
+        from finance import services as fin_s
+        from finance.models import BudgetLine, Requisition, RequisitionItem
+
+        rq = Requisition.objects.create(department="TECH", requested_by=u["tech.officer"], purpose="Road signs for the Ward 7 feeder road",
+                                        budget_line=BudgetLine.objects.filter(department="TECH").exclude(kind="INCOME").first(), created_by=u["tech.officer"])
+        RequisitionItem.objects.create(requisition=rq, description="Road sign (reflective, with post)", quantity=6, unit_cost=45)
+        fin_s.submit_requisition(u["tech.officer"], rq)
+        for who in ("engineer", "accountant", "treasurer"):
+            fin_s.decide_requisition(u[who], rq, True)
+        # a purchase fully approved and paid out – waiting for the invoice / delivery note
         req = FundsRequest.objects.create(requested_by=u["tech.officer"], created_by=u["tech.officer"], request_type="REPAIRS",
-                                          title="Grader tyres (2)", purpose="Grader CRDC-07 is off the road – both front tyres worn out.")
+                                          title="Grader tyres (2)", purpose="Grader CRDC-07 is off the road – both front tyres worn out.",
+                                          payment_method="CASH", payee_name="Chipinge Motors")
         FundsRequestLine.objects.create(request=req, description="Grader tyre 14.00-24", quantity=2, unit_cost=650)
         att.add(u["tech.officer"], "funds", req, SimpleUploadedFile("Tyre quotation – Chipinge Motors.pdf", b"%PDF-1.4\n% quotation (demo)\n",
                                                                      content_type="application/pdf"), "QUOTE")
         fr.submit(u["tech.officer"], req)
         for who in ("engineer", "admin.officer", "ceo", "accountant", "treasurer"):
             fr.decide(u[who], req, "approve")
+        # paid out – now the requester confirms the purchase with the invoice
+        from finance import services as fin
+        from finance.models import BankAccount
+
+        v = fr.prepare_payment(u["exp.clerk"], req)
+        for who in ("accountant", "treasurer", "ceo"):
+            fin.decide_voucher(u[who], v, True)
+        bank = BankAccount.objects.filter(currency="USD").order_by("-pk").first()
+        try:
+            fin.pay_voucher(u["exp.clerk"], v, bank_account=bank, payment_reference="EFT-88213")
+        except Exception:  # noqa: BLE001 - demo data only (e.g. bank balance)
+            pass
 
     def _demo_requests(self, u):
         """Requests for funds / purchases at different stages, and memos."""
@@ -514,6 +537,7 @@ class Command(BaseCommand):
             v = fr.prepare_payment(u["exp.clerk"], r4)
             fin.decide_voucher(u["accountant"], v, True)
             fin.decide_voucher(u["treasurer"], v, True)
+            fin.decide_voucher(u["ceo"], v, True)
             v.refresh_from_db()
             bank = BankAccount.objects.filter(currency="USD").first()
             if v.is_ready_for_payment and bank:
@@ -526,14 +550,6 @@ class Command(BaseCommand):
         fr.submit(u["engineer"], r5)
         for who in ("admin.officer", "ceo", "accountant", "treasurer"):
             fr.decide(u[who], r5, "approve")
-        # the fuel was bought: invoice attached, purchase confirmed – now with Finance to prepare the payment
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        from workflow import attachments as att
-
-        att.add(u["engineer"], "funds", r5, SimpleUploadedFile("Zuva Petroleum invoice 4471.pdf", b"%PDF-1.4\n% demo invoice\n",
-                                                                content_type="application/pdf"), "INVOICE")
-        fr.confirm_purchase(u["engineer"], r5, "400 litres delivered to the Chipinge depot.")
         # 6. Cashier's request returned for changes
         r6 = make("cashier", "PURCHASE", "Receipt book printing", "Manual receipt books for offline collection at Checheche.",
                   [("Receipt books (100 leaves)", 20, 6.5)])

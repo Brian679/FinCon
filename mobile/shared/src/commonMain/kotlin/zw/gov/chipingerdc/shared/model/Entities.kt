@@ -140,7 +140,8 @@ data class Requisition(
     val id: String, val number: String = "", val department: String = "", val departmentLabel: String = "", val requestedBy: Long? = null,
     val requestedByName: String = "", val needsCeo: Boolean = false,
     val purpose: String = "", val total: String = "0", val status: String = "", val statusLabel: String = "", val rejectionReason: String = "",
-    val items: List<RequisitionItem> = emptyList(), val createdAt: String = "", val localNote: String? = null,
+    val items: List<RequisitionItem> = emptyList(), val createdAt: String = "", val route: List<RouteStep> = emptyList(), val whereNow: String = "",
+    val localNote: String? = null,
 )
 
 @Serializable

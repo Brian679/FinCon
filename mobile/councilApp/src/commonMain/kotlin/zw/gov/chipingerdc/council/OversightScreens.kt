@@ -212,7 +212,8 @@ fun RequisitionsScreen(ctx: Ctx) {
         ListScreen {
             if (list.isEmpty()) item { Empty("No requisitions.") }
             items(list, key = { it.id }) { r ->
-                RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}", "$${money(r.total)}", r.statusLabel, r.status,
+                RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}" +
+                    (if (r.whereNow.isNotBlank()) "\nNow: ${r.whereNow}" else ""), "$${money(r.total)}", r.statusLabel, r.status,
                     r.localNote) { ctx.go(Screen.RequisitionDetail(r.id)) }
             }
         }
@@ -225,7 +226,7 @@ private class ItemRow(description: String = "", quantity: String = "1", unitCost
     var unitCost by mutableStateOf(unitCost)
 }
 
-/** Any staff member raises a requisition; it then goes HOD → Accountant → Treasurer → CEO (if large). */
+/** Any staff member raises a requisition; it then goes HOD → Accountant → Treasurer → CEO → purchase order. */
 @Composable
 fun NewRequisitionScreen(ctx: Ctx) {
     val budget by ctx.sdk.observe(Entities.BUDGET_LINES, BudgetLine.serializer()).collectAsState(initial = emptyList())

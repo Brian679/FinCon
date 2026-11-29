@@ -73,10 +73,11 @@ fun sizeLabel(bytes: Long) = when {
 /** Files on a request or a letter: open (one-hour link), photograph a document or attach a file. */
 @Composable
 fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List<FileInfo>, canAttach: Boolean, defaultKind: String,
-              title: String = "Files") {
+              title: String = "Quotations, invoices & evidence", addLabel: String = "Add invoice or evidence") {
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
     var kind by remember(targetId, defaultKind) { mutableStateOf(defaultKind) }
+    var adding by remember(targetId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     fun send(f: PickedFile?) {
@@ -84,7 +85,7 @@ fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List
         busy = true
         scope.launch {
             runCatching { uploadAttachment(sdk, targetType, targetId, kind, f); sdk.sync.sync() }
-                .onSuccess { msg = "${f.name} attached." to true }.onFailure { msg = (it.message ?: OFFLINE) to false }
+                .onSuccess { msg = "${f.name} attached." to true; adding = false }.onFailure { msg = (it.message ?: OFFLINE) to false }
             busy = false
         }
     }
@@ -106,10 +107,13 @@ fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List
         }
         msg?.let { InfoBox(it.first, if (it.second) CrdcColors.Success else CrdcColors.Danger) }
         if (canAttach) {
-            if (targetType != "correspondence") ChoicePicker("Type of file", FILE_KINDS, kind) { kind = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Scan with camera", onClick = { camera() }, busy = busy) }
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SecondaryButton("Attach file", { picker() }) }
+            if (!adding) PrimaryButton(addLabel, onClick = { adding = true }) else {
+                if (targetType != "correspondence") ChoicePicker("Type of file", FILE_KINDS.filter { it.first != "SCAN" }, kind) { kind = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Take photo", onClick = { camera() }, busy = busy) }
+                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SecondaryButton("Choose file", { picker() }) }
+                }
+                SecondaryButton("Cancel", { adding = false })
             }
         }
     }
@@ -117,20 +121,23 @@ fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List
 
 /** Files chosen on a form before the record exists on the server; they are sent after it syncs. */
 @Composable
-fun PendingFiles(files: MutableList<PickedFile>, label: String) {
-    val camera = rememberCameraCapture { f -> if (f != null) files.add(f) }
-    val picker = rememberFilePicker { f -> if (f != null) files.add(f) }
+fun PendingFiles(files: MutableList<PickedFile>, label: String, addLabel: String = "Add quotation or evidence") {
+    var adding by remember { mutableStateOf(false) }
+    val camera = rememberCameraCapture { f -> if (f != null) { files.add(f); adding = false } }
+    val picker = rememberFilePicker { f -> if (f != null) { files.add(f); adding = false } }
     SectionCard(label) {
-        if (files.isEmpty()) Empty("No files.")
         files.toList().forEachIndexed { i, f ->
             Row(Modifier.fillMaxWidth().bottomRule().padding(vertical = 6.dp)) {
                 Text(f.name, Modifier.weight(1f), fontSize = 14.sp)
                 Text("${sizeLabel(f.bytes.size.toLong())}   Remove", fontSize = 12.sp, color = CrdcColors.Danger, modifier = Modifier.clickable { files.removeAt(i) })
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Scan with camera", onClick = { camera() }) }
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SecondaryButton("Attach file", { picker() }) }
+        if (!adding) PrimaryButton(addLabel, onClick = { adding = true }) else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Take photo", onClick = { camera() }) }
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SecondaryButton("Choose file", { picker() }) }
+            }
+            SecondaryButton("Cancel", { adding = false })
         }
     }
 }
@@ -192,7 +199,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
                 if (c.routingNote.isNotBlank()) KeyValue("Notes", c.routingNote)
                 if (c.responseSummary.isNotBlank()) KeyValue("Reply", c.responseSummary)
             }
-            FilesCard(ctx.sdk, "correspondence", c.id, c.attachments, c.localNote == null && me.can("correspondence.manage"), "SCAN", "Scanned letter")
+            FilesCard(ctx.sdk, "correspondence", c.id, c.attachments, c.localNote == null && me.can("correspondence.manage"), "SCAN", "Scanned letter", "Add a page")
             if (c.taskAssignedTo == me.id && c.taskStatus in listOf("OPEN", "IN_PROGRESS") && c.localNote == null && c.task != null)
                 ActionPanel("Your task ${c.taskReference ?: ""}", listOf(FieldSpec("comment", "What was done", "multiline")), listOf("done" to "Mark as done")) { _, v ->
                     ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Task marked done – queued")
@@ -221,7 +228,7 @@ fun IncomingLetterScreen(ctx: Ctx) {
     val files = remember { mutableStateListOf<PickedFile>() }
     AppScreen("Incoming letter", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            PendingFiles(files, "Scanned letter")
+            PendingFiles(files, "Scanned letter", "Scan the letter")
             Field("From", sender, { sender = it })
             Field("Sender's phone / address", contact, { contact = it })
             Field("Subject", subject, { subject = it })

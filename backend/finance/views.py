@@ -441,7 +441,7 @@ class RequisitionList(GenericListView):
     required_caps = ("dashboard",)
     title = "Purchase requisitions"
     columns = [("Req. no.", "number"), ("Date", "created_at"), ("Department", "department"), ("Requested by", "requested_by"),
-               ("Purpose", lambda r: r.purpose[:60]), ("Total (USD)", "total"), ("Status", "status")]
+               ("Purpose", lambda r: r.purpose[:60]), ("Total (USD)", "total"), ("Where is it now", lambda r: services.requisition_where(r))]
     search_fields = ["number", "purpose"]
     detail_url_name = "finance:requisition"
     create_url_name = "finance:requisition_new"
@@ -496,6 +496,8 @@ class RequisitionDetail(GenericDetailView):
         ctx["can_order"] = r.is_ready_for_order and u.has_cap("procurement.order")
         ctx["po_form"] = forms.PurchaseOrderForm(initial={"amount": r.total})
         ctx["po"] = getattr(r, "purchase_order", None)
+        ctx["route"] = services.requisition_route(r)
+        ctx["where"] = services.requisition_where(r)
         return ctx
 
 

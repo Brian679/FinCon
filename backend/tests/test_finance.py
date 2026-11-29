@@ -170,7 +170,7 @@ class ExpenditureTests(CouncilTestCase):
         return services.prepare_voucher(self.user("exp.clerk"), supplier=Supplier.objects.first(), description="Stationery",
                                         amount=Decimal(amount), budget_line=BudgetLine.objects.get(vote_code="E-210"), department="ADMIN")
 
-    def test_small_voucher_workflow_without_ceo(self):
+    def test_small_voucher_workflow(self):
         self.fund_bank()
         v = self._voucher("500")
         with self.assertRaises(PermissionDenied):  # preparer cannot check own voucher
@@ -179,6 +179,9 @@ class ExpenditureTests(CouncilTestCase):
         with self.assertRaises(PermissionDenied):  # the accountant cannot also approve
             services.decide_voucher(self.user("accountant"), v, True)
         services.decide_voucher(self.user("treasurer"), v, True)
+        v.refresh_from_db()
+        self.assertFalse(v.is_ready_for_payment)            # the CEO authorises every voucher
+        services.decide_voucher(self.user("ceo"), v, True)
         v.refresh_from_db()
         self.assertTrue(v.is_ready_for_payment)
         before = self.usd_bank.balance()
@@ -189,9 +192,9 @@ class ExpenditureTests(CouncilTestCase):
         self.assertEqual(BudgetLine.objects.get(vote_code="E-210").actual(), Decimal("500.00"))
 
     @override_settings(CEO_APPROVAL_THRESHOLD=1000)
-    def test_large_voucher_needs_ceo(self):
+    def test_every_voucher_needs_ceo(self):
         self.fund_bank()
-        v = self._voucher("2500")
+        v = self._voucher("25")
         services.decide_voucher(self.user("accountant"), v, True)
         services.decide_voucher(self.user("treasurer"), v, True)
         v.refresh_from_db()

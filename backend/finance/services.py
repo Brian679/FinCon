@@ -1550,3 +1550,92 @@ def letter_context(c, request):
 
     title, noun = LETTER_TITLES[c.kind]
     return {"c": c, "title": title, "noun": noun, "logo": request.build_absolute_uri(static("img/logo.svg")), "COUNCIL": settings.COUNCIL}
+
+
+# ------------------------------------------------------- requisition tracker
+def _names(people):
+    return ", ".join(sorted({p.get_full_name() or p.username for p in people}))
+
+
+def requisition_holders(req):
+    """(where the requisition is now, [officers holding it])."""
+    from accounts.models import User
+
+    staff = User.objects.filter(user_type=User.UserType.STAFF, is_active=True)
+    S = Requisition.Status
+    if req.status == S.DRAFT:
+        return "Requester – not yet submitted", [req.requested_by]
+    if req.status == S.SUBMITTED:
+        return "Head of Department", [u for u in staff.filter(department=req.department) if u.is_head]
+    if req.status in STAGES and not (req.status == S.APPROVED and not req.needs_ceo):
+        cap, _n, label = STAGES[req.status]
+        return label, [u for u in staff if u.has_cap(cap) and u.pk != req.requested_by_id]
+    po = getattr(req, "purchase_order", None)
+    if req.is_ready_for_order and po is None:
+        return "Procurement – raising the purchase order", [u for u in staff if u.has_cap("procurement.order")]
+    if po is not None:
+        if po.status == PurchaseOrder.Status.ISSUED:
+            return f"Supplier {po.supplier.name} – waiting for delivery", [u for u in staff if u.has_cap("procurement.order")]
+        v = po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).first()
+        if po.status == PurchaseOrder.Status.DELIVERED and v is None:
+            return "Finance – preparing the payment voucher", [u for u in staff if u.has_cap("voucher.prepare")]
+        if v is not None and v.status != PaymentVoucher.Status.PAID:
+            from workflow.funds import _voucher_holders
+
+            return _voucher_holders(v)
+    return req.get_status_display(), []
+
+
+def requisition_where(req):
+    label, people = requisition_holders(req)
+    names = _names(people)
+    return f"{label} ({names})" if names else label
+
+
+def requisition_route(req):
+    """Rows for the "track requisition" view: label, state (done | current | waiting | rejected), who, when, note."""
+    S = Requisition.Status
+    recs = list(ApprovalRecord.for_object(req))
+    rows = []
+    sub = next((r for r in recs if r.decision == "SUBMITTED"), None)
+    rows.append({"label": "Submitted by requester", "state": "done" if sub or req.status != S.DRAFT else "current",
+                 "who": req.requested_by, "when": sub.timestamp if sub else req.created_at, "note": ""})
+    here, people = requisition_holders(req)
+    order = [S.SUBMITTED, S.HOD_APPROVED, S.FINANCE_CHECKED, S.APPROVED]
+    for st in order:
+        cap, _n, label = STAGES[st]
+        if st == S.APPROVED and not req.needs_ceo:
+            continue
+        r = next((x for x in reversed(recs) if x.stage == label), None)
+        if req.status == st:
+            rows.append({"label": label, "state": "current", "who": _names(people), "when": req.updated_at, "note": ""})
+        elif r:
+            rows.append({"label": label, "state": "rejected" if r.decision == "REJECTED" else "done", "who": r.user, "when": r.timestamp,
+                         "note": r.comment})
+        else:
+            rows.append({"label": label, "state": "waiting", "who": "", "when": None, "note": ""})
+    if req.status in (S.REJECTED, S.CANCELLED):
+        return rows
+    po = getattr(req, "purchase_order", None)
+    ready = req.is_ready_for_order or req.status == S.ORDERED
+    rows.append({"label": "Purchase order issued", "state": "done" if po else ("current" if ready else "waiting"),
+                 "who": (po.supplier.name if po else (_names(people) if ready else "")), "when": po.created_at if po else None,
+                 "note": po.number if po else ""})
+    delivered = po is not None and po.status in (PurchaseOrder.Status.DELIVERED, PurchaseOrder.Status.PAID)
+    rows.append({"label": "Goods / services received", "state": "done" if delivered else ("current" if po else "waiting"),
+                 "who": (po.received_by if delivered else (_names(people) if po else "")), "when": po.delivered_at if delivered else None, "note": ""})
+    v = po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).first() if po else None
+    vrecs = {r.stage: r for r in ApprovalRecord.for_object(v)} if v else {}
+    found_current = False
+    for label, stage in (("Finance prepares payment voucher", "Preparation"), ("Accountant checks the voucher", "Checking (Accountant)"),
+                         ("Treasurer approves the payment", "Approval (Treasurer)"), ("CEO authorises the payment", "Authorisation (CEO)"),
+                         ("Supplier paid", "Payment")):
+        r = vrecs.get(stage)
+        if r:
+            rows.append({"label": label, "state": "done", "who": r.user, "when": r.timestamp, "note": v.number if stage == "Preparation" else r.comment})
+        elif delivered and not found_current:
+            found_current = True
+            rows.append({"label": label, "state": "current", "who": _names(people), "when": None, "note": ""})
+        else:
+            rows.append({"label": label, "state": "waiting", "who": "", "when": None, "note": ""})
+    return rows

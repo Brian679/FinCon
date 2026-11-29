@@ -705,7 +705,8 @@ class PaymentVoucher(SyncModel):
 
     @property
     def needs_ceo(self):
-        return self.base_amount >= Decimal(str(settings.CEO_APPROVAL_THRESHOLD))
+        """The CEO authorises every payment voucher, whatever the amount."""
+        return True
 
     @property
     def is_ready_for_payment(self):

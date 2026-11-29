@@ -1,5 +1,5 @@
 """Reception: scanned letters sent to the CEO / any officer, turned into department tasks; phone messages;
-files (quotations, invoices, scans) on requests for funds and letters; purchase confirmed before payment."""
+files (quotations, invoices, scans) on requests for funds and letters; purchase confirmed after the money is paid out."""
 import shutil
 import tempfile
 import uuid
@@ -18,6 +18,18 @@ from workflow import services as wf
 from workflow.models import Attachment, Correspondence, FundsRequest, FundsRequestLine, PhoneMessage, Task
 
 from .base import CouncilTestCase
+
+
+def pay_out(case, req):
+    """Finance prepares the voucher; Accountant, Treasurer and CEO approve; the cashier pays."""
+    from finance import services as fin
+    from finance.models import BankAccount
+
+    v = fr.prepare_payment(case.user("exp.clerk"), req)
+    for who in ("accountant", "treasurer", "ceo"):
+        fin.decide_voucher(case.user(who), v, True)
+    fin.pay_voucher(case.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="CASH-1")
+    req.refresh_from_db()
 
 PW = "Chipinge@2026"
 MEDIA = tempfile.mkdtemp(prefix="crdc-test-media-")
@@ -132,11 +144,11 @@ class LettersAndCallsTests(CouncilTestCase):
 class PurchaseChainTests(CouncilTestCase):
     def make(self, user, kind="FUEL"):
         req = FundsRequest.objects.create(requested_by=user, created_by=user, request_type=kind, title="Fuel for the grader",
-                                          purpose="Road works", requires_payment=True, depart_date=timezone.localdate())
+                                          purpose="Road works", requires_payment=True, depart_date=timezone.localdate(), payment_method="CASH")
         FundsRequestLine.objects.create(request=req, description="Diesel", quantity=100, unit_cost=Decimal("1.60"))
         return req
 
-    def test_purchase_needs_quotation_then_invoice_before_payment(self):
+    def test_purchase_needs_quotation_and_is_confirmed_after_payment(self):
         officer = self.user("tech.officer")
         req = self.make(officer)
         with self.assertRaises(ValidationError):
@@ -145,20 +157,24 @@ class PurchaseChainTests(CouncilTestCase):
         fr.submit(officer, req)
         self.assertEqual(req.status, FundsRequest.Status.PENDING_HOD)
         for who, nxt in (("engineer", "P_ADMIN"), ("admin.officer", "P_CEO"), ("ceo", "P_ACC"), ("accountant", "P_TREAS"),
-                         ("treasurer", "P_CONF")):
+                         ("treasurer", "P_PAY")):
             fr.decide(self.user(who), req, "approve")
             self.assertEqual(req.status, nxt, who)
+        with self.assertRaises(ValidationError):
+            fr.confirm_purchase(officer, req)                          # money not yet paid out
+        pay_out(self, req)
+        self.assertEqual(req.status, FundsRequest.Status.PENDING_CONFIRMATION)
         with self.assertRaises(ValidationError):
             fr.confirm_purchase(officer, req)                          # invoice missing
         with self.assertRaises(PermissionDenied):
             fr.confirm_purchase(self.user("social.officer"), req)
         att.add(officer, "funds", req, pdf("invoice.pdf"), "INVOICE")
         fr.confirm_purchase(officer, req, "Delivered")
-        self.assertEqual(req.status, FundsRequest.Status.PENDING_PAYMENT)
-        labels = [r["label"] for r in fr.route(req)]
-        self.assertIn("Purchase confirmed – invoice / delivery note", labels)
-        v = fr.prepare_payment(self.user("exp.clerk"), req)
-        self.assertTrue(v.pk)
+        self.assertEqual(req.status, FundsRequest.Status.PAID)
+        rows = fr.route(req)
+        self.assertEqual(rows[-1]["label"], "Purchase confirmed – invoice / delivery note")
+        self.assertIn("CEO authorises the payment", [r["label"] for r in rows])
+        self.assertTrue(all(r["state"] in ("done", "skipped") for r in rows), rows)
 
     def test_others_cannot_attach_to_a_request(self):
         req = self.make(self.user("tech.officer"))
@@ -209,7 +225,7 @@ class WebPagesTests(CouncilTestCase):
     def test_files_and_confirm_on_the_request_page(self):
         officer = self.user("tech.officer")
         req = FundsRequest.objects.create(requested_by=officer, created_by=officer, request_type="REPAIRS", title="Grader tyres", purpose="Repairs",
-                                          requires_payment=True)
+                                          requires_payment=True, payment_method="CASH")
         FundsRequestLine.objects.create(request=req, description="Tyre", quantity=2, unit_cost=Decimal("300"))
         w = self.web("tech.officer")
         self.assertContains(w.get(f"/staff/funds/{req.pk}/"), "Attach the quotation before submitting")
@@ -219,11 +235,13 @@ class WebPagesTests(CouncilTestCase):
         self.assertEqual(req.status, FundsRequest.Status.PENDING_HOD)
         for who in ("engineer", "admin.officer", "ceo", "accountant", "treasurer"):
             fr.decide(self.user(who), req, "approve")
+        self.assertNotContains(w.get(f"/staff/funds/{req.pk}/"), "Confirm purchase")
+        pay_out(self, req)
         self.assertContains(w.get(f"/staff/funds/{req.pk}/"), "Confirm purchase")
         w.post(f"/staff/files/funds/{req.pk}/add/", {"file": pdf("inv.pdf"), "kind": "INVOICE", "next": "/"})
         w.post(f"/staff/funds/{req.pk}/action/", {"action": "confirm", "comment": "Fitted"})
         req.refresh_from_db()
-        self.assertEqual(req.status, FundsRequest.Status.PENDING_PAYMENT)
+        self.assertEqual(req.status, FundsRequest.Status.PAID)
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -279,3 +297,35 @@ class LetterTaskDoneTests(CouncilTestCase):
         api.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
         rows = api.post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]["correspondence"]["items"]
         self.assertEqual(next(r for r in rows if r["id"] == str(c.pk))["task_status"], "DONE")
+
+
+class RequisitionTrackerTests(CouncilTestCase):
+    def test_track_requisition_to_payment(self):
+        from finance import services as fs
+        from finance.models import BankAccount, Requisition, RequisitionItem, Supplier
+
+        officer = self.user("tech.officer")
+        req = Requisition.objects.create(requested_by=officer, department="TECH", purpose="Cement", created_by=officer)
+        RequisitionItem.objects.create(requisition=req, description="Cement bags", quantity=2, unit_cost=Decimal("12"))
+        fs.submit_requisition(officer, req)
+        self.assertIn("Head of Department", fs.requisition_where(req))
+        for who in ("engineer", "accountant", "treasurer"):
+            fs.decide_requisition(self.user(who), req, True)
+        self.assertIn("CEO", fs.requisition_where(req))            # even a $24 requisition goes to the CEO
+        fs.decide_requisition(self.user("ceo"), req, True)
+        self.assertIn("Procurement", fs.requisition_where(req))
+        po = fs.raise_purchase_order(self.user("procurement"), req, Supplier.objects.filter(status="ACTIVE").first())
+        self.assertIn("waiting for delivery", fs.requisition_where(req))
+        fs.receive_goods(self.user("procurement"), po)
+        v = fs.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
+        for who in ("accountant", "treasurer", "ceo"):
+            fs.decide_voucher(self.user(who), v, True)
+        fs.pay_voucher(self.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="C1")
+        rows = fs.requisition_route(req)
+        self.assertEqual([r["label"] for r in rows][-1], "Supplier paid")
+        self.assertTrue(all(r["state"] == "done" for r in rows), rows)
+        api = APIClient()
+        tok = api.post("/api/v1/auth/login/", {"username": "tech.officer", "password": PW, "app": "council"}, format="json").data["access"]
+        api.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        items = api.post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]["requisitions"]["items"]
+        self.assertTrue(next(i for i in items if i["id"] == str(req.pk))["route"])
