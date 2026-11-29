@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }} &nbsp;<span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% elif c.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ c.status_label }}</span></h1>
+<ul class="object-tools no-print">{% if not c.revoked_at %}<li><a href="{% url 'accounts:contract_edit' c.pk %}" class="changelink">Change</a></li>{% endif %}<li><a href="javascript:window.print()">Print</a></li></ul>
+{% if code %}<div class="module"><h2>Access code</h2>
+<p class="p-2 mb-0"><span class="font-monospace fs-3 fw-bold">{{ code }}</span></p>
+<p class="p-2 mb-0 small">Shown once only. Hand it to {{ c.user.get_full_name }} in person. It is entered in the username box with the password left empty.</p></div>{% endif %}
+<div class="row g-4">
+<div class="col-xl-7">
+<fieldset class="module aligned"><h2>Contracted person</h2>
+<div class="form-row"><div class="flex-container"><label>Full name:</label><div class="readonly">{{ c.user.get_full_name }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>National ID:</label><div class="readonly">{{ c.user.national_id }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Mobile number:</label><div class="readonly">{{ c.user.phone }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Email:</label><div class="readonly">{{ c.user.email|default:"–" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Position / assignment:</label><div class="readonly">{{ c.position }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Contracting firm:</label><div class="readonly">{{ c.firm|default:"–" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Department:</label><div class="readonly">{{ c.get_department_display }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Contract period:</label><div class="readonly">{{ c.start_date|date:"d M Y" }} – {{ c.end_date|date:"d M Y" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Scope of work:</label><div class="readonly">{{ c.scope_of_work|default:"–"|linebreaksbr }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Access code:</label><div class="readonly">ending …{{ c.code_hint }} (issued {{ c.code_issued_at|date:"d M Y H:i" }})</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Issued by:</label><div class="readonly">{{ c.issued_by.get_full_name }}, {{ c.issued_at|date:"d M Y" }}</div></div></div>
+{% if c.revoked_at %}<div class="form-row"><div class="flex-container"><label>Revoked:</label><div class="readonly">{{ c.revoked_at|date:"d M Y H:i" }} by {{ c.revoked_by.get_full_name }} – {{ c.revoke_reason }}</div></div></div>{% endif %}
+</fieldset>
+<div class="module"><h2>Features they may use</h2><table class="w-100">{% for f in feature_labels %}<tr><td>{{ f }}</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Activity</h2><table class="w-100">
+<thead><tr><th>Date</th><th>Action</th><th>Record</th><th>Details</th><th>Channel</th></tr></thead>
+{% for a in activity %}<tr><td class="small text-nowrap">{{ a.timestamp|date:"d M Y H:i" }}</td><td>{{ a.get_action_display }}</td><td class="small">{{ a.model }} {{ a.object_repr }}</td><td class="small">{{ a.message }}</td><td class="small">{{ a.channel }}</td></tr>
+{% empty %}<tr><td colspan="5" class="quiet">No activity.</td></tr>{% endfor %}</table></div>
+</div>
+<div class="col-xl-5 no-print">
+{% if not c.revoked_at %}
+<div class="module"><h2>New access code</h2><form method="post" class="p-2">{% csrf_token %}
+<div class="submit-row m-0"><button class="btn btn-primary" name="action" value="new_code" onclick="return confirm('Issue a new code? The current code stops working.')">Issue new code</button></div></form></div>
+<div class="module"><h2>Revoke access</h2><form method="post" class="p-2">{% csrf_token %}
+<input class="form-control mb-2" name="reason" placeholder="Reason" required>
+<div class="submit-row m-0"><button class="btn btn-danger" name="action" value="revoke">Revoke</button></div></form></div>
+{% endif %}
+</div></div>
+{% endblock %}

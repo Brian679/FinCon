@@ -19,8 +19,23 @@ class AppTokenSerializer(TokenObtainPairSerializer):
     app = serializers.ChoiceField(choices=["council", "client"], write_only=True,
                                   error_messages={"required": "Update the app: it must say whether it is the council or the client app."})
 
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        contract = getattr(user, "contract", None) if user.role == "CONTRACTOR" else None
+        if contract is not None:
+            token["cv"] = contract.code_hash[:16]     # the session belongs to this code; a new code ends it
+        return token
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # contracted personnel log in with their access code alone
+        self.fields["password"].required = False
+        self.fields["password"].allow_blank = True
+
     def validate(self, attrs):
         app = attrs.pop("app", None)
+        attrs.setdefault("password", "")
         data = super().validate(attrs)
         user = self.user
         if app == "council" and not user.is_staff_member:

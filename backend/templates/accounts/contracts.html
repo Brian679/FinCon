@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<ul class="object-tools"><li><a href="{% url 'accounts:contract_new' %}" class="addlink">Add</a></li></ul>
+<div class="module" id="changelist"><div class="results">
+<table id="result_list">
+<thead><tr><th>Reference</th><th>Name</th><th>Position / assignment</th><th>Department</th><th>Contract period</th><th>Status</th><th>Last login</th></tr></thead>
+<tbody>
+{% for c in contracts %}<tr>
+<th class="field-first"><a href="{% url 'accounts:contract' c.pk %}">{{ c.reference }}</a></th>
+<td>{{ c.user.get_full_name }}</td><td>{{ c.position }}{% if c.firm %} ({{ c.firm }}){% endif %}</td><td>{{ c.get_department_display }}</td>
+<td>{{ c.start_date|date:"d M Y" }} – {{ c.end_date|date:"d M Y" }}</td>
+<td><span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% elif c.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ c.status_label }}</span></td>
+<td>{{ c.last_used_at|date:"d M Y H:i"|default:"–" }}</td></tr>
+{% empty %}<tr><td colspan="7" class="quiet">No contracted personnel.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

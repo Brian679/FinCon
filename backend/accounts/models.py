@@ -78,6 +78,9 @@ class User(AbstractUser):
             return set()
         if self.is_client:
             return set(roles.CLIENT_CAPS)
+        if self.role == "CONTRACTOR":
+            contract = getattr(self, "contract", None) if self.pk else None
+            return set(contract.caps) | {"dashboard", "tasks.view"} if contract is not None and contract.is_current else set()
         caps = roles.capabilities_for(self.role)
         if self.is_superuser:
             caps |= {"users.manage", "audit.view_trail", "audit.view_all", "system.settings"}
@@ -93,7 +96,7 @@ class User(AbstractUser):
 
     def clean(self):
         if self.user_type == self.UserType.STAFF and self.role in roles.ANY_DEPARTMENT_ROLES and not self.department:
-            raise ValidationError({"department": "Choose the department this intern works in."})
+            raise ValidationError({"department": "Choose the department this person works in."})
         if self.user_type == self.UserType.STAFF and self.role:
             expected = roles.role_department(self.role)
             if self.department and expected and self.department != expected:
@@ -134,6 +137,57 @@ class User(AbstractUser):
         from .navigation import build_nav
 
         return build_nav(self)
+
+
+class ContractAccess(models.Model):
+    """Contracted personnel engaged by a department. The head of department issues an access code; the person logs in with the
+    code alone, sees only the features chosen here, and loses access when the contract ends or is revoked."""
+
+    reference = models.CharField(max_length=20, unique=True, editable=False)
+    user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="contract")
+    department = models.CharField(max_length=10, choices=Department.choices, db_index=True)
+    position = models.CharField("Position / assignment", max_length=120)
+    firm = models.CharField("Contracting firm (if any)", max_length=150, blank=True)
+    scope_of_work = models.TextField("Scope of work", blank=True)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    features = models.JSONField(default=list, help_text="Feature keys chosen by the head of department")
+    caps = models.JSONField(default=list, editable=False, help_text="Capabilities granted (never more than the issuer holds)")
+    code_hash = models.CharField(max_length=64, unique=True, editable=False)
+    code_hint = models.CharField(max_length=4, editable=False)
+    issued_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="contracts_issued")
+    issued_at = models.DateTimeField(default=timezone.now)
+    code_issued_at = models.DateTimeField(default=timezone.now)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    revoke_reason = models.CharField(max_length=255, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-issued_at"]
+        verbose_name = "contracted personnel access"
+
+    def __str__(self):
+        return f"{self.reference} {self.user.get_full_name()}"
+
+    @property
+    def status(self):
+        today = timezone.localdate()
+        if self.revoked_at:
+            return "REVOKED"
+        if today < self.start_date:
+            return "PENDING"
+        if today > self.end_date:
+            return "EXPIRED"
+        return "ACTIVE"
+
+    @property
+    def status_label(self):
+        return {"REVOKED": "Revoked", "PENDING": "Not yet started", "EXPIRED": "Contract ended", "ACTIVE": "Active"}[self.status]
+
+    @property
+    def is_current(self):
+        return self.status == "ACTIVE" and self.user.is_active
 
 
 def safe_reverse(name, *args):

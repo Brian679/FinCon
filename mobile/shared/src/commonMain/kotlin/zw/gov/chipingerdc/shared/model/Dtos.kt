@@ -41,6 +41,7 @@ data class Me(
     fun can(vararg caps: String) = caps.any { it in capabilities }
     val isClient get() = userType == "CLIENT"
     val isCeo get() = role == "CEO"
+    val isContractor get() = role == "CONTRACTOR"
 }
 
 @Serializable

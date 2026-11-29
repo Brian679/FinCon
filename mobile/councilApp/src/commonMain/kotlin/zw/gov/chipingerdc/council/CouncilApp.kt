@@ -116,6 +116,9 @@ sealed interface Screen {
     data class MemoDetail(val id: String) : Screen
     data object NewMemo : Screen
     data object ChangePassword : Screen
+    data object Contracts : Screen
+    data object NewContract : Screen
+    data class ContractDetail(val id: Int) : Screen
     // finance & administration registers (same as the staff website)
     data object Vouchers : Screen
     data class NewVoucher(val poId: String?) : Screen
@@ -194,11 +197,11 @@ fun CouncilRouter(ctx: Ctx, profileOpen: Boolean = false, menuOpen: Boolean = fa
     val profile = Profile(
         name = me.fullName.ifBlank { me.username }, lines = listOf(me.roleLabel, me.departmentLabel, me.email).filter { it.isNotBlank() },
         badge = n, startOpen = profileOpen,
-        items = listOf(
-            ProfileItem("My profile, leave & payslips") { ctx.go(Screen.MyProfile) },
-            ProfileItem("Apply for leave") { ctx.go(Screen.NewLeave) },
+        items = listOfNotNull(
+            ProfileItem("My profile, leave & payslips") { ctx.go(Screen.MyProfile) }.takeIf { !me.isContractor },
+            ProfileItem("Apply for leave") { ctx.go(Screen.NewLeave) }.takeIf { !me.isContractor },
             ProfileItem("Notifications", n) { ctx.go(Screen.Notifications) },
-            ProfileItem("Change password") { ctx.go(Screen.ChangePassword) },
+            ProfileItem("Change password") { ctx.go(Screen.ChangePassword) }.takeIf { !me.isContractor },
             ProfileItem("Sync centre", ctx.pending.toInt()) { ctx.go(Screen.SyncCentre) },
             ProfileItem("Log out", danger = true) { ctx.sdk.logout() },
         ),
@@ -318,6 +321,9 @@ private fun CouncilScreens(ctx: Ctx) {
         is Screen.MemoDetail -> MemoDetailScreen(ctx, s.id)
         Screen.NewMemo -> NewMemoScreen(ctx)
         Screen.ChangePassword -> ChangePasswordScreen(ctx.sdk, ctx::back)
+        Screen.Contracts -> ContractsScreen(ctx)
+        Screen.NewContract -> ContractFormScreen(ctx)
+        is Screen.ContractDetail -> ContractDetailScreen(ctx, s.id)
         Screen.Vouchers -> VouchersScreen(ctx)
         is Screen.NewVoucher -> NewVoucherScreen(ctx, s.poId)
         Screen.CashUps -> CashUpsScreen(ctx)

@@ -110,3 +110,88 @@ def user_unlock(request, pk):
     audit.log(AuditLog.Action.UPDATE, user, message="Account unlocked by administrator")
     messages.success(request, f"{user.username} unlocked.")
     return redirect("accounts:user_edit", pk=pk)
+
+
+# ------------------------------------------------------------ contracted personnel
+@cap_required("contracts.issue")
+def contracts(request):
+    from . import contracts as ct
+
+    return render(request, "accounts/contracts.html", {"title": "Contracted Personnel", "contracts": ct.scope(request.user)})
+
+
+def _form_data(form):
+    d = dict(form.cleaned_data)
+    d["features"] = list(d.get("features") or [])
+    return d
+
+
+@cap_required("contracts.issue")
+def contract_new(request):
+    from django.core.exceptions import ValidationError as VE
+
+    from . import contracts as ct
+    from .forms import ContractForm
+
+    form = ContractForm(request.POST or None, issuer=request.user)
+    if request.method == "POST" and form.is_valid():
+        try:
+            c, code = ct.issue(request.user, **_form_data(form))
+        except VE as e:
+            for k, v in (e.message_dict.items() if hasattr(e, "message_dict") else [(None, e.messages)]):
+                form.add_error(k if k in form.fields else None, v)
+        else:
+            request.session["contract_code"] = {"id": c.pk, "code": code}
+            return redirect("accounts:contract", pk=c.pk)
+    return render(request, "generic/form.html", {"form": form, "title": "Engage contracted personnel"})
+
+
+@cap_required("contracts.issue")
+def contract_edit(request, pk):
+    from django.core.exceptions import ValidationError as VE
+
+    from . import contracts as ct
+    from .forms import ContractForm
+
+    c = get_object_or_404(ct.scope(request.user), pk=pk)
+    u = c.user
+    initial = {"first_name": u.first_name, "last_name": u.last_name, "national_id": u.national_id, "phone": u.phone, "email": u.email,
+               "position": c.position, "firm": c.firm, "scope_of_work": c.scope_of_work, "start_date": c.start_date, "end_date": c.end_date,
+               "features": c.features}
+    form = ContractForm(request.POST or None, issuer=request.user, editing=True, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        d = _form_data(form)
+        try:
+            ct.update(request.user, c, position=d["position"], firm=d["firm"], scope_of_work=d["scope_of_work"], end_date=d["end_date"],
+                      features=d["features"], phone=d["phone"], email=d["email"])
+        except VE as e:
+            for k, v in (e.message_dict.items() if hasattr(e, "message_dict") else [(None, e.messages)]):
+                form.add_error(k if k in form.fields else None, v)
+        else:
+            messages.success(request, f"{c.reference} updated.")
+            return redirect("accounts:contract", pk=c.pk)
+    return render(request, "generic/form.html", {"form": form, "title": f"Change {c.reference} – {u.get_full_name()}"})
+
+
+@cap_required("contracts.issue")
+def contract_detail(request, pk):
+    from django.core.exceptions import ValidationError as VE
+
+    from . import contracts as ct
+
+    c = get_object_or_404(ct.scope(request.user), pk=pk)
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "new_code":
+                request.session["contract_code"] = {"id": c.pk, "code": ct.reissue_code(request.user, c)}
+            elif request.POST.get("action") == "revoke":
+                ct.revoke(request.user, c, request.POST.get("reason", ""))
+                messages.success(request, f"Access for {c.reference} revoked.")
+        except VE as e:
+            messages.error(request, " ".join(e.messages))
+        return redirect("accounts:contract", pk=c.pk)
+    shown = request.session.pop("contract_code", None)
+    code = shown["code"] if shown and shown.get("id") == c.pk else None
+    return render(request, "accounts/contract_detail.html", {
+        "title": f"{c.reference} – {c.user.get_full_name()}", "c": c, "code": code, "activity": ct.activity(c),
+        "feature_labels": [ct.FEATURE_LABELS.get(f, f) for f in c.features]})

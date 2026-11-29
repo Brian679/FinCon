@@ -14,6 +14,48 @@ class LoginForm(BootstrapFormMixin, AuthenticationForm):
         "inactive": "This account has been deactivated. Contact the ICT administrator.",
     }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["password"].required = False   # contracted personnel: access code in the username box, no password
+
+    def clean(self):
+        username, password = self.cleaned_data.get("username"), self.cleaned_data.get("password")
+        if username and not password:
+            from django.contrib.auth import authenticate
+
+            self.user_cache = authenticate(self.request, username=username, password="")
+            if self.user_cache is None:
+                raise forms.ValidationError("Incorrect username or password, or the access code is not valid.", code="invalid_login")
+            self.confirm_login_allowed(self.user_cache)
+            return self.cleaned_data
+        return super().clean()
+
+
+class ContractForm(BootstrapFormMixin, forms.Form):
+    """Head of department: engage contracted personnel and choose what they may use."""
+
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(label="Surname", max_length=150)
+    national_id = forms.CharField(label="National ID number", max_length=30)
+    phone = forms.CharField(label="Mobile number", max_length=30)
+    email = forms.EmailField(required=False)
+    position = forms.CharField(label="Position / assignment", max_length=120)
+    firm = forms.CharField(label="Contracting firm (if any)", max_length=150, required=False)
+    scope_of_work = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
+    start_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
+    end_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
+    features = forms.MultipleChoiceField(label="Features they may use", widget=forms.CheckboxSelectMultiple)
+
+    def __init__(self, *args, issuer=None, editing=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .contracts import feature_choices
+
+        self.fields["features"].choices = feature_choices(issuer)
+        if editing:
+            for f in ("first_name", "last_name", "national_id", "start_date"):
+                self.fields[f].disabled = True
+                self.fields[f].required = False
+
 
 class StyledPasswordChangeForm(BootstrapFormMixin, PasswordChangeForm):
     pass

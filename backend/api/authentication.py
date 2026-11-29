@@ -19,6 +19,10 @@ class CouncilJWTAuthentication(JWTAuthentication):
             raise AuthenticationFailed("This account has been deactivated.", code="user_inactive")
         if _issued_too_early(user, validated_token):
             raise AuthenticationFailed(MESSAGE, code="token_revoked")
+        if user.role == "CONTRACTOR":
+            contract = getattr(user, "contract", None)
+            if contract is None or not contract.is_current or validated_token.get("cv") != contract.code_hash[:16]:
+                raise AuthenticationFailed("Your contract access has ended. Contact the head of department.", code="contract_ended")
         return user
 
 

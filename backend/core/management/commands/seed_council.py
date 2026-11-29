@@ -236,7 +236,8 @@ class Command(BaseCommand):
 
         today = timezone.localdate()
         run_property_billing(User.objects.get(username="treasurer"), today.year, 1 if today.month <= 6 else 2)
-        self.stdout.write(self.style.SUCCESS(f"Demo data created. All demo users have password '{pwd}'. Client login: resident"))
+        self.stdout.write(self.style.SUCCESS(f"Demo data created. All demo users have password '{pwd}'. Client login: resident. "
+                                             f"Contracted personnel demo access code: {self.DEMO_CONTRACT_CODE}"))
 
 
     def _demo_registers(self, User):
@@ -341,6 +342,7 @@ class Command(BaseCommand):
         self._demo_requests(u)
         self._demo_mail(u)
         self._demo_admin_hr(u)
+        self._demo_contracts(u)
         self._demo_payroll(u)
         self._demo_farms_and_intern(u)
         self._demo_social(u)
@@ -413,6 +415,24 @@ class Command(BaseCommand):
                                    notes="Runs the tuck shop")
         fin.save_stand_beneficiary(tsitsi, farm, full_name="Simba Mapfumo", relationship="CO_OWNER", national_id="63-334455S63", phone="0772334455")
         fin.request_certificate(tsitsi, kind="RESIDENCE", property=house, purpose="Opening a bank account", beneficiary=son)
+
+    DEMO_CONTRACT_CODE = "CRDC-DEMO-2026-0001"   # demo only: a real code is random and shown once
+
+    def _demo_contracts(self, u):
+        """Contracted personnel: a revenue collector engaged by Finance, and a works supervisor engaged by Technical Services."""
+        from datetime import timedelta
+
+        from accounts import contracts as ct
+        from accounts.models import ContractAccess
+
+        today = timezone.localdate()
+        c, _code = ct.issue(u["treasurer"], first_name="Tendai", last_name="Moyo", national_id="63-2214587 T 63", phone="0772410998",
+                            position="Revenue collector – Checheche growth point", firm="", scope_of_work="Collect levies, rentals and licence fees at Checheche.",
+                            start_date=today - timedelta(days=20), end_date=today + timedelta(days=70), features=["revenue", "fines"])
+        ContractAccess.objects.filter(pk=c.pk).update(code_hash=ct.code_hash(self.DEMO_CONTRACT_CODE), code_hint=ct.normalise(self.DEMO_CONTRACT_CODE)[-4:])
+        ct.issue(u["engineer"], first_name="Farai", last_name="Chikwanha", national_id="75-881204 F 75", phone="0715223344",
+                 position="Road works supervisor", firm="Manica Civils (Pvt) Ltd", scope_of_work="Supervise the Chipinge–Checheche road regravelling.",
+                 start_date=today - timedelta(days=5), end_date=today + timedelta(days=120), features=["works", "projects"])
 
     def _demo_admin_hr(self, u):
         """Administration: HR files, recruitment, training, a disciplinary case, the fleet and supplier quotations."""

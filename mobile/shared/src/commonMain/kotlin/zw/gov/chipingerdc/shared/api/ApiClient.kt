@@ -97,7 +97,7 @@ class ApiClient(private val session: Session, private val app: AppKind) {
         val resp = http.post(url("auth/login/")) { common(); setBody(LoginRequest(username.trim(), password, app.apiName)) }
         if (!resp.status.isSuccess()) {
             val msg = errorMessage(resp)
-            throw ApiException(if (resp.status.value == 401) "Incorrect username or password (accounts lock after 5 failed attempts)." else msg, resp.status.value)
+            throw ApiException(if (resp.status.value == 401) "Incorrect username or password, or the access code is not valid." else msg, resp.status.value)
         }
         return resp.body()
     }

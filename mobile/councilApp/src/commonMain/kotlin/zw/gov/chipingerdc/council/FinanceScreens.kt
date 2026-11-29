@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,11 +59,17 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
     var search by remember { mutableStateOf("") }
     val found by sdk.search(Entities.ACCOUNTS, search, ClientAccount.serializer()).collectAsState(initial = emptyList())
     var account by remember { mutableStateOf(accountId?.let { sdk.store.get(Entities.ACCOUNTS, it, ClientAccount.serializer()) }) }
-    val bill = remember { billId?.let { sdk.store.get(Entities.BILLS, it, Bill.serializer()) } }
+    var bill by remember { mutableStateOf(billId?.let { sdk.store.get(Entities.BILLS, it, Bill.serializer()) }) }
+    val allBills by sdk.observe(Entities.BILLS, Bill.serializer()).collectAsState(initial = emptyList())
+    val openBills = account?.let { a -> allBills.filter { it.account == a.id && it.status in listOf("UNPAID", "PART") }.sortedBy { it.dueDate } }.orEmpty()
     var head by remember { mutableStateOf<RevenueHead?>(null) }
     if (head == null && heads.isNotEmpty()) head = heads.firstOrNull { it.id == bill?.revenueHead } ?: heads.firstOrNull { it.code == "RATES" }
     var payer by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf(bill?.outstanding ?: "") }
+    LaunchedEffect(account?.id, openBills.size, heads.size) {
+        val only = openBills.singleOrNull()
+        if (bill == null && only != null) { bill = only; head = heads.firstOrNull { it.id == only.revenueHead } ?: head; amount = only.outstanding }
+    }
     var currency by remember { mutableStateOf("USD") }
     var method by remember { mutableStateOf("CASH") }
     var reference by remember { mutableStateOf("") }
@@ -81,8 +88,17 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                     }
                     Field("…or walk-in payer name", payer, { payer = it })
                 } else {
-                    RowCard(account!!.name, account!!.accountNumber + if (bill != null) " · Bill ${bill.number}" else "", "owes $${money(account!!.balance)}")
-                    SecondaryButton("Change payer", { account = null })
+                    RowCard(account!!.name, account!!.accountNumber + (bill?.let { " · Bill ${it.number}" } ?: ""), "owes $${money(account!!.balance)}")
+                    SecondaryButton("Change payer", { account = null; bill = null })
+                }
+            }
+            if (account != null && openBills.isNotEmpty()) SectionCard("Bill being paid") {
+                openBills.forEach { b ->
+                    val name = heads.firstOrNull { it.id == b.revenueHead }?.name ?: b.description
+                    RowCard((if (b.id == bill?.id) "Selected: " else "") + name, "${b.number} · ${b.description} · due ${prettyDate(b.dueDate)}",
+                        "$${money(b.outstanding)}") {
+                        bill = b; head = heads.firstOrNull { it.id == b.revenueHead } ?: head; amount = b.outstanding
+                    }
                 }
             }
             SectionCard("Payment") {
@@ -122,7 +138,7 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                     put("reference", reference); put("description", description); put("captured_at", now); put("device_id", sdk.session.deviceId)
                 }
                 done = "Receipt for $currency $amount saved${if (ctx.sync.online == false) " offline" else ""}. Official number is issued when the phone syncs."
-                amount = ""; reference = ""; description = ""; payer = ""; account = null
+                amount = ""; reference = ""; description = ""; payer = ""; account = null; bill = null
             })
         }
     }

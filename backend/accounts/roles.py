@@ -50,10 +50,12 @@ ROLES = {
     "GROWTH_POINT_MANAGER": ("Growth Point Manager", D.GROWTH_POINTS, Level.HEAD),
     # Any department: the department is chosen when the intern's account is created
     "INTERN": ("Intern / Attachment student", None, Level.CLERK),
+    # Contracted personnel: engaged by a department; access comes only from the contract the head of department issued
+    "CONTRACTOR": ("Contracted personnel", None, Level.CLERK),
 }
 
 # Roles that can be placed in any department (the role itself does not fix the department).
-ANY_DEPARTMENT_ROLES = {"INTERN"}
+ANY_DEPARTMENT_ROLES = {"INTERN", "CONTRACTOR"}
 
 
 ROLE_CHOICES = [(code, label) for code, (label, _d, _l) in ROLES.items()]
@@ -321,3 +323,9 @@ for _role, _caps in {
 }.items():
     if _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps
+
+
+# Heads of department (and the CEO) engage contracted personnel and issue their access codes.
+for _role, (_l, _d, _lvl) in ROLES.items():
+    if _lvl in (Level.HEAD, Level.EXECUTIVE) and _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | {"contracts.issue"}

@@ -25,6 +25,8 @@ class AuditActorMixin:
         super().initial(request, *args, **kwargs)
         if request.user and request.user.is_authenticated:
             self._audit_token = audit.set_actor(request.user)
+            if request.user.role == "CONTRACTOR" and not request.path.endswith("/sync/pull/"):
+                audit.log(AuditLog.Action.OTHER, user=request.user, request=request, message=f"App: {request.method} {request.path}")
 
     def finalize_response(self, request, response, *args, **kwargs):
         token = getattr(self, "_audit_token", None)
@@ -457,3 +459,79 @@ def attachment_public(request, token):
         raise Http404("This link has expired.")
     a = get_object_or_404(Attachment.objects.alive(), pk=pk)
     return FileResponse(a.file.open("rb"), filename=a.name if "." in a.name else a.file.name.rsplit("/", 1)[-1])
+
+
+# ------------------------------------------------------------ contracted personnel (head of department)
+def _contract_error(e):
+    if isinstance(e, PermissionDenied):
+        return Response({"detail": str(e)}, status=status.HTTP_403_FORBIDDEN)
+    msgs = e.message_dict if hasattr(e, "message_dict") else {"detail": e.messages}
+    flat = "; ".join(f"{'' if k in ('__all__', 'detail') else k.replace('_', ' ') + ': '}{' '.join(v)}" for k, v in msgs.items())
+    return Response({"detail": flat}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _date(v):
+    from datetime import date
+
+    try:
+        return date.fromisoformat(str(v)) if v else None
+    except ValueError:
+        raise ValidationError({"detail": [f"'{v}' is not a date (use YYYY-MM-DD)."]})
+
+
+class ContractsView(AuditActorMixin, APIView):
+    def get(self, request):
+        from accounts import contracts as ct
+
+        if not ct.can_manage(request.user):
+            return Response({"detail": "Only the head of the department can manage contracted personnel."}, status=403)
+        return Response({"contracts": [ct.as_dict(c) for c in ct.scope(request.user)],
+                         "features": [{"key": k, "label": label} for k, label in ct.feature_choices(request.user)]})
+
+    def post(self, request):
+        from accounts import contracts as ct
+
+        d = request.data
+        try:
+            c, code = ct.issue(request.user, first_name=d.get("first_name", ""), last_name=d.get("last_name", ""),
+                               national_id=d.get("national_id", ""), phone=d.get("phone", ""), email=d.get("email", ""),
+                               position=d.get("position", ""), firm=d.get("firm", ""), scope_of_work=d.get("scope_of_work", ""),
+                               start_date=_date(d.get("start_date")), end_date=_date(d.get("end_date")), features=list(d.get("features") or []))
+        except (ValidationError, PermissionDenied) as e:
+            return _contract_error(e)
+        return Response({**ct.as_dict(c), "code": code}, status=201)
+
+
+class ContractView(AuditActorMixin, APIView):
+    def _get(self, request, pk):
+        from accounts import contracts as ct
+
+        return get_object_or_404(ct.scope(request.user), pk=pk)
+
+    def get(self, request, pk):
+        from accounts import contracts as ct
+
+        return Response(ct.as_dict(self._get(request, pk), with_activity=True))
+
+    def post(self, request, pk):
+        """action: update | new_code | revoke"""
+        from accounts import contracts as ct
+
+        c = self._get(request, pk)
+        d = request.data
+        action = d.get("action")
+        try:
+            if action == "new_code":
+                code = ct.reissue_code(request.user, c)
+                return Response({**ct.as_dict(c), "code": code})
+            if action == "revoke":
+                ct.revoke(request.user, c, d.get("reason", ""))
+            elif action == "update":
+                ct.update(request.user, c, position=d.get("position"), firm=d.get("firm"), scope_of_work=d.get("scope_of_work"),
+                          end_date=_date(d.get("end_date")), features=d.get("features"), phone=d.get("phone"), email=d.get("email"))
+            else:
+                return Response({"detail": "Unknown action."}, status=400)
+        except (ValidationError, PermissionDenied) as e:
+            return _contract_error(e)
+        c.refresh_from_db()
+        return Response(ct.as_dict(c, with_activity=True))

@@ -97,6 +97,11 @@ def issue_receipt(user, *, revenue_head, amount, payer_name="", account=None, bi
             raise ValidationError("This bill has been cancelled.")
     if account is not None and account.status == ClientAccount.Status.CLOSED:
         raise ValidationError("This account is closed.")
+    if bill is None and account is not None and revenue_head is not None:
+        # No bill chosen: the payment settles the oldest open bill of this revenue head (levy pays the levy, rent pays the rent),
+        # so income is never booked to one head while clearing a bill of another.
+        bill = (account.bills.alive().filter(revenue_head=revenue_head, status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID])
+                .order_by("due_date", "created_at").first())
     if method != Receipt.Method.CASH and not reference and channel == Receipt.Channel.COUNTER:
         raise ValidationError("A transaction reference is required for non-cash payments.")
     kwargs = {}

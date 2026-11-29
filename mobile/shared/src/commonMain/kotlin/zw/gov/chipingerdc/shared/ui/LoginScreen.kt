@@ -54,7 +54,7 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
                 Field("Username", username, { username = it })
                 Field("Password", password, { password = it }, password = true)
                 if (showServer) Field("Server address", server, { server = it })
-                PrimaryButton("Log in", busy = busy, enabled = username.isNotBlank() && password.isNotBlank(), onClick = {
+                PrimaryButton("Log in", busy = busy, enabled = username.isNotBlank(), onClick = {
                     busy = true
                     error = null
                     scope.launch {

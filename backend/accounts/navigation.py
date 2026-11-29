@@ -6,6 +6,7 @@ from core.models import Department
 
 # Django-admin style "Add" links next to sidebar entries (list url name -> add url name)
 ADD_LINKS = {
+    "accounts:contracts": ("accounts:contract_new", "contracts.issue"),
     "finance:receipts": ("finance:receipt_new", "receipt.create"), "finance:accounts": ("finance:account_new", "accounts.manage"),
     "finance:licences": ("finance:licence_new", "licence.manage"), "finance:vouchers": ("finance:voucher_new", "voucher.prepare"),
     "finance:suppliers": ("finance:supplier_new", "supplier.manage"), "finance:requisitions": ("finance:requisition_new", None),
@@ -89,18 +90,21 @@ def build_nav(user):
         general.append(_item("Executive overview", "core:executive"))
     if c("dept.overview", "dept.overview_all"):
         general.append(_item("Department overview", "departments:overview"))
+    full = user.role != "CONTRACTOR"      # contracted personnel see only the features they were given
     general += [
-        _item("Incoming Correspondence", "workflow:in_tray"),
-        _item("Telephone Messages", "workflow:phone_messages"),
+        _item("Incoming Correspondence", "workflow:in_tray") if full or c("correspondence.manage") else None,
+        _item("Telephone Messages", "workflow:phone_messages") if full or c("calls.log") else None,
         _item("Tasks", "workflow:tasks"),
-        _item("Internal Memoranda", "workflow:memos"),
+        _item("Internal Memoranda", "workflow:memos") if full or c("memos.send") else None,
         _item("Requests for Funds", "workflow:funds") if c("funds.request") else None,
         _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None,
-        _item("Service Requests & Faults", "workflow:requests"),
-        _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") else None,
+        _item("Service Requests & Faults", "workflow:requests") if full or c("requests.department") else None,
+        _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") and (full or c("ict.raise")) else None,
     ]
     if c("leave.approve", "leave.hr_approve", "leave.ceo_approve"):
         general.append(_item("Leave Approvals", "departments:leave"))
+    if c("contracts.issue"):
+        general.append(_item("Contracted Personnel", "accounts:contracts"))
     if c("certificates.issue"):
         general.append(_item("Letters & Certificates – Issuance", "finance:certificates"))
     if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue", "receipt.create"):

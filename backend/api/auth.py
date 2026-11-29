@@ -25,6 +25,10 @@ class CouncilRefreshSerializer(TokenRefreshSerializer):
         user = User.objects.filter(pk=token.get("user_id")).first()
         if user is None or not user.is_active or _issued_too_early(user, token):
             raise InvalidToken(MESSAGE)
+        if user.role == "CONTRACTOR":
+            contract = getattr(user, "contract", None)
+            if contract is None or not contract.is_current or token.get("cv") != contract.code_hash[:16]:
+                raise InvalidToken("Your contract access has ended. Contact the head of department.")
         return super().validate(attrs)
 
 
