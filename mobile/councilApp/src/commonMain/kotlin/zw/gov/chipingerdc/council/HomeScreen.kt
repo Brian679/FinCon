@@ -284,7 +284,7 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             // 2. what needs me – each list shows its own count
-            SectionCard("Waiting for my approval (${approvals.size})") {
+            SectionCard("Pending my approval (${approvals.size})") {
                 if (approvals.isEmpty()) Empty("No items pending your action.")
                 approvals.take(5).forEach { a -> RowCard(a.ref, "${a.kind} · ${a.text}", null, a.stage, "PENDING") { a.screen?.let(ctx::go) ?: ctx.go(Screen.Approvals) } }
                 if (approvals.size > 5) Text("See all ${approvals.size} ›", color = CrdcColors.Blue, fontSize = 13.sp,

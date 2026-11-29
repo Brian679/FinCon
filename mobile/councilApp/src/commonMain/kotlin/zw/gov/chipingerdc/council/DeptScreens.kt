@@ -130,7 +130,7 @@ fun LeaveScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No leave applications.") }
             items(list, key = { it.id }) { l ->
                 RowCard(l.employeeName.ifBlank { ctx.me.fullName }, "${l.leaveTypeLabel} · ${l.startDate} – ${l.endDate} · ${l.days} day(s)" +
-                    (if (l.status == "PENDING" && l.stageLabel.isNotBlank()) "\nWaiting for: ${l.stageLabel}" else "\n${l.decisionComment}"), null,
+                    (if (l.status == "PENDING" && l.stageLabel.isNotBlank()) "\nPending approval – ${l.stageLabel}" else "\n${l.decisionComment}"), null,
                     l.statusLabel.ifBlank { l.status }, l.status, l.localNote) { ctx.go(Screen.LeaveDetail(l.id)) }
             }
         }
@@ -253,7 +253,7 @@ fun LeaveDetailScreen(ctx: Ctx, id: String) {
             SectionCard("${lv.employeeName.ifBlank { ctx.me.fullName }} – ${lv.leaveTypeLabel}") {
                 KeyValue("From", prettyDate(lv.startDate)); KeyValue("To", prettyDate(lv.endDate)); KeyValue("Working days", lv.days.toString())
                 KeyValue("Reason", lv.reason)
-                if (lv.status == "PENDING" && lv.stageLabel.isNotBlank()) KeyValue("Waiting for", lv.stageLabel)
+                if (lv.status == "PENDING" && lv.stageLabel.isNotBlank()) KeyValue("Status", "Pending approval – ${lv.stageLabel}")
                 Row { StatusChip(lv.statusLabel.ifBlank { lv.status }, lv.status) }
                 lv.localNote?.let { InfoBox(it) }
             }

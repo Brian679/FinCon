@@ -317,7 +317,7 @@ def confirm_purchase(user, req, note=""):
 
     if req.status != S.PENDING_CONFIRMATION:
         raise ValidationError("The purchase is confirmed once the money has been approved and paid out.")
-    if not (req.requested_by_id == user.pk or user.has_cap("procurement.order")):
+    if not (req.requested_by_id == user.pk or user.has_cap("procurement.approve")):
         raise PermissionDenied("Only the requester or Procurement can confirm the purchase.")
     if not att.for_object("funds", req).filter(kind__in=[Attachment.Kind.INVOICE, Attachment.Kind.DELIVERY]).exists():
         raise ValidationError("Attach the invoice or delivery note first.")
@@ -369,7 +369,7 @@ def voucher_changed(voucher, user):
             req.stage_since = timezone.now()
             req.save()
             _record(req, "Payment", "PAID", user, voucher.payment_reference)
-            _tell([req.requested_by] + [u for u in _staff() if u.has_cap("procurement.order")], f"Request {req.reference} paid – confirm the purchase",
+            _tell([req.requested_by] + [u for u in _staff() if u.has_cap("procurement.approve")], f"Request {req.reference} paid – purchase confirmation required",
                   f"{req.currency} {req.total:,.2f} paid to {voucher.payee_name} (ref {voucher.payment_reference}). "
                   "Attach the invoice or delivery note and confirm the purchase.", req)
         elif voucher.status == PV.Status.PAID:

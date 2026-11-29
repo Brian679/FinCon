@@ -92,7 +92,7 @@ fun MyProfileScreen(ctx: Ctx) {
                 }
                 myLeave.sortedByDescending { it.startDate }.take(5).forEach {
                     RowCard(it.leaveTypeLabel, "${it.startDate} – ${it.endDate} · ${it.days} day(s)" +
-                        (if (it.status == "PENDING" && it.stageLabel.isNotBlank()) "\nWaiting for: ${it.stageLabel}" else ""), null, it.statusLabel,
+                        (if (it.status == "PENDING" && it.stageLabel.isNotBlank()) "\nPending approval – ${it.stageLabel}" else ""), null, it.statusLabel,
                         it.status, it.localNote) { ctx.go(Screen.LeaveDetail(it.id)) }
                 }
                 PrimaryButton("Apply for leave", onClick = { ctx.go(Screen.NewLeave) })

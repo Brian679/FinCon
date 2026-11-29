@@ -327,7 +327,7 @@ private fun inspect(ctx: Ctx, lic: Licence, passed: Boolean, notes: String) {
 fun ApprovalsScreen(ctx: Ctx) {
     val approvals = rememberApprovals(ctx)
     var leaveOpen by remember { mutableStateOf<String?>(null) }
-    AppScreen("Waiting for my action", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Pending my action", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             if (approvals.isEmpty()) item { Empty("No items pending your action.") }
             items(approvals, key = { it.kind + it.ref + it.text }) { a ->

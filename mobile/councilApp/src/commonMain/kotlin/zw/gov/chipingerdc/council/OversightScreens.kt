@@ -95,7 +95,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
         ScrollColumn {
             if (canSwitch) ChoicePicker("Department", Choices.departments, dept) { dept = it }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Kpi("Waiting for HOD", (waitingReqs.size + waitingLeave.size + toVerify.size).toString(), "requisitions · leave · reports",
+                Kpi("Pending HOD approval", (waitingReqs.size + waitingLeave.size + toVerify.size).toString(), "requisitions · leave · reports",
                     CrdcColors.Warning, Modifier.weight(1f))
                 Kpi("Open tasks", deptTasks.size.toString(), "${deptTasks.count { it.dueDate != null && isPast(it.dueDate + "T23:59:59Z") }} overdue",
                     CrdcColors.Blue, Modifier.weight(1f)) { ctx.go(Screen.Tasks) }
@@ -138,7 +138,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
                     if (pair.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 }
             }
-            SectionCard("Waiting for the Head of Department") {
+            SectionCard("Pending approval – Head of Department") {
                 if (waitingReqs.isEmpty() && waitingLeave.isEmpty() && toVerify.isEmpty()) Text("Nothing waiting.", color = CrdcColors.Muted)
                 waitingReqs.forEach { r -> RowCard("Requisition ${r.number}", "${r.requestedByName} · ${r.purpose}", "$${money(r.total)}") { ctx.go(Screen.RequisitionDetail(r.id)) } }
                 waitingLeave.forEach { l -> RowCard("Leave: ${l.employeeName}", "${l.leaveTypeLabel} ${l.startDate} – ${l.endDate}", null, "Approve", "PENDING") { ctx.go(Screen.Approvals) } }

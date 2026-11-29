@@ -60,7 +60,7 @@ private fun canFiles(me: zw.gov.chipingerdc.shared.model.Me, r: FundsRequest) =
         (r.requestedBy == me.id || me.can("procurement.order", "voucher.prepare", "funds.accountant_approve"))
 
 private fun canConfirm(me: zw.gov.chipingerdc.shared.model.Me, r: FundsRequest) =
-    r.status == "P_CONF" && r.localNote == null && (r.requestedBy == me.id || me.can("procurement.order"))
+    r.status == "P_CONF" && r.localNote == null && (r.requestedBy == me.id || me.can("procurement.approve"))
 
 // ================================================================ request for funds
 @Composable

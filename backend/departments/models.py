@@ -29,7 +29,7 @@ class LeaveRequest(SyncModel):
     end_date = models.DateField()
     reason = models.TextField(blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
-    stage = models.CharField(max_length=6, blank=True, choices=[("HOD", "Head of Department"), ("HR", "HR / Administration Officer"),
+    stage = models.CharField(max_length=6, blank=True, choices=[("HOD", "Head of Department"), ("HR", "HR & Administration"),
                                                                  ("CEO", "Chief Executive Officer")],
                              help_text="Who the application is waiting for")
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")

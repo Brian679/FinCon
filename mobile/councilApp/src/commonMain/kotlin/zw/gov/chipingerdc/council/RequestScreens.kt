@@ -80,8 +80,8 @@ fun fundsApprovals(me: Me, list: List<FundsRequest>): List<Approval> = buildList
     list.forEach { r ->
         fundsStage(me, r)?.let { add(Approval("Request for funds", r.reference, "${r.departmentLabel} · ${r.title} · ${r.currency} ${money(r.total)}", it, Screen.FundsDetail(r.id))) }
         if (canPreparePayment(me, r)) add(Approval("Request for funds", r.reference, "${r.title} · ${r.currency} ${money(r.total)}", "Prepare payment voucher", Screen.FundsDetail(r.id)))
-        if (r.status == "P_CONF" && r.localNote == null && (r.requestedBy == me.id || me.can("procurement.order")))
-            add(Approval("Request for funds", r.reference, "${r.title} · ${r.currency} ${money(r.total)}", "Attach invoice & confirm purchase", Screen.FundsDetail(r.id)))
+        if (r.status == "P_CONF" && r.localNote == null && (r.requestedBy == me.id || me.can("procurement.approve")))
+            add(Approval("Request for funds", r.reference, "${r.title} · ${r.currency} ${money(r.total)}", "Purchase confirmation", Screen.FundsDetail(r.id)))
     }
 }
 

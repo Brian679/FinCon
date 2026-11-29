@@ -454,7 +454,7 @@ class FundsDetail(GenericDetailView):
         ctx["attach_kind"] = "funds"
         ctx["can_attach"] = att.can_attach(u, "funds", r) and r.status not in ("PAID", "COMPLETED", "REJECTED", "CANCELLED")
         ctx["kinds"] = att.Attachment.Kind.choices
-        ctx["can_confirm"] = r.status == FundsRequest.Status.PENDING_CONFIRMATION and (ctx["is_owner"] or u.has_cap("procurement.order"))
+        ctx["can_confirm"] = r.status == FundsRequest.Status.PENDING_CONFIRMATION and (ctx["is_owner"] or u.has_cap("procurement.approve"))
         ctx["needs_quote"] = ctx["can_edit"] and r.request_type in fr.PURCHASE_TYPES and not ctx["files"]
         ctx["methods"] = FundsRequest.PaymentMethod.choices
         ctx["approvals"] = []  # shown in the tracker instead
