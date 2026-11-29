@@ -335,6 +335,7 @@ class Command(BaseCommand):
         self._demo_more_areas(u)
         self._demo_requests(u)
         self._demo_mail(u)
+        self._demo_admin_hr(u)
         self._demo_payroll(u)
         self._demo_farms_and_intern(u)
         self._demo_social(u)
@@ -407,6 +408,69 @@ class Command(BaseCommand):
                                    notes="Runs the tuck shop")
         fin.save_stand_beneficiary(tsitsi, farm, full_name="Simba Mapfumo", relationship="CO_OWNER", national_id="63-334455S63", phone="0772334455")
         fin.request_certificate(tsitsi, kind="RESIDENCE", property=house, purpose="Opening a bank account", beneficiary=son)
+
+    def _demo_admin_hr(self, u):
+        """Administration: HR files, recruitment, training, a disciplinary case, the fleet and supplier quotations."""
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from departments import models as dm
+        from finance.models import Requisition, RequisitionItem, Supplier
+
+        today = timezone.localdate()
+        terms = {"admin.officer": ("PERM", None, "C3"), "hr.officer": ("PERM", None, "C1"), "procurement": ("CONTRACT", 45, "B3"),
+                 "reception": ("CONTRACT", 150, "B1"), "data.officer": ("CONTRACT", 20, "B3"), "admin.intern": ("INTERN", 75, "A1"),
+                 "engineer": ("PERM", None, "C3"), "tech.officer": ("PERM", None, "B3")}
+        for i, (name, (kind, days, grade)) in enumerate(terms.items()):
+            dm.StaffRecord.objects.create(employee=u[name], employment_type=kind, grade=grade, date_joined=today - timedelta(days=400 + i * 90),
+                                          contract_end=today + timedelta(days=days) if days else None,
+                                          probation_end=today + timedelta(days=25) if name == "data.officer" else None,
+                                          next_of_kin_name="Next of kin", next_of_kin_phone="0772000%03d" % i, created_by=u["hr.officer"])
+        vac = dm.Vacancy.objects.create(title="Revenue Clerk (Checheche sub-office)", department="FINANCE", grade="B1", positions=1,
+                                        advertised_on=today - timedelta(days=20), closing_date=today - timedelta(days=5), status="CLOSED",
+                                        requirements="5 O levels incl. Maths & English; cashiering experience.", created_by=u["hr.officer"])
+        for name, st, score in (("Tafadzwa Moyo", "SHORTLIST", 78), ("Kudzai Ncube", "SHORTLIST", 71), ("Rumbidzai Dube", "APPLIED", None),
+                                ("Tendai Chikowore", "UNSUCCESS", None)):
+            dm.Applicant.objects.create(vacancy=vac, full_name=name, phone="0773 555 %03d" % (score or 0), status=st, score=score,
+                                        interview_date=today + timedelta(days=3) if st == "SHORTLIST" else None, created_by=u["hr.officer"])
+        dm.Vacancy.objects.create(title="Environmental Health Technician", department="SOCIAL", grade="B3", positions=2, closing_date=today + timedelta(days=14),
+                                  created_by=u["hr.officer"])
+        dm.StaffTraining.objects.create(employee=u["procurement"], course="Public procurement (PRAZ) certification", provider="PRAZ",
+                                        start_date=today - timedelta(days=60), end_date=today - timedelta(days=56), cost=Decimal("180"),
+                                        certificate_obtained=True, created_by=u["hr.officer"])
+        dm.StaffTraining.objects.create(employee=u["cashier"], course="Customer care & cash handling", provider="LGAZ", start_date=today - timedelta(days=30),
+                                        end_date=today - timedelta(days=29), cost=Decimal("60"), created_by=u["hr.officer"])
+        dm.DisciplinaryCase.objects.create(employee=u["admin.intern"], kind="ABSENT", opened_on=today - timedelta(days=6),
+                                           description="Absent without leave on three working days.", hearing_date=today + timedelta(days=4),
+                                           status="HEARING", created_by=u["hr.officer"])
+        grader = dm.Vehicle.objects.create(reg_number="CRDC-07", make_model="CAT 140K motor grader", kind="PLANT", department="TECH", driver=u["tech.officer"],
+                                           odometer=48210, next_service_km=50000, licence_expiry=today + timedelta(days=12),
+                                           insurance_expiry=today + timedelta(days=120), created_by=u["land.officer"])
+        hilux = dm.Vehicle.objects.create(reg_number="AEZ 4471", make_model="Toyota Hilux GD6", kind="LIGHT", department="EXEC", driver=u["ceo"],
+                                          odometer=91250, next_service_date=today + timedelta(days=20), licence_expiry=today + timedelta(days=200),
+                                          insurance_expiry=today + timedelta(days=18), created_by=u["land.officer"])
+        dm.Vehicle.objects.create(reg_number="AFB 1203", make_model="Isuzu KB250 (refuse truck)", kind="TRUCK", department="SOCIAL", status="REPAIR",
+                                  odometer=150400, licence_expiry=today + timedelta(days=90), insurance_expiry=today + timedelta(days=90),
+                                  created_by=u["land.officer"])
+        dm.VehicleTrip.objects.create(vehicle=hilux, driver=u["ceo"], date=today - timedelta(days=2), purpose="Provincial coordination meeting",
+                                      destination="Mutare", odometer_out=91250, odometer_in=91610, created_by=u["land.officer"])
+        dm.VehicleTrip.objects.create(vehicle=grader, driver=u["tech.officer"], date=today - timedelta(days=1), purpose="Ward 7 feeder road grading",
+                                      destination="Ward 7", odometer_out=48210, odometer_in=48262, created_by=u["land.officer"])
+        dm.FuelIssue.objects.create(vehicle=hilux, date=today - timedelta(days=10), litres=Decimal("60"), cost=Decimal("93"), odometer=90800,
+                                    issued_to=u["ceo"], receipt_number="ZP-4410", created_by=u["land.officer"])
+        dm.FuelIssue.objects.create(vehicle=hilux, date=today - timedelta(days=1), litres=Decimal("55"), cost=Decimal("85.25"), odometer=91610,
+                                    issued_to=u["ceo"], receipt_number="ZP-4471", created_by=u["land.officer"])
+        # a requisition above the quotation threshold, with three quotations and the selected one
+        rq = Requisition.objects.create(department="ADMIN", requested_by=u["data.officer"], purpose="Desktop computers for the registry (4)",
+                                        created_by=u["data.officer"])
+        RequisitionItem.objects.create(requisition=rq, description="Desktop computer with UPS", quantity=4, unit_cost=650)
+        rq.recalc_total()
+        rq.save()
+        sups = list(Supplier.objects.all()[:3])
+        for sup, amount, days, sel in zip(sups, (Decimal("2600"), Decimal("2790"), Decimal("2450")), (7, 5, 14), (True, False, False)):
+            dm.SupplierQuotation.objects.create(requisition=rq, supplier=sup, supplier_name=sup.name, quote_number=f"Q-{sup.pk}"[:20], amount=amount,
+                                                delivery_days=days, selected=sel, created_by=u["procurement"],
+                                                selection_reason="Lowest price that delivers within 7 days." if sel else "")
 
     def _demo_mail(self, u):
         """Reception: scanned letters sent to the CEO (one already given to a department), phone messages, and a purchase waiting for its invoice."""

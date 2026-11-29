@@ -355,7 +355,8 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
             SectionCard("${a.assetNumber} – ${a.name}") {
                 KeyValue("Category", a.categoryLabel); KeyValue("Department", a.departmentLabel); KeyValue("Serial / reg.", a.serialNumber)
                 KeyValue("Location", "${a.location} · ward ${a.ward ?: "-"}"); KeyValue("Cost / book value", "$${money(a.cost)} / $${money(a.bookValue)}")
-                KeyValue("Custodian", a.custodianName); KeyValue("Status", a.statusLabel); Row { StatusChip(a.conditionLabel, if (a.condition == "BROKEN") "URGENT" else a.condition) }
+                KeyValue("Custodian", a.custodianName); a.nextServiceDue?.let { KeyValue("Next service", prettyDate(it) + if (dueWithin(it, -1)) " – OVERDUE" else "") }
+                KeyValue("Status", a.statusLabel); Row { StatusChip(a.conditionLabel, if (a.condition == "BROKEN") "URGENT" else a.condition) }
                 a.localNote?.let { InfoBox(it) }
             }
             SectionCard("Maintenance & condition history") {
@@ -567,7 +568,7 @@ fun PoliciesScreen(ctx: Ctx) {
             items(list, key = { it.id }) { p ->
                 SectionCard("${p.title} v${p.version}") {
                     Text("${p.kindLabel} · ${p.departmentLabel}", fontSize = 12.sp, color = CrdcColors.Muted)
-                    Text(p.summary); KeyValue("Adopted", prettyDate(p.adoptedOn)); KeyValue("Review by", prettyDate(p.reviewDate))
+                    Text(p.summary); KeyValue("Adopted", prettyDate(p.adoptedOn)); KeyValue("Review by", prettyDate(p.reviewDate) + if (dueWithin(p.reviewDate ?: "", -1)) " – REVIEW OVERDUE" else "")
                     Row { StatusChip(p.statusLabel, if (p.status == "ADOPTED") "ACTIVE" else "PENDING") }
                 }
             }

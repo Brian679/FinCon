@@ -588,6 +588,7 @@ def raise_purchase_order(user, req, supplier, amount=None, expected_delivery=Non
         raise ValidationError("The requisition has not been fully approved.")
     if supplier.status != supplier.Status.ACTIVE:
         raise ValidationError("The supplier is not active.")
+    _check_quotations(req, supplier)
     amount = q2(amount or req.total)
     if amount > req.total:
         raise ValidationError("The order amount cannot exceed the approved requisition total.")
@@ -596,6 +597,22 @@ def raise_purchase_order(user, req, supplier, amount=None, expected_delivery=Non
     req.status = Requisition.Status.ORDERED
     req.save()
     return po
+
+
+def _check_quotations(req, supplier):
+    """Purchases at or above the quotation threshold need three quotations and the order goes to the selected supplier."""
+    from django.conf import settings as _s
+
+    threshold = Decimal(str(getattr(_s, "QUOTATIONS_THRESHOLD", 1000)))
+    quotes = req.quotations.filter(is_deleted=False)
+    chosen = quotes.filter(selected=True).first()
+    if req.total >= threshold:
+        if quotes.count() < 3:
+            raise ValidationError(f"Purchases of USD {threshold:,.0f} or more need three supplier quotations ({quotes.count()} recorded).")
+        if chosen is None:
+            raise ValidationError("Select the winning quotation (with the reason) before raising the purchase order.")
+    if chosen is not None and chosen.supplier_id and chosen.supplier_id != supplier.pk:
+        raise ValidationError(f"The order must go to the selected supplier ({chosen.supplier_name}).")
 
 
 @transaction.atomic

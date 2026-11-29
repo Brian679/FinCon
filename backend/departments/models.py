@@ -261,6 +261,7 @@ class Asset(SyncModel):
     cost = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     useful_life_years = models.PositiveSmallIntegerField(default=10)
     custodian = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="assets")
+    next_service_due = models.DateField(null=True, blank=True)
     condition = models.CharField(max_length=6, choices=Condition.choices, default=Condition.GOOD)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.IN_USE, db_index=True)
     notes = models.TextField(blank=True)
@@ -981,3 +982,330 @@ class AvailableStand(SyncModel):
 
     def __str__(self):
         return f"Stand {self.stand_number}, {self.area}"
+
+
+# ======================================================= Administration – HR, fleet, procurement
+class StaffRecord(SyncModel):
+    """HR file for an employee: employment terms, key dates and next of kin (HR only)."""
+
+    class EmploymentType(models.TextChoices):
+        PERMANENT = "PERM", "Permanent"
+        CONTRACT = "CONTRACT", "Fixed-term contract"
+        TEMPORARY = "TEMP", "Temporary / casual"
+        INTERN = "INTERN", "Intern / attachment"
+
+    employee = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff_record")
+    employment_type = models.CharField(max_length=10, choices=EmploymentType.choices, default=EmploymentType.PERMANENT)
+    date_joined = models.DateField(null=True, blank=True)
+    probation_end = models.DateField(null=True, blank=True)
+    contract_end = models.DateField(null=True, blank=True)
+    grade = models.CharField(max_length=20, blank=True)
+    qualifications = models.TextField(blank=True)
+    next_of_kin_name = models.CharField(max_length=120, blank=True)
+    next_of_kin_phone = models.CharField(max_length=30, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["employee__first_name"]
+
+    def __str__(self):
+        return f"{self.employee.get_full_name()} – {self.get_employment_type_display()}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.employment_type == self.EmploymentType.CONTRACT and not self.contract_end:
+            raise ValidationError({"contract_end": "Enter the contract end date."})
+        if self.contract_end and self.date_joined and self.contract_end < self.date_joined:
+            raise ValidationError({"contract_end": "The contract cannot end before the date joined."})
+
+
+class Vehicle(SyncModel):
+    """Council fleet: vehicles, plant and motorcycles."""
+
+    class Kind(models.TextChoices):
+        LIGHT = "LIGHT", "Light vehicle"
+        TRUCK = "TRUCK", "Truck"
+        PLANT = "PLANT", "Plant / earth-moving"
+        MOTORCYCLE = "MOTO", "Motorcycle"
+        OTHER = "OTHER", "Other"
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "In service"
+        REPAIR = "REPAIR", "Under repair"
+        GROUNDED = "GROUNDED", "Grounded"
+        DISPOSED = "DISPOSED", "Disposed"
+
+    reg_number = models.CharField("Registration number", max_length=20, unique=True)
+    make_model = models.CharField("Make & model", max_length=100)
+    kind = models.CharField(max_length=6, choices=Kind.choices, default=Kind.LIGHT)
+    department = models.CharField(max_length=10, choices=Department.choices)
+    driver = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="vehicles")
+    odometer = models.PositiveIntegerField("Odometer (km)", default=0)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.ACTIVE, db_index=True)
+    next_service_km = models.PositiveIntegerField("Next service (km)", null=True, blank=True)
+    next_service_date = models.DateField(null=True, blank=True)
+    licence_expiry = models.DateField("Vehicle licence expiry", null=True, blank=True)
+    insurance_expiry = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["reg_number"]
+
+    def __str__(self):
+        return f"{self.reg_number} {self.make_model}"
+
+
+class VehicleTrip(SyncModel):
+    """Vehicle log book: every trip with odometer readings."""
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="trips")
+    driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="trips")
+    date = models.DateField(default=timezone.localdate)
+    purpose = models.CharField(max_length=200)
+    destination = models.CharField(max_length=200)
+    odometer_out = models.PositiveIntegerField("Odometer out (km)")
+    odometer_in = models.PositiveIntegerField("Odometer in (km)", null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.vehicle.reg_number} {self.date} {self.destination}"
+
+    @property
+    def distance(self):
+        return (self.odometer_in - self.odometer_out) if self.odometer_in is not None else None
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.odometer_in is not None and self.odometer_in < self.odometer_out:
+            raise ValidationError({"odometer_in": "Odometer in cannot be lower than odometer out."})
+        if self.vehicle_id and self.odometer_out < self.vehicle.odometer and self._state.adding:
+            raise ValidationError({"odometer_out": f"Odometer out is below the last recorded reading ({self.vehicle.odometer} km)."})
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        reading = max(self.odometer_out, self.odometer_in or 0)
+        Vehicle.objects.filter(pk=self.vehicle_id, odometer__lt=reading).update(odometer=reading, updated_at=timezone.now())
+
+
+class FuelIssue(SyncModel):
+    """Fuel issued to a vehicle – litres, cost, odometer and the request it was paid from."""
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="fuel")
+    date = models.DateField(default=timezone.localdate)
+    litres = models.DecimalField(max_digits=8, decimal_places=2)
+    cost = models.DecimalField("Cost (USD)", max_digits=10, decimal_places=2, default=0)
+    odometer = models.PositiveIntegerField("Odometer (km)")
+    issued_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="fuel_received")
+    receipt_number = models.CharField(max_length=40, blank=True)
+    funds_request = models.ForeignKey("workflow.FundsRequest", null=True, blank=True, on_delete=models.SET_NULL, related_name="fuel_issues")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.vehicle.reg_number} {self.date} {self.litres} l"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.litres is not None and self.litres <= 0:
+            raise ValidationError({"litres": "Enter the litres issued."})
+        if self.vehicle_id and self.odometer < self.vehicle.odometer and self._state.adding:
+            raise ValidationError({"odometer": f"Odometer is below the last recorded reading ({self.vehicle.odometer} km)."})
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        Vehicle.objects.filter(pk=self.vehicle_id, odometer__lt=self.odometer).update(odometer=self.odometer, updated_at=timezone.now())
+
+    @property
+    def km_per_litre(self):
+        prev = FuelIssue.objects.filter(vehicle_id=self.vehicle_id, odometer__lt=self.odometer).order_by("-odometer").first()
+        if prev is None or not self.litres:
+            return None
+        return round((self.odometer - prev.odometer) / float(self.litres), 1)
+
+
+class SupplierQuotation(SyncModel):
+    """Quotations obtained for a purchase; one is selected with a reason."""
+
+    requisition = models.ForeignKey("finance.Requisition", null=True, blank=True, on_delete=models.CASCADE, related_name="quotations")
+    funds_request = models.ForeignKey("workflow.FundsRequest", null=True, blank=True, on_delete=models.CASCADE, related_name="quotations")
+    supplier = models.ForeignKey("finance.Supplier", null=True, blank=True, on_delete=models.PROTECT, related_name="quotations")
+    supplier_name = models.CharField(max_length=150)
+    quote_number = models.CharField(max_length=40, blank=True)
+    amount = models.DecimalField("Amount (USD)", max_digits=14, decimal_places=2)
+    delivery_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    selected = models.BooleanField(default=False)
+    selection_reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["amount"]
+
+    def __str__(self):
+        return f"{self.supplier_name} {self.amount}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if bool(self.requisition_id) == bool(self.funds_request_id):
+            raise ValidationError("Link the quotation to one requisition or one request for funds.")
+        if self.selected and not self.selection_reason:
+            raise ValidationError({"selection_reason": "Give the reason the supplier was selected."})
+        if self.supplier_id and not self.supplier_name:
+            self.supplier_name = self.supplier.name
+
+    def save(self, *args, **kwargs):
+        if self.supplier_id and not self.supplier_name:
+            self.supplier_name = self.supplier.name
+        super().save(*args, **kwargs)
+        if self.selected:   # only one selected quotation per purchase
+            others = SupplierQuotation.objects.filter(requisition_id=self.requisition_id, funds_request_id=self.funds_request_id, selected=True)
+            others.exclude(pk=self.pk).update(selected=False, updated_at=timezone.now())
+
+
+class Vacancy(SyncModel):
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        CLOSED = "CLOSED", "Closed – shortlisting"
+        FILLED = "FILLED", "Filled"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    title = models.CharField("Post", max_length=150)
+    department = models.CharField(max_length=10, choices=Department.choices)
+    grade = models.CharField(max_length=20, blank=True)
+    positions = models.PositiveSmallIntegerField(default=1)
+    advertised_on = models.DateField(default=timezone.localdate)
+    closing_date = models.DateField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN, db_index=True)
+    requirements = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-advertised_on"]
+
+    def __str__(self):
+        return f"{self.reference} {self.title}"
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("VAC", 4)
+        super().save(*args, **kwargs)
+
+
+class Applicant(SyncModel):
+    class Status(models.TextChoices):
+        APPLIED = "APPLIED", "Applied"
+        SHORTLISTED = "SHORTLIST", "Shortlisted"
+        INTERVIEWED = "INTERVIEW", "Interviewed"
+        APPOINTED = "APPOINTED", "Appointed"
+        UNSUCCESSFUL = "UNSUCCESS", "Unsuccessful"
+
+    vacancy = models.ForeignKey(Vacancy, on_delete=models.CASCADE, related_name="applicants")
+    full_name = models.CharField(max_length=150)
+    national_id = models.CharField(max_length=30, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    email = models.EmailField(blank=True)
+    qualifications = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPLIED, db_index=True)
+    interview_date = models.DateField(null=True, blank=True)
+    score = models.PositiveSmallIntegerField("Interview score (%)", null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["vacancy", "-score", "full_name"]
+
+    def __str__(self):
+        return f"{self.full_name} – {self.vacancy.title}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.score is not None and self.score > 100:
+            raise ValidationError({"score": "The score is a percentage (0–100)."})
+        if self.status == self.Status.APPOINTED and self.vacancy_id:
+            taken = Applicant.objects.filter(vacancy_id=self.vacancy_id, status=self.Status.APPOINTED).exclude(pk=self.pk).count()
+            if taken >= self.vacancy.positions:
+                raise ValidationError({"status": "All positions for this vacancy are already filled."})
+
+
+class StaffTraining(SyncModel):
+    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="trainings")
+    course = models.CharField(max_length=200)
+    provider = models.CharField(max_length=150, blank=True)
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    cost = models.DecimalField("Cost (USD)", max_digits=10, decimal_places=2, default=0)
+    certificate_obtained = models.BooleanField(default=False)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+
+    def __str__(self):
+        return f"{self.employee.get_full_name()} – {self.course}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.end_date and self.start_date and self.end_date < self.start_date:
+            raise ValidationError({"end_date": "The end date cannot be before the start date."})
+
+
+class DisciplinaryCase(SyncModel):
+    """Confidential: disciplinary cases and grievances (HR and the CEO only)."""
+
+    class Kind(models.TextChoices):
+        MISCONDUCT = "MISCONDUCT", "Misconduct"
+        ABSENTEEISM = "ABSENT", "Absenteeism / lateness"
+        PERFORMANCE = "PERFORM", "Poor performance"
+        GRIEVANCE = "GRIEVANCE", "Grievance raised by employee"
+        OTHER = "OTHER", "Other"
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open – investigation"
+        HEARING = "HEARING", "Hearing scheduled"
+        CLOSED = "CLOSED", "Closed"
+
+    class Outcome(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        VERBAL = "VERBAL", "Verbal warning"
+        WRITTEN = "WRITTEN", "Written warning"
+        FINAL = "FINAL", "Final written warning"
+        SUSPENSION = "SUSPEND", "Suspension"
+        DISMISSAL = "DISMISS", "Dismissal"
+        RESOLVED = "RESOLVED", "Resolved / no case"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="disciplinary_cases")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    opened_on = models.DateField(default=timezone.localdate)
+    description = models.TextField()
+    hearing_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN, db_index=True)
+    outcome = models.CharField(max_length=8, choices=Outcome.choices, default=Outcome.PENDING)
+    closed_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-opened_on"]
+
+    def __str__(self):
+        return f"{self.reference} {self.employee.get_full_name()}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.status == self.Status.CLOSED and self.outcome == self.Outcome.PENDING:
+            raise ValidationError({"outcome": "Record the outcome before closing the case."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("DC", 4)
+        if self.status == self.Status.CLOSED and not self.closed_on:
+            self.closed_on = timezone.localdate()
+        super().save(*args, **kwargs)

@@ -19,7 +19,8 @@ from core.crud import BootstrapFormMixin, GenericCreateView, GenericListView, Ge
 from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
-from .models import AuditEngagement, AvailableStand, Engagement, LandParcel, PublicLight, PublicNotice, RecordFile, Road, WorkOrder
+from .models import (Applicant, AuditEngagement, AvailableStand, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
+                     RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
 DATE = {"type": "date"}
@@ -54,7 +55,8 @@ SPECS = {
               ["reference", "title", "location"]),
     "records": (RecordFile, "admin/records", "Records management – registry files", ("records.view", "records.manage"), ("records.manage",),
                 [("File no.", "file_number"), ("Title", "title"), ("Department", "department"), ("Category", "category"), ("Location", "location"),
-                 ("With", "borrowed_by"), ("Due back", "due_back"), ("Status", "status")],
+                 ("With", "borrowed_by"), ("Due back", "due_back"), ("Status", "status"),
+                 ("Overdue", lambda r: "OVERDUE" if r.status == "LOAN" and r.due_back and r.due_back < timezone.localdate() else "")],
                 ["file_number", "title", "department", "category", "location", "confidential", "opened_on", "retain_until", "notes"],
                 ("opened_on", "retain_until"), "status", ["file_number", "title", "category"]),
     "inspections": (HealthInspection, "social/inspections", "Public health inspections", ("health.view", "health.manage"), ("health.manage",),
@@ -95,7 +97,79 @@ SPECS = {
                 ("Auditor", "auditor"), ("Status", "status")],
                ["title", "audit_type", "department", "quarter", "auditor", "status", "scope", "conclusion"], (), "status", ["reference", "title", "scope"]),
 }
+SPECS.update({
+    "staff_records": (StaffRecord, "admin/staff-records", "Staff records (HR file)", ("hr.view", "hr.manage"), ("hr.manage",),
+                      [("Employee", "employee"), ("Employment", "employment_type"), ("Grade", "grade"), ("Joined", "date_joined"),
+                       ("Probation ends", "probation_end"), ("Contract ends", "contract_end")],
+                      ["employee", "employment_type", "grade", "date_joined", "probation_end", "contract_end", "qualifications", "next_of_kin_name",
+                       "next_of_kin_phone", "notes"], ("date_joined", "probation_end", "contract_end"), "employment_type",
+                      ["employee__first_name", "employee__last_name", "grade"]),
+    "vehicles": (Vehicle, "admin/vehicles", "Fleet – council vehicles", ("fleet.view", "fleet.manage"), ("fleet.manage",),
+                 [("Reg. no.", "reg_number"), ("Vehicle", "make_model"), ("Department", "department"), ("Driver", "driver"), ("Odometer (km)", "odometer"),
+                  ("Licence expiry", "licence_expiry"), ("Insurance expiry", "insurance_expiry"), ("Status", "status")],
+                 ["reg_number", "make_model", "kind", "department", "driver", "odometer", "status", "next_service_km", "next_service_date",
+                  "licence_expiry", "insurance_expiry", "notes"], ("next_service_date", "licence_expiry", "insurance_expiry"), "status",
+                 ["reg_number", "make_model"]),
+    "trips": (VehicleTrip, "admin/vehicle-trips", "Fleet – vehicle log book (trips)", ("fleet.view", "fleet.manage"), ("fleet.manage",),
+              [("Date", "date"), ("Vehicle", "vehicle"), ("Driver", "driver"), ("Destination", "destination"), ("Purpose", "purpose"),
+               ("Out (km)", "odometer_out"), ("In (km)", "odometer_in")],
+              ["vehicle", "driver", "date", "purpose", "destination", "odometer_out", "odometer_in", "notes"], ("date",), None,
+              ["vehicle__reg_number", "destination", "purpose"]),
+    "fuel": (FuelIssue, "admin/fuel", "Fleet – fuel issued", ("fleet.view", "fleet.manage"), ("fleet.manage",),
+             [("Date", "date"), ("Vehicle", "vehicle"), ("Litres", "litres"), ("Cost (USD)", "cost"), ("Odometer (km)", "odometer"),
+              ("Issued to", "issued_to"), ("Km / litre", lambda f: f.km_per_litre or "—")],
+             ["vehicle", "date", "litres", "cost", "odometer", "issued_to", "receipt_number", "funds_request", "notes"], ("date",), None,
+             ["vehicle__reg_number", "receipt_number"]),
+    "quotations": (SupplierQuotation, "admin/quotations", "Procurement – supplier quotations", ("quotations.view", "quotations.manage", "procurement.order"),
+                   ("quotations.manage",),
+                   [("Requisition", "requisition"), ("Request for funds", "funds_request"), ("Supplier", "supplier_name"), ("Quote no.", "quote_number"),
+                    ("Amount (USD)", "amount"), ("Delivery (days)", "delivery_days"), ("Selected", "selected")],
+                   ["requisition", "funds_request", "supplier", "supplier_name", "quote_number", "amount", "delivery_days", "selected",
+                    "selection_reason"], (), None, ["supplier_name", "quote_number", "requisition__number", "funds_request__reference"]),
+    "vacancies": (Vacancy, "admin/vacancies", "Recruitment – vacancies", ("recruitment.manage", "hr.view"), ("recruitment.manage",),
+                  [("Ref.", "reference"), ("Post", "title"), ("Department", "department"), ("Positions", "positions"), ("Advertised", "advertised_on"),
+                   ("Closing", "closing_date"), ("Status", "status")],
+                  ["title", "department", "grade", "positions", "advertised_on", "closing_date", "status", "requirements"], ("advertised_on", "closing_date"),
+                  "status", ["reference", "title"]),
+    "applicants": (Applicant, "admin/applicants", "Recruitment – applicants", ("recruitment.manage",), ("recruitment.manage",),
+                   [("Applicant", "full_name"), ("Vacancy", "vacancy"), ("Phone", "phone"), ("Interview", "interview_date"), ("Score (%)", "score"),
+                    ("Status", "status")],
+                   ["vacancy", "full_name", "national_id", "phone", "email", "qualifications", "status", "interview_date", "score", "notes"],
+                   ("interview_date",), "status", ["full_name", "national_id", "vacancy__title"]),
+    "trainings": (StaffTraining, "admin/trainings", "Staff training records", ("training.manage", "hr.view"), ("training.manage",),
+                  [("Employee", "employee"), ("Course", "course"), ("Provider", "provider"), ("Start", "start_date"), ("End", "end_date"),
+                   ("Cost (USD)", "cost"), ("Certificate", "certificate_obtained")],
+                  ["employee", "course", "provider", "start_date", "end_date", "cost", "certificate_obtained", "notes"], ("start_date", "end_date"), None,
+                  ["employee__first_name", "employee__last_name", "course", "provider"]),
+    "discipline": (DisciplinaryCase, "admin/discipline", "Discipline & grievances (confidential)", ("discipline.manage", "discipline.view"),
+                   ("discipline.manage",),
+                   [("Ref.", "reference"), ("Employee", "employee"), ("Type", "kind"), ("Opened", "opened_on"), ("Hearing", "hearing_date"),
+                    ("Status", "status"), ("Outcome", "outcome")],
+                   ["employee", "kind", "opened_on", "description", "hearing_date", "status", "outcome"], ("opened_on", "hearing_date"), "status",
+                   ["reference", "employee__first_name", "employee__last_name"]),
+})
+
 FORMS = {k: _form(v[0], v[6], v[7]) for k, v in SPECS.items()}
+
+
+def _limit_people(form_cls):
+    """Employee / driver pickers list council staff only."""
+    User = get_user_model()
+    for name in ("employee", "driver", "issued_to"):
+        if name in form_cls.base_fields:
+            form_cls.base_fields[name].queryset = User.objects.filter(user_type=User.UserType.STAFF, is_active=True).order_by("first_name")
+    if "funds_request" in form_cls.base_fields:
+        from workflow.models import FundsRequest
+
+        form_cls.base_fields["funds_request"].queryset = FundsRequest.objects.alive().exclude(status__in=["DRAFT", "CANCELLED", "REJECTED"])
+    if "requisition" in form_cls.base_fields:
+        from finance.models import Requisition
+
+        form_cls.base_fields["requisition"].queryset = Requisition.objects.exclude(status__in=["DRAFT", "REJECTED", "CANCELLED"])
+
+
+for _f in FORMS.values():
+    _limit_people(_f)
 
 
 def form_for(key):
@@ -115,7 +189,13 @@ def records_scope(user, qs):
     return qs.filter(department=user.department, confidential=False)
 
 
-SCOPES = {"works": works_scope, "records": records_scope}
+def trainings_scope(user, qs):
+    if user.has_cap("training.manage", "hr.view") or user.sees_all_departments():
+        return qs
+    return qs.filter(employee=user)
+
+
+SCOPES = {"works": works_scope, "records": records_scope, "trainings": trainings_scope}
 
 
 # ------------------------------------------------------------- stage actions

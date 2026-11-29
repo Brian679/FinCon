@@ -528,7 +528,7 @@ class AssetDetail(ActionDetail):
     action_url_name = "departments:asset_action"
     edit_url_name = "departments:asset_edit"
     edit_caps = ("assets.manage",)
-    fields = [("Category", "category"), ("Department", "department"), ("Serial / reg.", "serial_number"), ("Location", "location"),
+    fields = [("Next service due", "next_service_due"), ("Category", "category"), ("Department", "department"), ("Serial / reg.", "serial_number"), ("Location", "location"),
               ("Ward", "ward"), ("Acquired", "acquisition_date"), ("Cost", "cost"), ("Book value", "book_value"),
               ("Useful life (years)", "useful_life_years"), ("Custodian", "custodian"), ("Condition", "condition"), ("Notes", "notes")]
 
@@ -754,7 +754,8 @@ class PolicyList(GenericListView):
     required_caps = ("policies.view",)
     title = "Policies, by-laws & procedures"
     columns = [("Title", "title"), ("Kind", "kind"), ("Department", "department"), ("Version", "version"), ("Adopted", "adopted_on"),
-               ("Review by", "review_date"), ("Status", "status")]
+               ("Review by", "review_date"), ("Status", "status"),
+               ("Review", lambda p: "OVERDUE" if p.review_date and p.review_date < timezone.localdate() else "")]
     search_fields = ["title", "summary"]
     detail_url_name = "departments:policy"
     create_url_name = "departments:policy_new"

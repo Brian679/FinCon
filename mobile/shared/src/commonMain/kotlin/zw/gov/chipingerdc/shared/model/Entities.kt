@@ -306,6 +306,7 @@ data class AssetHistory(val date: String = "", val workDone: String = "", val co
 data class Asset(val id: String, val assetNumber: String = "", val name: String = "", val category: String = "", val categoryLabel: String = "",
                  val department: String = "", val departmentLabel: String = "", val serialNumber: String = "", val location: String = "", val ward: Int? = null,
                  val acquisitionDate: String? = null, val cost: String = "0", val bookValue: String = "0", val custodianName: String = "",
+                 val nextServiceDue: String? = null,
                  val condition: String = "", val conditionLabel: String = "", val status: String = "", val statusLabel: String = "", val notes: String = "",
                  val history: List<AssetHistory> = emptyList(), val localNote: String? = null)
 

@@ -79,8 +79,8 @@ class AssetForm(BaseModelForm):
     class Meta:
         model = Asset
         fields = ["name", "category", "department", "serial_number", "location", "ward", "acquisition_date", "cost", "useful_life_years",
-                  "custodian", "condition", "status", "notes"]
-        widgets = date_widgets("acquisition_date")
+                  "custodian", "next_service_due", "condition", "status", "notes"]
+        widgets = date_widgets("acquisition_date", "next_service_due")
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)

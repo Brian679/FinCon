@@ -502,5 +502,9 @@ class PhoneMessage(SyncModel):
     class Meta:
         ordering = ["-created_at"]
 
+    @property
+    def is_overdue(self):
+        return self.status == self.Status.NEW and self.created_at and timezone.now() - self.created_at > timezone.timedelta(hours=24)
+
     def __str__(self):
         return f"Call from {self.caller_name}"

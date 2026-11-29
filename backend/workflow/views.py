@@ -163,7 +163,8 @@ class CorrespondenceList(GenericListView):
     model = Correspondence
     title = "Correspondence register (respond within 7 working days)"
     columns = [("Ref.", "reference"), ("Received", "date_received"), ("From", "sender"), ("Subject", "subject"), ("Sent to", "addressed_to"),
-               ("Department", "department"), ("Assigned", "assigned_to"), ("Response due", "response_due"), ("Status", "status")]
+               ("Department", "department"), ("Assigned", "assigned_to"), ("Response due", "response_due"), ("Status", "status"),
+               ("Overdue", lambda c: "OVERDUE" if c.status in ("RECEIVED", "ASSIGNED") and c.response_due and c.response_due < timezone.now() else "")]
     search_fields = ["reference", "sender", "subject", "file_reference"]
     detail_url_name = "workflow:letter"
     create_url_name = "workflow:letter_new"

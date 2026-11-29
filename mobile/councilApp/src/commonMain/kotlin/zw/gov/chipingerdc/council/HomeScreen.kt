@@ -129,6 +129,15 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("policies.view")) add(Tile("Policies & by-laws", Screen.Policies))
         if (me.can("correspondence.manage") || me.isHead || me.isCeo) add(Tile("Correspondence register", Screen.Correspondence, add = if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
         if (me.can("hr.view")) add(Tile("Staff directory", Screen.Staff))
+        if (me.can("hr.view", "hr.manage")) add(reg("Staff records (HR file)", "staff_records", "hr.manage"))
+        if (me.can("recruitment.manage")) { add(reg("Recruitment – vacancies", "vacancies", "recruitment.manage")); add(reg("Recruitment – applicants", "applicants", "recruitment.manage")) }
+        if (me.can("training.manage", "hr.view")) add(reg("Staff training records", "trainings", "training.manage"))
+        if (me.can("discipline.manage", "discipline.view")) add(reg("Discipline & grievances", "disciplinary_cases", "discipline.manage"))
+        if (me.can("fleet.view", "fleet.manage")) {
+            add(reg("Fleet – vehicles", "vehicles", "fleet.manage")); add(reg("Fleet – log book (trips)", "vehicle_trips", "fleet.manage"))
+            add(reg("Fleet – fuel issued", "fuel_issues", "fleet.manage"))
+        }
+        if (me.can("quotations.view", "quotations.manage")) add(reg("Supplier quotations", "quotations", "quotations.manage"))
         if (me.can("records.view", "records.manage")) add(reg("Records management (registry)", "record_files", "records.manage"))
         if (me.can("ict.manage")) add(Tile("ICT services – support tickets", Screen.Tickets))
         if (me.can("land.view", "land.manage")) add(reg("Council land bank", "land_parcels", "land.manage"))
@@ -266,6 +275,7 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             zw.gov.chipingerdc.shared.ui.AdaptiveGrid(figures)
+            AdminAlerts(ctx)
             if (reception) Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
                 if (me.can("calls.log")) androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Take a phone message", onClick = { ctx.go(Screen.NewPhoneMessage) }) }

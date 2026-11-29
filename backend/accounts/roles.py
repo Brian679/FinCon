@@ -307,3 +307,18 @@ def capabilities_for(role):
     caps = set(STAFF_BASE)
     caps |= ROLE_CAPS.get(role, set())
     return caps
+
+
+# Administration: HR file, recruitment, training, discipline, fleet
+for _role, _caps in {
+    "ADMIN_OFFICER": {"fleet.view", "fleet.manage", "recruitment.manage", "discipline.manage", "training.manage"},
+    "HR_OFFICER": {"recruitment.manage", "discipline.manage", "training.manage"},
+    "LAND_OFFICER": {"fleet.view", "fleet.manage"},
+    "PROCUREMENT_OFFICER": {"quotations.manage"},
+    "CEO": {"fleet.view", "discipline.view", "hr.view", "quotations.view"},
+    "TREASURER": {"fleet.view", "quotations.view"},
+    "ACCOUNTANT": {"fleet.view", "quotations.view"},
+    "ENGINEER": {"fleet.view"},
+}.items():
+    if _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps

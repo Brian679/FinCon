@@ -276,6 +276,7 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                     Text("For ${m.forUserName?.takeIf { it.isNotBlank() } ?: m.forDepartmentLabel} · taken by ${m.takenByName ?: ""} · ${prettyDate(m.createdAt)}",
                         fontSize = 12.sp, color = CrdcColors.Muted)
                     Row { StatusChip(m.statusLabel.ifBlank { "New" }, m.status) }
+                    if (m.status == "NEW" && dueWithin(m.createdAt, -2)) StatusChip("Over 24 hours", "URGENT")
                     if (m.doneNote.isNotBlank()) KeyValue("Note", m.doneNote)
                     m.localNote?.let { InfoBox(it) }
                     if (m.status == "NEW" && m.localNote == null && (m.forUser == ctx.me.id || !ctx.me.can("calls.log")))

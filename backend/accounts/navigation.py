@@ -186,6 +186,19 @@ def build_nav(user):
             admin_items.append(_item("Correspondence register", "workflow:correspondence"))
         if c("hr.view"):
             admin_items.append(_item("Staff directory", "departments:staff"))
+        if c("hr.view", "hr.manage"):
+            admin_items.append(_item("Staff records (HR file)", "registers:staff_records_list"))
+        if c("recruitment.manage"):
+            admin_items += [_item("Recruitment – vacancies", "registers:vacancies_list"), _item("Recruitment – applicants", "registers:applicants_list")]
+        if c("training.manage", "hr.view"):
+            admin_items.append(_item("Staff training records", "registers:trainings_list"))
+        if c("discipline.manage", "discipline.view"):
+            admin_items.append(_item("Discipline & grievances", "registers:discipline_list"))
+        if c("fleet.view", "fleet.manage"):
+            admin_items += [_item("Fleet – vehicles", "registers:vehicles_list"), _item("Fleet – log book (trips)", "registers:trips_list"),
+                            _item("Fleet – fuel issued", "registers:fuel_list")]
+        if c("quotations.view", "quotations.manage"):
+            admin_items.append(_item("Supplier quotations", "registers:quotations_list"))
         if c("records.view", "records.manage"):
             admin_items.append(_item("Records management (registry)", "registers:records_list"))
         if c("ict.manage"):

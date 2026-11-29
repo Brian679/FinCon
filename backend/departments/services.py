@@ -435,3 +435,48 @@ def attach_plan_drawing(user, plan, upload):
            f"{plan.applicant_name} uploaded {upload.name}", f"/staff/technical/plans/{plan.pk}/")
     audit.log(AuditLog.Action.UPDATE, plan, user=user, message=f"Plan file uploaded: {upload.name}")
     return plan
+
+
+
+def admin_alerts(user):
+    """What the Administration department must act on now – figures for the dashboard (web and app)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from workflow.models import Correspondence, PhoneMessage
+
+    from .models import ICTTicket, LeaveRequest, Policy, RecordFile, StaffRecord, Vehicle
+
+    today = timezone.localdate()
+    c = user.has_cap
+    out = []
+    if c("correspondence.manage") or user.sees_all_departments() or (user.is_head and user.department == "ADMIN"):
+        late = Correspondence.objects.alive().filter(status__in=["RECEIVED", "ASSIGNED"], response_due__lt=timezone.now()).count()
+        out.append(("Letters past reply date", late, "workflow:correspondence"))
+    if c("leave.hr_approve"):
+        out.append(("Leave pending HR", LeaveRequest.objects.alive().filter(status="PENDING", stage="HR").count(), "departments:leave"))
+    if c("hr.view", "hr.manage"):
+        out.append(("Staff on leave today", LeaveRequest.objects.alive().filter(status="APPROVED", start_date__lte=today, end_date__gte=today).count(),
+                     "departments:leave"))
+        out.append(("Contracts ending in 60 days", StaffRecord.objects.alive().filter(contract_end__gte=today,
+                                                                                       contract_end__lte=today + timedelta(days=60)).count(),
+                    "registers:staff_records_list"))
+        out.append(("Probation ending in 30 days", StaffRecord.objects.alive().filter(probation_end__gte=today,
+                                                                                       probation_end__lte=today + timedelta(days=30)).count(),
+                    "registers:staff_records_list"))
+    if c("ict.manage"):
+        out.append(("ICT tickets open", ICTTicket.objects.alive().exclude(status__in=["RESOLVED", "CLOSED"]).count(), "departments:tickets"))
+    if c("records.manage", "records.view"):
+        out.append(("Files overdue for return", RecordFile.objects.alive().filter(status="LOAN", due_back__lt=today).count(), "registers:records_list"))
+    if c("policies.manage", "policies.view") and (user.is_head or c("policies.manage")):
+        out.append(("Policies due for review", Policy.objects.alive().filter(review_date__lt=today).count(), "departments:policies"))
+    if c("fleet.view", "fleet.manage"):
+        soon = today + timedelta(days=30)
+        v = Vehicle.objects.alive().exclude(status="DISPOSED")
+        out.append(("Vehicle licence / insurance due in 30 days",
+                    v.filter(licence_expiry__lte=soon).count() + v.filter(insurance_expiry__lte=soon).count(), "registers:vehicles_list"))
+    if c("calls.log") or user.is_head:
+        out.append(("Phone messages over 24 hours", PhoneMessage.objects.alive().filter(status="NEW", created_at__lt=timezone.now() - timedelta(hours=24)).count(),
+                    "workflow:phone_messages"))
+    return out

@@ -375,7 +375,7 @@ class AssetSerializer(SyncSerializer):
     class Meta:
         model = Asset
         fields = _sync_fields(Asset, ["asset_number", "name", "category", "department", "serial_number", "location", "ward", "acquisition_date",
-                                      "cost", "book_value", "custodian_name", "condition", "status", "notes", "history"])
+                                      "cost", "book_value", "custodian_name", "next_service_due", "condition", "status", "notes", "history"])
 
     def get_book_value(self, obj):
         return str(obj.book_value())
@@ -907,3 +907,23 @@ class PhoneMessageSerializer(SyncSerializer):
         model = PhoneMessage
         fields = _sync_fields(PhoneMessage, ["caller_name", "caller_phone", "for_user", "for_user_name", "for_department", "for_department_label",
                                              "message", "call_back", "taken_by_name", "status", "status_label", "done_at", "done_note", "created_at"])
+
+
+StaffRecordSerializer = _reg_serializer(dm.StaffRecord, ["employee", "employment_type", "grade", "date_joined", "probation_end", "contract_end",
+                                                         "qualifications", "next_of_kin_name", "next_of_kin_phone", "notes"])
+VehicleSerializer = _reg_serializer(dm.Vehicle, ["reg_number", "make_model", "kind", "department", "driver", "odometer", "status", "next_service_km",
+                                                 "next_service_date", "licence_expiry", "insurance_expiry", "notes"])
+TripSerializer = _reg_serializer(dm.VehicleTrip, ["vehicle", "driver", "date", "purpose", "destination", "odometer_out", "odometer_in", "notes"])
+FuelSerializer = _reg_serializer(dm.FuelIssue, ["vehicle", "date", "litres", "cost", "odometer", "issued_to", "receipt_number", "funds_request", "notes"],
+                                 {"km_per_litre": serializers.FloatField(read_only=True)})
+FuelSerializer.Meta.fields = FuelSerializer.Meta.fields + ["km_per_litre"]
+QuotationSerializer = _reg_serializer(dm.SupplierQuotation, ["requisition", "funds_request", "supplier", "supplier_name", "quote_number", "amount",
+                                                             "delivery_days", "selected", "selection_reason"])
+VacancySerializer = _reg_serializer(dm.Vacancy, ["reference", "title", "department", "grade", "positions", "advertised_on", "closing_date", "status",
+                                                 "requirements"])
+ApplicantSerializer = _reg_serializer(dm.Applicant, ["vacancy", "full_name", "national_id", "phone", "email", "qualifications", "status",
+                                                     "interview_date", "score", "notes"])
+TrainingSerializer = _reg_serializer(dm.StaffTraining, ["employee", "course", "provider", "start_date", "end_date", "cost", "certificate_obtained",
+                                                        "notes"])
+DisciplineSerializer = _reg_serializer(dm.DisciplinaryCase, ["reference", "employee", "kind", "opened_on", "description", "hearing_date", "status",
+                                                             "outcome", "closed_on"])

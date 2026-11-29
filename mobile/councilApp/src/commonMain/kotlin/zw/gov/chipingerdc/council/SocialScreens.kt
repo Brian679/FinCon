@@ -73,7 +73,7 @@ private val species = listOf("ELEPHANT" to "Elephant", "BUFFALO" to "Buffalo", "
 
 private fun ward(o: JsonObject) = o.s("ward").ifBlank { "-" }
 
-val REGISTERS: Map<String, RegisterSpec> = listOf(
+val REGISTERS: Map<String, RegisterSpec> = (listOf(
     RegisterSpec("wildlife", Entities.WILDLIFE, "Wildlife database", "wildlife record", listOf("wildlife.view", "wildlife.manage"), listOf("wildlife.manage"),
         listOf(RField("species", "Species", "choice", species, true),
             RField("record_type", "Record", "choice", listOf("SIGHTING" to "Sighting", "GROUND" to "Ground count / transect", "AERIAL" to "Aerial survey",
@@ -230,8 +230,9 @@ val REGISTERS: Map<String, RegisterSpec> = listOf(
             RField("category", "Category"), RField("location", "Cabinet / shelf / box", required = true), RField("confidential", "Confidential", "bool"),
             RField("opened_on", "Opened (YYYY-MM-DD)", "date"), RField("retain_until", "Keep until (YYYY-MM-DD)", "date"), RField("notes", "Notes", "multiline")),
         line = { "${it.s("file_number")} – ${it.s("title")}" to "${it.s("department_label")} · ${it.s("location")}" +
-            (if (it.s("status") == "LOAN") "\nWith ${it.s("borrowed_by_name")} – due ${prettyDate(it.s("due_back"))}" else "") },
-        tone = { when (it.s("status")) { "IN" -> "ACTIVE"; "LOAN" -> "IN_PROGRESS"; else -> "WAITING" } },
+            (if (it.s("status") == "LOAN") "\nWith ${it.s("borrowed_by_name")} – due ${prettyDate(it.s("due_back"))}" +
+                (if (dueWithin(it.s("due_back"), -1)) " – OVERDUE" else "") else "") },
+        tone = { when (it.s("status")) { "IN" -> "ACTIVE"; "LOAN" -> if (dueWithin(it.s("due_back"), -1)) "URGENT" else "IN_PROGRESS"; else -> "WAITING" } },
         extra = { listOf("With" to it.s("borrowed_by_name"), "Due back" to prettyDate(it.s("due_back"))) },
         actions = listOf(
             RAction("File returned?", "record.action", "record_file", listOf("return" to "Returned to the registry"), emptyList(), listOf("records.manage")) { o, _ -> o.s("status") == "LOAN" },
@@ -311,7 +312,7 @@ val REGISTERS: Map<String, RegisterSpec> = listOf(
                 "REPORTING" to "Draft report", "DONE" to "Final report issued")), RField("scope", "Scope", "multiline"), RField("conclusion", "Conclusion", "multiline")),
         line = { it.s("title") to "${it.s("reference")} · ${it.s("quarter")} · ${it.s("department_label")} · ${it.s("audit_type_label")}\n${it.s("auditor_name")}" },
         tone = { when (it.s("status")) { "DONE" -> "CLOSED"; "PLANNED" -> "WAITING"; else -> "IN_PROGRESS" } }),
-).associateBy { it.key }
+) + ADMIN_REGISTERS).associateBy { it.key }
 
 private fun canSee(ctx: Ctx, spec: RegisterSpec) = ctx.me.can(*spec.viewCaps.toTypedArray())
 private fun canManage(ctx: Ctx, spec: RegisterSpec) = ctx.me.can(*spec.manageCaps.toTypedArray())
@@ -354,7 +355,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                 spec.fields.forEach { f ->
                     val v = when (f.kind) {
                         "choice" -> o.s(f.key + "_label").ifBlank { o.s(f.key) }
-                        "account", "ref", "staff", "area" -> o.s(f.key + "_name")
+                        "account", "ref", "staff", "area", "employee", "pick" -> o.s(f.key + "_name")
                         "bool" -> if (o.s(f.key) == "true") "Yes" else "No"
                         "date" -> prettyDate(o.s(f.key))
                         else -> o.s(f.key)
@@ -433,6 +434,18 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                             values[f.key] = it.userId.toString(); values[f.key + "_name"] = it.fullName
                         })
                     }
+                    "employee" -> {
+                        val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
+                        val all = staff.filter { it.isActive }.sortedBy { it.fullName }
+                        Picker(f.label + if (f.required) " *" else "", all, all.firstOrNull { it.userId.toString() == values[f.key] },
+                            { "${it.fullName} – ${it.roleLabel}" }, onSelect = { values[f.key] = it.userId.toString(); values[f.key + "_name"] = it.fullName })
+                    }
+                    "pick" -> {
+                        val (entity, labelKey) = f.ref.split("|").let { it[0] to it.getOrElse(1) { "name" } }
+                        val rows by ctx.sdk.observe(entity, JsonObject.serializer()).collectAsState(initial = emptyList())
+                        Picker(f.label + if (f.required) " *" else "", rows, rows.firstOrNull { it.s("id") == values[f.key] }, { it.s(labelKey) },
+                            onSelect = { values[f.key] = it.s("id"); values[f.key + "_name"] = it.s(labelKey) })
+                    }
                     else -> Field(f.label + if (f.required) " *" else "", values[f.key] ?: "", { values[f.key] = it })
                 }
             }
@@ -446,7 +459,7 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                     spec.fields.forEach { f ->
                         put(f.key, values[f.key] ?: "")
                         if (f.kind == "choice") put(f.key + "_label", f.choices.firstOrNull { it.first == values[f.key] }?.second ?: "")
-                        if (f.kind == "account" || f.kind == "staff" || f.kind == "area") put(f.key + "_name", values[f.key + "_name"] ?: "")
+                        if (f.kind in listOf("account", "staff", "area", "employee", "pick")) put(f.key + "_name", values[f.key + "_name"] ?: "")
                     }
                     put("local_note", "Saved offline – pending synchronisation")
                 }
@@ -456,7 +469,7 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                         spec.fields.forEach { f ->
                             val v = values[f.key] ?: ""
                             when {
-                                v.isBlank() && f.kind in listOf("int", "number", "date", "account", "staff") -> Unit
+                                v.isBlank() && f.kind in listOf("int", "number", "date", "account", "staff", "employee", "pick") -> Unit
                                 f.kind == "bool" -> put(f.key, v == "true")
                                 else -> put(f.key, v)
                             }
