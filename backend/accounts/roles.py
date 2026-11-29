@@ -318,7 +318,6 @@ for _role, _caps in {
     "CEO": {"fleet.view", "discipline.view", "hr.view", "quotations.view"},
     "TREASURER": {"fleet.view", "quotations.view"},
     "ACCOUNTANT": {"fleet.view", "quotations.view"},
-    "ENGINEER": {"fleet.view"},
 }.items():
     if _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps

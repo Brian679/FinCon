@@ -97,7 +97,7 @@ def build_nav(user):
         _item("Requests for funds & purchases", "workflow:funds") if c("funds.request") else None,
         _item("Purchase requisitions", "finance:requisitions") if c("requisition.create") else None,
         _item("Service requests / faults", "workflow:requests"),
-        _item("ICT support", "departments:tickets"),
+        _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") else None,
     ]
     if c("leave.approve", "leave.hr_approve", "leave.ceo_approve"):
         general.append(_item("Leave applications to approve", "departments:leave"))
@@ -166,53 +166,63 @@ def build_nav(user):
                     _item("PAYE tax tables", "payroll:tax")]
         sections.append({"title": "Finance", "items": fin})
 
-    # ---- Procurement (Administration's procurement unit + Finance)
-    proc = []
-    if c("procurement.order", "finance.view_all"):
-        proc.append(_item("Purchase orders", "finance:orders"))
-    if c("supplier.manage", "finance.view_all"):
-        proc.append(_item("Suppliers", "finance:suppliers"))
-    if proc:
-        sections.append({"title": "Procurement", "items": proc})
 
     # ---- Administration department
-    if show(D.ADMINISTRATION) or (dept == D.EXECUTIVE and c("meetings.view")):
-        admin_items = []
+    # ---- Administration, by functional unit
+    if show(D.ADMINISTRATION) or (dept == D.EXECUTIVE and c("meetings.view")) or c("procurement.order", "fleet.view", "quotations.view"):
+        units = []
+        sec = []
         if c("meetings.view"):
-            admin_items += [_item("Council meetings", "departments:meetings"), _item("Council resolutions", "departments:resolutions")]
+            sec += [_item("Council Meetings", "departments:meetings"), _item("Council Resolutions", "departments:resolutions")]
         if c("policies.view"):
-            admin_items.append(_item("Policies & by-laws", "departments:policies"))
+            sec.append(_item("Policies & By-laws", "departments:policies"))
         if c("correspondence.manage"):
-            admin_items.append(_item("Correspondence register", "workflow:correspondence"))
-        if c("hr.view"):
-            admin_items.append(_item("Staff directory", "departments:staff"))
-        if c("hr.view", "hr.manage"):
-            admin_items.append(_item("Staff records (HR file)", "registers:staff_records_list"))
-        if c("recruitment.manage"):
-            admin_items += [_item("Recruitment – vacancies", "registers:vacancies_list"), _item("Recruitment – applicants", "registers:applicants_list")]
-        if c("training.manage", "hr.view"):
-            admin_items.append(_item("Staff training records", "registers:trainings_list"))
-        if c("discipline.manage", "discipline.view"):
-            admin_items.append(_item("Discipline & grievances", "registers:discipline_list"))
-        if c("fleet.view", "fleet.manage"):
-            admin_items += [_item("Fleet – vehicles", "registers:vehicles_list"), _item("Fleet – log book (trips)", "registers:trips_list"),
-                            _item("Fleet – fuel issued", "registers:fuel_list")]
-        if c("quotations.view", "quotations.manage"):
-            admin_items.append(_item("Supplier quotations", "registers:quotations_list"))
+            sec.append(_item("Correspondence Register", "workflow:correspondence"))
         if c("records.view", "records.manage"):
-            admin_items.append(_item("Records management (registry)", "registers:records_list"))
-        if c("ict.manage"):
-            admin_items.append(_item("ICT services – support tickets", "departments:tickets"))
+            sec.append(_item("Registry (Records Management)", "registers:records_list"))
+        units.append(("Administration – Secretariat & Records", sec))
+        hr = []
+        if c("hr.view", "hr.manage"):
+            hr.append(_item("Personnel Records", "registers:staff_records_list"))
+        if c("hr.view") and not c("hr.manage"):
+            hr.append(_item("Staff Directory", "departments:staff"))
+        if c("recruitment.manage"):
+            hr += [_item("Recruitment – Vacancies", "registers:vacancies_list"), _item("Recruitment – Candidates", "registers:applicants_list")]
+        if c("training.manage", "hr.view"):
+            hr.append(_item("Training & Development", "registers:trainings_list"))
+        if c("discipline.manage", "discipline.view"):
+            hr.append(_item("Disciplinary & Grievance Register", "registers:discipline_list"))
+        units.append(("Administration – Human Resources", hr))
+        proc = []
+        if c("procurement.order", "finance.view_all"):
+            proc.append(_item("Purchase Orders", "finance:orders"))
+        if c("quotations.view", "quotations.manage"):
+            proc.append(_item("Quotations Register", "registers:quotations_list"))
+        if c("supplier.manage", "finance.view_all"):
+            proc.append(_item("Supplier Register", "finance:suppliers"))
+        units.append(("Administration – Procurement", proc))
+        fleet = []
+        if c("fleet.view", "fleet.manage"):
+            fleet += [_item("Fleet Register", "registers:vehicles_list"), _item("Vehicle Logbook", "registers:trips_list"),
+                      _item("Fuel Register", "registers:fuel_list")]
+        units.append(("Administration – Fleet Management", fleet))
+        est = []
         if c("land.view", "land.manage"):
-            admin_items.append(_item("Council land bank – land parcels", "registers:land_list"))
-        if c("engagements.view", "engagements.manage"):
-            admin_items.append(_item("Stakeholder engagement (WADCO, village assemblies)", "registers:engagements_list"))
-        if c("notices.manage"):
-            admin_items.append(_item("Public notices to residents", "registers:notices_list"))
+            est.append(_item("Land Bank Register", "registers:land_list"))
+        if c("ict.manage"):
+            est.append(_item("ICT Service Desk", "departments:tickets"))
         if c("data.view", "data.manage"):
-            admin_items.append(_item("Data & information management", "registers:data_hub"))
-        if admin_items:
-            sections.append({"title": "Administration", "items": admin_items})
+            est.append(_item("Information Management & Data Quality", "registers:data_hub"))
+        units.append(("Administration – Estates, ICT & Information", est))
+        pr = []
+        if c("engagements.view", "engagements.manage"):
+            pr.append(_item("Stakeholder Engagement", "registers:engagements_list"))
+        if c("notices.manage"):
+            pr.append(_item("Public Notices", "registers:notices_list"))
+        units.append(("Administration – Public Relations", pr))
+        for title, items in units:
+            if [i for i in items if i]:
+                sections.append({"title": title, "items": items})
 
     # ---- Assets register (each department sees its own assets)
     if c("assets.view"):
@@ -281,8 +291,6 @@ def build_nav(user):
             sections.append({"title": "Growth Points", "items": gp})
     if c("fines.issue") and dept not in (D.FINANCE,) and not sees_all:
         sections.append({"title": "By-law enforcement", "items": [_item("Fines I have issued", "finance:fines")]})
-    if dept == D.ADMINISTRATION and c("activities.manage"):
-        sections.append({"title": "Staff development", "items": [_item("Trainings & staff activities", "departments:activities")]})
 
     # ---- Technical services
     if show(D.TECHNICAL_SERVICES):
@@ -337,4 +345,13 @@ def build_nav(user):
             else:
                 rest.append(sec)
         sections = [head] + rest
+    seen = set()
+    for sec in sections:
+        kept = []
+        for it in sec["items"]:
+            if it and it["url"] not in seen:
+                seen.add(it["url"])
+                kept.append(it)
+        sec["items"] = kept
+    sections = [sec for sec in sections if sec["items"]]
     return [sec for sec in sections if sec["items"]]

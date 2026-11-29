@@ -21,18 +21,18 @@ def nav_labels(user):
 class AdministrationRolesTests(CouncilTestCase):
     def test_each_admin_officer_sees_own_work(self):
         labels = {u: nav_labels(self.user(u)) for u in ("admin.officer", "liaison", "land.officer", "data.officer", "hr.officer", "admin.intern")}
-        self.assertIn("Stakeholder engagement (WADCO, village assemblies)", labels["liaison"])
-        self.assertIn("Public notices to residents", labels["liaison"])
-        self.assertNotIn("Council land bank – land parcels", labels["liaison"])
-        self.assertIn("Council land bank – land parcels", labels["land.officer"])
+        self.assertIn("Stakeholder Engagement", labels["liaison"])
+        self.assertIn("Public Notices", labels["liaison"])
+        self.assertNotIn("Land Bank Register", labels["liaison"])
+        self.assertIn("Land Bank Register", labels["land.officer"])
         self.assertIn("Assets & infrastructure", labels["land.officer"])
-        self.assertNotIn("Public notices to residents", labels["land.officer"])
-        self.assertIn("Data & information management", labels["data.officer"])
-        self.assertNotIn("Staff directory", labels["data.officer"])
-        for item in ("Council land bank – land parcels", "Stakeholder engagement (WADCO, village assemblies)", "Data & information management",
-                     "Staff directory"):
+        self.assertNotIn("Public Notices", labels["land.officer"])
+        self.assertIn("Information Management & Data Quality", labels["data.officer"])
+        self.assertNotIn("Personnel Records", labels["data.officer"])
+        for item in ("Land Bank Register", "Stakeholder Engagement", "Information Management & Data Quality",
+                     "Personnel Records"):
             self.assertIn(item, labels["admin.officer"], item)          # HR & Administration Officer (HOD) oversees everything
-        self.assertNotIn("Council land bank – land parcels", labels["admin.intern"])
+        self.assertNotIn("Land Bank Register", labels["admin.intern"])
         c = Client()
         c.force_login(self.user("land.officer"))
         self.assertEqual(c.get("/staff/admin/land/").status_code, 200)

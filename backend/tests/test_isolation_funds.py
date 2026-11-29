@@ -20,7 +20,7 @@ PW = "Chipinge@2026"
 
 
 def nav_titles(user):
-    return [s["title"] for s in user.nav_items()]
+    return [s["title"].split(" – ")[0] for s in user.nav_items()]
 
 
 def nav_urls(user):

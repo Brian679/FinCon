@@ -223,7 +223,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         editable = { it.s("status") == "OPEN" },
         info = "The District Engineer assigns job cards; the officer reports the work, materials and cost; the Engineer signs it off (a repaired light shows Working, a graded road gets today's date)."),
     // ---------------------------------------------------------------- Administration
-    RegisterSpec("record_files", Entities.RECORD_FILES, "Records management (registry)", "file", listOf("records.view", "records.manage"), listOf("records.manage"),
+    RegisterSpec("record_files", Entities.RECORD_FILES, "Registry (Records Management)", "file", listOf("records.view", "records.manage"), listOf("records.manage"),
         listOf(RField("file_number", "File number", required = true), RField("title", "Title", required = true),
             RField("department", "Department", "choice", listOf("ADMIN" to "Administration", "FINANCE" to "Finance", "SOCIAL" to "Social Services",
                 "TECH" to "Technical Services", "AUDIT" to "Internal Audit", "EXEC" to "Office of the CEO", "GROWTH" to "Growth Points")),
@@ -268,7 +268,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         tone = { when (it.s("condition")) { "GOOD" -> "ACTIVE"; "POOR" -> "BROKEN"; else -> "IN_PROGRESS" } },
         extra = { listOf("Condition" to it.s("condition_label")) }),
     // ---------------------------------------------------------------- Administration – land, liaison, notices
-    RegisterSpec("land_parcels", Entities.LAND_PARCELS, "Council land bank", "land parcel", listOf("land.view", "land.manage"), listOf("land.manage"),
+    RegisterSpec("land_parcels", Entities.LAND_PARCELS, "Land Bank Register", "land parcel", listOf("land.view", "land.manage"), listOf("land.manage"),
         listOf(RField("parcel_number", "Parcel number", required = true), RField("name", "Name", required = true), RField("ward", "Ward", "int"),
             RField("location", "Location", required = true), RField("hectares", "Hectares", "number", required = true),
             RField("land_use", "Use", "choice", listOf("RES" to "Residential", "COM" to "Commercial", "IND" to "Industrial", "INST" to "Institutional",
@@ -280,7 +280,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         line = { "${it.s("parcel_number")} – ${it.s("name")}" to "${it.s("land_use_label")} · ${it.s("hectares")} ha · ${it.s("location")}, ward ${ward(it)}" +
             (if (it.s("stands_planned") !in listOf("", "0")) "\n${it.s("stands_planned")} stands planned" else "") },
         tone = { when (it.s("status")) { "VACANT" -> "ACTIVE"; "ENCROACHED" -> "BROKEN"; "PLANNED" -> "IN_PROGRESS"; else -> "WAITING" } }),
-    RegisterSpec("engagements", Entities.ENGAGEMENTS, "Stakeholder engagement", "meeting", listOf("engagements.view", "engagements.manage"),
+    RegisterSpec("engagements", Entities.ENGAGEMENTS, "Stakeholder Engagement", "meeting", listOf("engagements.view", "engagements.manage"),
         listOf("engagements.manage"),
         listOf(RField("title", "Meeting", required = true), RField("kind", "Type", "choice", listOf("WARD" to "Ward development committee (WADCO)",
             "VILLAGE" to "Village assembly / VIDCO", "BUDGET" to "Budget consultation", "TRAD" to "Traditional leaders", "PARTNER" to "Development partner / NGO",

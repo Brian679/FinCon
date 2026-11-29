@@ -92,7 +92,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("funds.request")) add(Tile("Requests for funds & purchases", Screen.Funds, myFunds, Screen.NewFunds))
         if (me.can("requisition.create")) add(Tile("Purchase requisitions", Screen.Requisitions, add = Screen.NewRequisition))
         add(Tile("Service requests / faults", Screen.Requests, overdueFaults, Screen.NewRequest))
-        add(Tile("ICT support", Screen.Tickets, add = Screen.NewTicket))
+        if (!me.can("ict.manage")) add(Tile("ICT Service Desk", Screen.Tickets, add = Screen.NewTicket))
         if (me.can("leave.approve")) add(Tile("Leave applications to approve", Screen.Leave))
         if (me.can("certificates.issue")) add(Tile("Letters & certificates to issue", Screen.Certificates))
         if (me.can("accounts.manage", "growth.manage", "finance.view_all", "receipt.create", "claims.review"))
@@ -125,27 +125,26 @@ fun CouncilMenu(ctx: Ctx) {
         }
     }
     val admin = buildList {
-        if (me.can("meetings.view")) { add(Tile("Council meetings", Screen.Meetings)); add(Tile("Resolutions", Screen.Resolutions)) }
-        if (me.can("policies.view")) add(Tile("Policies & by-laws", Screen.Policies))
-        if (me.can("correspondence.manage") || me.isHead || me.isCeo) add(Tile("Correspondence register", Screen.Correspondence, add = if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
-        if (me.can("hr.view")) add(Tile("Staff directory", Screen.Staff))
-        if (me.can("hr.view", "hr.manage")) add(reg("Staff records (HR file)", "staff_records", "hr.manage"))
-        if (me.can("recruitment.manage")) { add(reg("Recruitment – vacancies", "vacancies", "recruitment.manage")); add(reg("Recruitment – applicants", "applicants", "recruitment.manage")) }
-        if (me.can("training.manage", "hr.view")) add(reg("Staff training records", "trainings", "training.manage"))
-        if (me.can("discipline.manage", "discipline.view")) add(reg("Discipline & grievances", "disciplinary_cases", "discipline.manage"))
+        if (me.can("meetings.view")) { add(Tile("Council Meetings", Screen.Meetings)); add(Tile("Council Resolutions", Screen.Resolutions)) }
+        if (me.can("policies.view")) add(Tile("Policies & By-laws", Screen.Policies))
+        if (me.can("correspondence.manage") || me.isHead || me.isCeo) add(Tile("Correspondence Register", Screen.Correspondence, add = if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
+        if (me.can("hr.view") && !me.can("hr.manage")) add(Tile("Staff Directory", Screen.Staff))
+        if (me.can("hr.view", "hr.manage")) add(reg("Personnel Records", "staff_records", "hr.manage"))
+        if (me.can("recruitment.manage")) { add(reg("Recruitment – Vacancies", "vacancies", "recruitment.manage")); add(reg("Recruitment – Candidates", "applicants", "recruitment.manage")) }
+        if (me.can("training.manage", "hr.view")) add(reg("Training & Development", "trainings", "training.manage"))
+        if (me.can("discipline.manage", "discipline.view")) add(reg("Disciplinary & Grievance Register", "disciplinary_cases", "discipline.manage"))
         if (me.can("fleet.view", "fleet.manage")) {
-            add(reg("Fleet – vehicles", "vehicles", "fleet.manage")); add(reg("Fleet – log book (trips)", "vehicle_trips", "fleet.manage"))
-            add(reg("Fleet – fuel issued", "fuel_issues", "fleet.manage"))
+            add(reg("Fleet Register", "vehicles", "fleet.manage")); add(reg("Vehicle Logbook", "vehicle_trips", "fleet.manage"))
+            add(reg("Fuel Register", "fuel_issues", "fleet.manage"))
         }
-        if (me.can("quotations.view", "quotations.manage")) add(reg("Supplier quotations", "quotations", "quotations.manage"))
-        if (me.can("records.view", "records.manage")) add(reg("Records management (registry)", "record_files", "records.manage"))
-        if (me.can("ict.manage")) add(Tile("ICT services – support tickets", Screen.Tickets))
-        if (me.can("land.view", "land.manage")) add(reg("Council land bank", "land_parcels", "land.manage"))
-        if (me.can("engagements.view", "engagements.manage")) add(reg("Stakeholder engagement (WADCO, village assemblies)", "engagements", "engagements.manage"))
-        if (me.can("notices.manage")) add(reg("Public notices to residents", "public_notices", "notices.manage"))
-        if (me.can("data.view", "data.manage")) add(Tile("Data & information management", Screen.DataHub))
-        if (me.department == "ADMIN" && me.can("activities.manage")) add(Tile("Trainings & staff activities", Screen.Activities, add = Screen.NewActivity))
-        if (!me.can("finance.view") && me.can("procurement.order")) add(Tile("Purchase orders", Screen.Orders))
+        if (me.can("quotations.view", "quotations.manage")) add(reg("Quotations Register", "quotations", "quotations.manage"))
+        if (me.can("records.view", "records.manage")) add(reg("Registry (Records Management)", "record_files", "records.manage"))
+        if (me.can("ict.manage")) add(Tile("ICT Service Desk", Screen.Tickets))
+        if (me.can("land.view", "land.manage")) add(reg("Land Bank Register", "land_parcels", "land.manage"))
+        if (me.can("engagements.view", "engagements.manage")) add(reg("Stakeholder Engagement", "engagements", "engagements.manage"))
+        if (me.can("notices.manage")) add(reg("Public Notices", "public_notices", "notices.manage"))
+        if (me.can("data.view", "data.manage")) add(Tile("Information Management & Data Quality", Screen.DataHub))
+        if (me.can("procurement.order")) add(Tile("Purchase Orders", Screen.Orders))
     }
     val communityStaff = me.can("facilities.view", "facilities.manage", "dept.overview_all")
     val social = buildList {
@@ -213,7 +212,10 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("fines.issue") && me.department != "FINANCE" && !seesAll)
             add("By-law enforcement" to listOf(Tile("Fines I have issued", Screen.Register("fines"), add = Screen.NewFine)))
         if (me.can("audit.view_trail")) add("Governance" to listOf(Tile("Audit trail", Screen.AuditTrail)))
-    }.filter { it.second.isNotEmpty() }
+    }.filter { it.second.isNotEmpty() }.let { secs ->
+        val seen = mutableSetOf<Screen>()
+        secs.map { (t, tiles) -> t to tiles.filter { seen.add(it.screen) } }.filter { it.second.isNotEmpty() }
+    }
     menuListener?.invoke(sections.map { (title, tiles) -> title to tiles.map { it.label to it.screen } })
 
     var find by remember { mutableStateOf("") }

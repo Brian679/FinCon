@@ -118,9 +118,25 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 SESSION_COOKIE_AGE = config("SESSION_COOKIE_AGE", default=60 * 60 * 8, cast=int)  # one working day
 if not DEBUG:
+    import sys
+
+    from django.core.exceptions import ImproperlyConfigured
+
+    if "test" not in sys.argv:
+        # A live server must not run on the development key or accept any host name.
+        if SECRET_KEY.startswith("dev-only") or len(SECRET_KEY) < 40:
+            raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a long random value for the live server.")
+        if "*" in ALLOWED_HOSTS:
+            raise ImproperlyConfigured("Set DJANGO_ALLOWED_HOSTS to the council's domain names for the live server.")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = config("DJANGO_SSL_REDIRECT", default=True, cast=bool)
+    SECURE_HSTS_SECONDS = config("DJANGO_HSTS_SECONDS", default=60 * 60 * 24 * 30, cast=int)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
