@@ -116,7 +116,7 @@ class AdminDepartmentTests(CouncilTestCase):
         labels = dict((label, n) for label, n, _u in admin_alerts(self.user("admin.officer")))
         self.assertGreaterEqual(labels["Contracts ending in 60 days"], 2)
         self.assertGreaterEqual(labels["Vehicle licence / insurance due in 30 days"], 2)
-        self.assertContains(w.get("/staff/"), "Administration – action required")
+        self.assertNotContains(w.get("/staff/"), "Administration – action required")
         r = self.api("land.officer").post("/api/v1/sync/push/", {"operations": [{"op_id": str(uuid.uuid4()), "type": "register.save", "payload": {
             "register": "vehicles", "id": str(uuid.uuid4()), "fields": {"reg_number": "AFZ 9001", "make_model": "Honda XR150", "kind": "MOTO",
                                                                           "department": "SOCIAL", "odometer": 1200, "status": "ACTIVE"}}}]},

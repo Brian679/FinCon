@@ -35,8 +35,6 @@
     {% if projects %}<div class="card shadow-sm mb-3"><div class="card-header">Projects</div><ul class="list-group list-group-flush">{% for p in projects %}<li class="list-group-item"><a href="{% url 'departments:project' p.pk %}">{{ p.name }}</a> <span class="text-muted small">Ward {{ p.ward|default:"–" }}</span><div class="progress mt-1" style="height:6px"><div class="progress-bar bg-success" style="width: {{ p.progress }}%"></div></div></li>{% endfor %}</ul></div>{% endif %}
   </div>
   <div class="col-xl-5">
-    {% if admin_alerts %}<div class="card shadow-sm mb-3"><div class="card-header">Administration – action required</div><table class="table table-sm mb-0">
-    {% for label, n, url in admin_alerts %}<tr><td><a href="{% url url %}">{{ label }}</a></td><td class="text-end">{% if n %}<span class="badge text-bg-danger">{{ n }}</span>{% else %}<span class="text-muted">0</span>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
     {% if in_tray %}<div class="card shadow-sm mb-3"><div class="card-header d-flex justify-content-between"><span>Incoming mail</span><span class="badge text-bg-primary">{{ in_tray|length }}</span></div><ul class="list-group list-group-flush">
     {% for c in in_tray %}<li class="list-group-item"><a href="{% url 'workflow:letter' c.pk %}">{{ c.subject }}</a><div class="small text-muted">{{ c.reference }} · from {{ c.sender }} · received {{ c.date_received }}</div></li>{% endfor %}</ul></div>{% endif %}
     {% if calls %}<div class="card shadow-sm mb-3"><div class="card-header d-flex justify-content-between"><span>Phone messages</span><span class="badge text-bg-primary">{{ calls|length }}</span></div><ul class="list-group list-group-flush">

@@ -115,10 +115,6 @@ def dashboard(request):
     from workflow.models import PhoneMessage
 
     ctx["in_tray"] = list(_wf.in_tray(user).select_related("created_by")[:8])
-    if user.department == "ADMIN" or user.sees_all_departments():
-        from departments.services import admin_alerts
-
-        ctx["admin_alerts"] = admin_alerts(user)
     mine = Q(for_user=user) | (Q(for_user__isnull=True, for_department=user.department) if user.is_head else Q(pk__in=[]))
     ctx["calls"] = list(PhoneMessage.objects.alive().filter(mine, status=PhoneMessage.Status.NEW)[:6]) if not user.has_cap("calls.log") else []
     dept_filter = Q() if user.sees_all_departments() else Q(department=user.department)

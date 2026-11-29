@@ -250,7 +250,6 @@ fun HomeScreen(ctx: Ctx) {
     val calls by sdk.observe(Entities.PHONE_MESSAGES, zw.gov.chipingerdc.shared.model.PhoneMessage.serializer()).collectAsState(initial = emptyList())
     val mail = inTray(me, letters)
     val openCalls = calls.filter { it.status == "NEW" && (it.forUser == me.id || (it.forUser == null && me.isHead && it.forDepartment == me.department)) }
-    val reception = me.can("calls.log", "correspondence.manage")
 
     AppScreen("Dashboard", sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
@@ -275,11 +274,6 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             zw.gov.chipingerdc.shared.ui.AdaptiveGrid(figures)
-            AdminAlerts(ctx)
-            if (reception) Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
-                if (me.can("calls.log")) androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Take a phone message", onClick = { ctx.go(Screen.NewPhoneMessage) }) }
-            }
             if (mail.isNotEmpty()) SectionCard("Incoming mail (${mail.size})") {
                 mail.take(5).forEach { c ->
                     RowCard(c.subject, "${c.reference} · from ${c.sender}" + (if (c.receivedByName.isNotBlank()) " · received by ${c.receivedByName}" else ""),
