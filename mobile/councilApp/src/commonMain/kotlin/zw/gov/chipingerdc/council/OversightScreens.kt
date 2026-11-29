@@ -128,7 +128,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
                     Triple("High / critical risks", risks.count { it.rating in listOf("HIGH", "CRITICAL") && it.status != "CLOSED" }, Screen.Risks),
                 )
                 "FINANCE" -> listOf(
-                    Triple("Requisitions in approval", reqs.count { it.status in listOf("SUBMITTED", "HOD_OK", "AUTHORISED", "FIN_OK") }, Screen.Requisitions),
+                    Triple("Requisitions in approval", reqs.count { it.status in listOf("SUBMITTED", "HOD_OK", "PROC_OK", "ADMIN_OK", "AUTHORISED", "FIN_OK") }, Screen.Requisitions),
                 )
                 else -> emptyList()
             }
@@ -226,7 +226,7 @@ private class ItemRow(description: String = "", quantity: String = "1", unitCost
     var unitCost by mutableStateOf(unitCost)
 }
 
-/** Any staff member raises a requisition; it then goes HOD → Accountant → Treasurer → CEO → purchase order. */
+/** Any staff member raises a requisition; it then goes HOD → Procurement → Admin → CEO → Accountant → Treasurer → purchase order. */
 @Composable
 fun NewRequisitionScreen(ctx: Ctx) {
     val budget by ctx.sdk.observe(Entities.BUDGET_LINES, BudgetLine.serializer()).collectAsState(initial = emptyList())

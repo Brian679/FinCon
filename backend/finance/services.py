@@ -486,13 +486,10 @@ def submit_requisition(user, req):
     if req.total <= 0:
         raise ValidationError("Add at least one item before submitting.")
     if user.is_head:
-        # A head of department's own requisition goes straight to the CEO (the CEO's own to the Accountant).
-        req.status = Requisition.Status.HOD_APPROVED if req.needs_ceo else Requisition.Status.AUTHORISED
+        # A head of department's own requisition skips the HOD stage.
         _record(req, "Submission (HOD)", "SUBMITTED", user)
-        if req.needs_ceo:
-            notify(users_with_cap("requisition.authorise"), f"Requisition {req.number} (${req.total}) needs CEO authorisation")
-        else:
-            notify(users_with_cap("requisition.finance_check", "FINANCE"), f"Requisition {req.number} needs funds check")
+        req.status = Requisition.Status.SUBMITTED
+        _requisition_to_next(req, Requisition.Status.HOD_APPROVED, user)
     else:
         req.status = Requisition.Status.SUBMITTED
         _record(req, "Submission", "SUBMITTED", user)
@@ -501,15 +498,44 @@ def submit_requisition(user, req):
     return req
 
 
+def _requisition_people(req, status):
+    if status == Requisition.Status.SUBMITTED:
+        return [u for u in _hod_of(req.department) if u.pk != req.requested_by_id]
+    cap = STAGES[status][0]
+    return [u for u in users_with_cap(cap) if u.pk != req.requested_by_id]
+
+
+def _requisition_to_next(req, status, actor):
+    """Move to `status`, skipping stages nobody else can decide (the requester's own office, or the CEO's own requisition)."""
+    approved = set(ApprovalRecord.for_object(req).filter(decision="APPROVED").values_list("user_id", flat=True))
+    while status in STAGES:
+        people = _requisition_people(req, status)
+        if status == Requisition.Status.ADMIN_APPROVED and not req.needs_ceo:
+            people = []
+        if [p for p in people if p.pk not in approved]:
+            break
+        _record(req, STAGES[status][2], "SKIPPED", actor, "Not needed (own office / already approved).")
+        status = STAGES[status][1]
+    req.status = status
+    req.save()
+    if status in STAGES:
+        notify(_requisition_people(req, status), f"Requisition {req.number} (${req.total}) awaits your approval – {STAGES[status][2]}",
+               req.purpose[:120])
+    return req
+
+
 STAGES = {
-    # current status: (capability, next status, stage label)   HOD -> CEO -> Accountant -> Treasurer
+    # current status: (capability, next status, stage label)
+    # HOD -> Procurement -> Administration Officer -> CEO -> Accountant -> Treasurer
     Requisition.Status.SUBMITTED: ("requisition.hod_approve", Requisition.Status.HOD_APPROVED, "Head of Department"),
-    Requisition.Status.HOD_APPROVED: ("requisition.authorise", Requisition.Status.AUTHORISED, "CEO authorisation"),
+    Requisition.Status.HOD_APPROVED: ("procurement.approve", Requisition.Status.PROCUREMENT_APPROVED, "Procurement"),
+    Requisition.Status.PROCUREMENT_APPROVED: ("funds.admin_approve", Requisition.Status.ADMIN_APPROVED, "Administration Officer"),
+    Requisition.Status.ADMIN_APPROVED: ("requisition.authorise", Requisition.Status.AUTHORISED, "CEO authorisation"),
     Requisition.Status.AUTHORISED: ("requisition.finance_check", Requisition.Status.FINANCE_CHECKED, "Funds check (Accountant)"),
     Requisition.Status.FINANCE_CHECKED: ("requisition.approve", Requisition.Status.APPROVED, "Treasurer approval"),
 }
-REQUISITION_ORDER = [Requisition.Status.SUBMITTED, Requisition.Status.HOD_APPROVED, Requisition.Status.AUTHORISED,
-                     Requisition.Status.FINANCE_CHECKED]
+REQUISITION_ORDER = [Requisition.Status.SUBMITTED, Requisition.Status.HOD_APPROVED, Requisition.Status.PROCUREMENT_APPROVED,
+                     Requisition.Status.ADMIN_APPROVED, Requisition.Status.AUTHORISED, Requisition.Status.FINANCE_CHECKED]
 
 
 def requisition_next_action(user, req):
@@ -548,17 +574,8 @@ def decide_requisition(user, req, approve: bool, comment=""):
         available = req.budget_line.available()
         if req.total > available:
             raise ValidationError(f"Insufficient budget on {req.budget_line.vote_code}: available ${available}, requested ${req.total}.")
-    if next_status == Requisition.Status.HOD_APPROVED and not req.needs_ceo:
-        next_status = Requisition.Status.AUTHORISED          # the CEO's own requisition: no CEO stage
-    req.status = next_status
-    req.save()
     _record(req, label, "APPROVED", user, comment)
-    if req.status == Requisition.Status.HOD_APPROVED:
-        notify(users_with_cap("requisition.authorise"), f"Requisition {req.number} (${req.total}) needs CEO authorisation")
-    elif req.status == Requisition.Status.AUTHORISED:
-        notify(users_with_cap("requisition.finance_check", "FINANCE"), f"Requisition {req.number} needs funds check")
-    elif req.status == Requisition.Status.FINANCE_CHECKED:
-        notify(users_with_cap("requisition.approve", "FINANCE"), f"Requisition {req.number} awaiting Treasurer approval")
+    _requisition_to_next(req, next_status, user)
     if req.is_ready_for_order:
         notify([req.requested_by] + users_with_cap("procurement.order"), f"Requisition {req.number} approved - ready for purchase order")
     return req
@@ -621,10 +638,9 @@ def prepare_voucher(user, **data):
 
 
 VOUCHER_STAGES = {
-    # CEO -> Accountant -> Treasurer -> pay
+    # prepared by the accounts office -> CEO -> Treasurer -> pay
     PaymentVoucher.Status.PREPARED: ("voucher.authorise", PaymentVoucher.Status.AUTHORISED, "Authorisation (CEO)"),
-    PaymentVoucher.Status.AUTHORISED: ("voucher.check", PaymentVoucher.Status.CHECKED, "Checking (Accountant)"),
-    PaymentVoucher.Status.CHECKED: ("voucher.approve", PaymentVoucher.Status.APPROVED, "Approval (Treasurer)"),
+    PaymentVoucher.Status.AUTHORISED: ("voucher.approve", PaymentVoucher.Status.APPROVED, "Approval (Treasurer)"),
 }
 
 
@@ -654,7 +670,7 @@ def decide_voucher(user, voucher, approve: bool, comment=""):
         notify([voucher.prepared_by], f"Voucher {voucher.number} rejected", comment)
         _funds_follow(voucher, user)
         return voucher
-    if voucher.status == PaymentVoucher.Status.AUTHORISED and voucher.budget_line_id:
+    if voucher.status == PaymentVoucher.Status.PREPARED and voucher.budget_line_id:
         # Funds check excludes this voucher's own commitment.
         available = voucher.budget_line.available() + voucher.base_amount
         if voucher.base_amount > available:
@@ -663,8 +679,6 @@ def decide_voucher(user, voucher, approve: bool, comment=""):
     voucher.save()
     _record(voucher, label, "APPROVED", user, comment)
     if voucher.status == PaymentVoucher.Status.AUTHORISED:
-        notify(users_with_cap("voucher.check", "FINANCE"), f"Voucher {voucher.number} to check")
-    elif voucher.status == PaymentVoucher.Status.CHECKED:
         notify(users_with_cap("voucher.approve", "FINANCE"), f"Voucher {voucher.number} awaiting Treasurer approval")
     if voucher.is_ready_for_payment:
         notify([voucher.prepared_by] + users_with_cap("voucher.pay", "FINANCE"), f"Voucher {voucher.number} ready for payment")
@@ -1609,13 +1623,14 @@ def requisition_route(req):
     here, people = requisition_holders(req)
     for st in REQUISITION_ORDER:
         cap, _n, label = STAGES[st]
-        if st == S.HOD_APPROVED and not req.needs_ceo:
+        if st == S.ADMIN_APPROVED and not req.needs_ceo:
             continue
         r = next((x for x in reversed(recs) if x.stage == label), None)
         if req.status == st:
             rows.append({"label": label, "state": "current", "who": _names(people), "when": req.updated_at, "note": ""})
         elif r:
-            rows.append({"label": label, "state": "rejected" if r.decision == "REJECTED" else "done", "who": r.user, "when": r.timestamp,
+            state = {"REJECTED": "rejected", "SKIPPED": "skipped"}.get(r.decision, "done")
+            rows.append({"label": label, "state": state, "who": r.user if state != "skipped" else "—", "when": r.timestamp,
                          "note": r.comment})
         else:
             rows.append({"label": label, "state": "waiting", "who": "", "when": None, "note": ""})
@@ -1632,9 +1647,8 @@ def requisition_route(req):
     v = po.vouchers.exclude(status__in=[PaymentVoucher.Status.REJECTED, PaymentVoucher.Status.CANCELLED]).first() if po else None
     vrecs = {r.stage: r for r in ApprovalRecord.for_object(v)} if v else {}
     found_current = False
-    for label, stage in (("Finance prepares payment voucher", "Preparation"), ("CEO authorises the payment", "Authorisation (CEO)"),
-                         ("Accountant checks the voucher", "Checking (Accountant)"), ("Treasurer approves the payment", "Approval (Treasurer)"),
-                         ("Supplier paid", "Payment")):
+    for label, stage in (("Accounts prepare the payment voucher", "Preparation"), ("CEO approves the voucher", "Authorisation (CEO)"),
+                         ("Treasurer approves the voucher", "Approval (Treasurer)"), ("Supplier paid", "Payment")):
         r = vrecs.get(stage)
         if r:
             rows.append({"label": label, "state": "done", "who": r.user, "when": r.timestamp, "note": v.number if stage == "Preparation" else r.comment})

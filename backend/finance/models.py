@@ -550,7 +550,9 @@ class Requisition(SyncModel):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
         SUBMITTED = "SUBMITTED", "Submitted to Head of Department"
-        HOD_APPROVED = "HOD_OK", "HOD approved - awaiting CEO"
+        HOD_APPROVED = "HOD_OK", "HOD approved - awaiting Procurement"
+        PROCUREMENT_APPROVED = "PROC_OK", "Procurement approved - awaiting Administration Officer"
+        ADMIN_APPROVED = "ADMIN_OK", "Admin approved - awaiting CEO"
         AUTHORISED = "AUTHORISED", "Authorised by CEO - awaiting funds check"
         FINANCE_CHECKED = "FIN_OK", "Funds confirmed - awaiting Treasurer"
         APPROVED = "APPROVED", "Approved - ready for purchase order"
@@ -646,8 +648,8 @@ class PaymentVoucher(SyncModel):
 
     class Status(models.TextChoices):
         PREPARED = "PREPARED", "Prepared - awaiting CEO"
-        AUTHORISED = "AUTHORISED", "Authorised by CEO - awaiting Accountant"
-        CHECKED = "CHECKED", "Checked by Accountant - awaiting Treasurer"
+        AUTHORISED = "AUTHORISED", "Approved by CEO - awaiting Treasurer"
+        CHECKED = "CHECKED", "Checked by Accountant"
         APPROVED = "APPROVED", "Approved by Treasurer - ready to pay"
         PAID = "PAID", "Paid"
         REJECTED = "REJECTED", "Rejected"

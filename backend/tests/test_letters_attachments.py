@@ -26,7 +26,7 @@ def pay_out(case, req):
     from finance.models import BankAccount
 
     v = fr.prepare_payment(case.user("exp.clerk"), req)
-    for who in ("ceo", "accountant", "treasurer"):
+    for who in ("ceo", "treasurer"):
         fin.decide_voucher(case.user(who), v, True)
     fin.pay_voucher(case.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="CASH-1")
     req.refresh_from_db()
@@ -156,8 +156,8 @@ class PurchaseChainTests(CouncilTestCase):
         att.add(officer, "funds", req, pdf("quote.pdf"), "QUOTE")
         fr.submit(officer, req)
         self.assertEqual(req.status, FundsRequest.Status.PENDING_HOD)
-        for who, nxt in (("engineer", "P_ADMIN"), ("admin.officer", "P_CEO"), ("ceo", "P_ACC"), ("accountant", "P_TREAS"),
-                         ("treasurer", "P_PAY")):
+        for who, nxt in (("engineer", "P_PROC"), ("procurement", "P_ADMIN"), ("admin.officer", "P_CEO"), ("ceo", "P_ACC"),
+                         ("accountant", "P_TREAS"), ("treasurer", "P_PAY")):
             fr.decide(self.user(who), req, "approve")
             self.assertEqual(req.status, nxt, who)
         with self.assertRaises(ValidationError):
@@ -173,7 +173,7 @@ class PurchaseChainTests(CouncilTestCase):
         self.assertEqual(req.status, FundsRequest.Status.PAID)
         rows = fr.route(req)
         self.assertEqual(rows[-1]["label"], "Purchase confirmed – invoice / delivery note")
-        self.assertIn("CEO authorises the payment", [r["label"] for r in rows])
+        self.assertIn("CEO approves the voucher", [r["label"] for r in rows])
         self.assertTrue(all(r["state"] in ("done", "skipped") for r in rows), rows)
 
     def test_others_cannot_attach_to_a_request(self):
@@ -233,7 +233,7 @@ class WebPagesTests(CouncilTestCase):
         w.post(f"/staff/funds/{req.pk}/action/", {"action": "submit"})
         req.refresh_from_db()
         self.assertEqual(req.status, FundsRequest.Status.PENDING_HOD)
-        for who in ("engineer", "admin.officer", "ceo", "accountant", "treasurer"):
+        for who in ("engineer", "procurement", "admin.officer", "ceo", "accountant", "treasurer"):
             fr.decide(self.user(who), req, "approve")
         self.assertNotContains(w.get(f"/staff/funds/{req.pk}/"), "Confirm purchase")
         pay_out(self, req)
@@ -310,6 +310,9 @@ class RequisitionTrackerTests(CouncilTestCase):
         fs.submit_requisition(officer, req)
         self.assertIn("Head of Department", fs.requisition_where(req))
         fs.decide_requisition(self.user("engineer"), req, True)
+        self.assertIn("Procurement", fs.requisition_where(req))
+        fs.decide_requisition(self.user("procurement"), req, True)
+        fs.decide_requisition(self.user("admin.officer"), req, True)
         self.assertIn("CEO", fs.requisition_where(req))            # even a $24 requisition goes to the CEO, before Finance
         for who in ("ceo", "accountant", "treasurer"):
             fs.decide_requisition(self.user(who), req, True)
@@ -318,7 +321,7 @@ class RequisitionTrackerTests(CouncilTestCase):
         self.assertIn("waiting for delivery", fs.requisition_where(req))
         fs.receive_goods(self.user("procurement"), po)
         v = fs.prepare_voucher(self.user("exp.clerk"), purchase_order=po, description="Cement", amount=po.amount, method="CASH")
-        for who in ("ceo", "accountant", "treasurer"):
+        for who in ("ceo", "treasurer"):
             fs.decide_voucher(self.user(who), v, True)
         fs.pay_voucher(self.user("exp.clerk"), v, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="C1")
         rows = fs.requisition_route(req)
@@ -329,3 +332,60 @@ class RequisitionTrackerTests(CouncilTestCase):
         api.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
         items = api.post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]["requisitions"]["items"]
         self.assertTrue(next(i for i in items if i["id"] == str(req.pk))["route"])
+
+
+
+class TravelPaidWithoutVoucherTests(CouncilTestCase):
+    def test_ts_is_paid_straight_away_and_skips_procurement(self):
+        from finance.models import BankAccount
+
+        officer = self.user("tech.officer")
+        req = FundsRequest.objects.create(requested_by=officer, created_by=officer, request_type="TRAVEL", title="Ward 12 inspection",
+                                          purpose="Inspect boreholes", destination="Ward 12", depart_date=timezone.localdate(),
+                                          requires_payment=True, payment_method="CASH")
+        FundsRequestLine.objects.create(request=req, description="Subsistence", quantity=2, unit_cost=Decimal("30"))
+        fr.submit(officer, req)
+        fr.decide(self.user("engineer"), req, "approve")
+        self.assertEqual(req.status, FundsRequest.Status.PENDING_ADMIN)       # T&S is not a purchase: no Procurement stage
+        for who in ("admin.officer", "ceo", "accountant", "treasurer"):
+            fr.decide(self.user(who), req, "approve")
+        self.assertIn("paying the T&S", fr.where_now(req))
+        with self.assertRaises(ValidationError):
+            fr.prepare_payment(self.user("exp.clerk"), req)                  # no voucher for T&S
+        fr.pay_travel(self.user("exp.clerk"), req, bank_account=BankAccount.objects.filter(currency="USD").first(), payment_reference="CASH-9")
+        self.assertEqual(req.status, FundsRequest.Status.PAID)
+        labels = [r["label"] for r in fr.route(req)]
+        self.assertNotIn("CEO approves the voucher", labels)
+
+    def test_ts_paid_from_the_app_and_the_website(self):
+        from django.test import Client
+
+        from finance.models import BankAccount
+
+        bank = BankAccount.objects.filter(currency="USD").first()
+
+        def approved_ts(title):
+            officer = self.user("tech.officer")
+            req = FundsRequest.objects.create(requested_by=officer, created_by=officer, request_type="TRAVEL", title=title, purpose="Inspect",
+                                              destination="Ward 3", depart_date=timezone.localdate(), requires_payment=True, payment_method="CASH")
+            FundsRequestLine.objects.create(request=req, description="Subsistence", quantity=1, unit_cost=Decimal("30"))
+            fr.submit(officer, req)
+            for who in ("engineer", "admin.officer", "ceo", "accountant", "treasurer"):
+                fr.decide(self.user(who), req, "approve")
+            return req
+
+        a = approved_ts("Bridge inspection")
+        api = APIClient()
+        tok = api.post("/api/v1/auth/login/", {"username": "exp.clerk", "password": PW, "app": "council"}, format="json").data["access"]
+        api.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        r = api.post("/api/v1/sync/push/", {"operations": [{"op_id": str(uuid.uuid4()), "type": "funds.action", "payload": {
+            "id": str(a.pk), "action": "pay_travel", "bank_account": str(bank.pk), "payment_reference": "CASH-12"}}]}, format="json").data["results"][0]
+        self.assertEqual(r["status"], "applied", r)
+        self.assertEqual(r["record"]["status"], "PAID")
+        b = approved_ts("Road inspection")
+        w = Client()
+        w.login(username="exp.clerk", password=PW)
+        self.assertContains(w.get(f"/staff/funds/{b.pk}/"), "Pay T&amp;S")
+        w.post(f"/staff/funds/{b.pk}/action/", {"action": "pay_travel", "bank_account": bank.pk, "payment_reference": "CASH-13", "method": "CASH"})
+        b.refresh_from_db()
+        self.assertEqual(b.status, FundsRequest.Status.PAID)

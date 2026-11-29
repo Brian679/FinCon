@@ -173,14 +173,9 @@ class ExpenditureTests(CouncilTestCase):
     def test_small_voucher_workflow(self):
         self.fund_bank()
         v = self._voucher("500")
-        with self.assertRaises(PermissionDenied):  # only the CEO authorises first
-            services.decide_voucher(self.user("accountant"), v, True)
-        services.decide_voucher(self.user("ceo"), v, True)    # CEO -> Accountant -> Treasurer
-        with self.assertRaises(PermissionDenied):  # preparer cannot check own voucher
-            services.decide_voucher(self.user("exp.clerk"), v, True)
-        services.decide_voucher(self.user("accountant"), v, True)
-        with self.assertRaises(PermissionDenied):  # the accountant cannot also approve
-            services.decide_voucher(self.user("accountant"), v, True)
+        with self.assertRaises(PermissionDenied):  # only the CEO approves first
+            services.decide_voucher(self.user("treasurer"), v, True)
+        services.decide_voucher(self.user("ceo"), v, True)    # prepared -> CEO -> Treasurer
         v.refresh_from_db()
         self.assertFalse(v.is_ready_for_payment)
         services.decide_voucher(self.user("treasurer"), v, True)
@@ -205,15 +200,15 @@ class ExpenditureTests(CouncilTestCase):
 
     def test_same_person_cannot_check_and_approve(self):
         v = self._voucher("50")
+        with self.assertRaises(PermissionDenied):          # the preparer cannot approve their own voucher
+            services.decide_voucher(self.user("exp.clerk"), v, True)
         services.decide_voucher(self.user("ceo"), v, True)
-        services.decide_voucher(self.user("treasurer"), v, True)  # treasurer covers the checking stage
-        with self.assertRaises(PermissionDenied):
-            services.decide_voucher(self.user("treasurer"), v, True)
+        with self.assertRaises(PermissionDenied):          # the CEO cannot also approve as Treasurer
+            services.decide_voucher(self.user("ceo"), v, True)
 
     def test_cannot_pay_more_than_bank_balance(self):
         v = self._voucher("100")
         services.decide_voucher(self.user("ceo"), v, True)
-        services.decide_voucher(self.user("accountant"), v, True)
         services.decide_voucher(self.user("treasurer"), v, True)
         with self.assertRaises(ValidationError):
             services.pay_voucher(self.user("exp.clerk"), v, bank_account=self.usd_bank, payment_reference="X")
@@ -237,6 +232,10 @@ class ProcurementTests(CouncilTestCase):
         with self.assertRaises(PermissionDenied):  # other department's head
             services.decide_requisition(self.user("social.director"), req, True)
         services.decide_requisition(self.user("engineer"), req, True)
+        with self.assertRaises(PermissionDenied):          # Procurement comes next
+            services.decide_requisition(self.user("ceo"), req, True)
+        services.decide_requisition(self.user("procurement"), req, True)
+        services.decide_requisition(self.user("admin.officer"), req, True)
         with self.assertRaises(PermissionDenied):          # the CEO comes before the Accountant
             services.decide_requisition(self.user("accountant"), req, True)
         services.decide_requisition(self.user("ceo"), req, True)   # every requisition, even a small one
@@ -258,7 +257,7 @@ class ProcurementTests(CouncilTestCase):
         req = Requisition.objects.create(department="AUDIT", requested_by=officer, purpose="Laptops", budget_line=line)
         RequisitionItem.objects.create(requisition=req, description="Laptop", quantity=10, unit_cost=1000)
         services.submit_requisition(officer, req)
-        services.decide_requisition(self.user("chief.auditor"), req, True)
-        services.decide_requisition(self.user("ceo"), req, True)
+        for who in ("chief.auditor", "procurement", "admin.officer", "ceo"):
+            services.decide_requisition(self.user(who), req, True)
         with self.assertRaises(ValidationError):
             services.decide_requisition(self.user("accountant"), req, True)

@@ -84,6 +84,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             // what this officer can do now
             fundsStage(me, r)?.let { PrimaryButton("Approve or return", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
             if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
+            if (canPayTravel(me, r)) PrimaryButton("Pay T&S", onClick = { ctx.go(Screen.FundsPart(r.id, "paytravel")) })
             if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
             if (mine && r.status in listOf("RETURNED", "DRAFT")) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
                 enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Submission queued") })
@@ -95,7 +96,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             }
             if (r.isOpen && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department)))
                 SecondaryButton("Send reminder", { ctx.go(Screen.FundsPart(r.id, "remind")) })
-            if (mine && r.status in listOf("P_HOD", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED"))
+            if (mine && r.status in listOf("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED"))
                 SecondaryButton("Cancel request", { funds(ctx, r, "cancel", "", "Cancellation queued") })
         }
     }
@@ -107,7 +108,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
     val rr by ctx.sdk.observeOne(Entities.FUNDS_REQUESTS, id, FundsRequest.serializer()).collectAsState(initial = null)
     val title = when (part) {
         "track" -> "Track request"; "details" -> "Details & items"; "files" -> "Quotations, invoices & evidence"; "history" -> "History"
-        "decide" -> "Approve or return"; "pay" -> "Prepare payment voucher"; "confirm" -> "Confirm purchase"; "remind" -> "Send reminder"; else -> "Request"
+        "decide" -> "Approve or return"; "pay" -> "Prepare payment voucher"; "paytravel" -> "Pay T&S"; "confirm" -> "Confirm purchase"; "remind" -> "Send reminder"; else -> "Request"
     }
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         val r = rr ?: return@AppScreen Empty("Not found")
@@ -162,6 +163,20 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                     }
                     ctx.back()
                 } else Empty("Nothing to do.")
+                "paytravel" -> if (canPayTravel(me, r)) {
+                    val banks by ctx.sdk.observe(Entities.BANK_ACCOUNTS, zw.gov.chipingerdc.shared.model.BankAccount.serializer()).collectAsState(initial = emptyList())
+                    ActionPanel("Pay the T&S", listOf(
+                        FieldSpec("method", "Payment method", "choice", Choices.fundsPayment, r.paymentMethod),
+                        FieldSpec("bank", "Pay from", "choice", banks.filter { it.currency == r.currency && it.isActive }.map { it.id to it.name }),
+                        FieldSpec("ref", "Reference (cash receipt / RTGS / EcoCash)")), listOf("pay" to "Pay T&S")) { _, v ->
+                        ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Payment queued")
+                        ctx.sdk.enqueue("funds.action", "${r.reference}: pay T&S", Entities.FUNDS_REQUESTS, r.id) {
+                            put("id", r.id); put("action", "pay_travel"); put("method", v["method"] ?: r.paymentMethod)
+                            put("bank_account", v["bank"] ?: ""); put("payment_reference", v["ref"] ?: "")
+                        }
+                        ctx.back()
+                    }
+                } else Empty("Nothing to pay.")
                 "confirm" -> if (canConfirm(me, r)) {
                     FilesCard(ctx.sdk, "funds", r.id, r.attachments, true, "INVOICE")
                     ActionPanel("Confirm the purchase", listOf(FieldSpec("comment", "Note (e.g. 400 litres delivered to the depot)")),

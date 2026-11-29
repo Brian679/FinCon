@@ -845,7 +845,7 @@ def department_overview(request):
         ctx["special"] = [("Collected today (USD)", Receipt.objects.alive().filter(status__in=Receipt.COUNTABLE, created_at__date=today).aggregate(t=Sum("base_amount"))["t"] or 0, "finance:receipts"),
                           ("Cash-ups to verify", CashUp.objects.alive().filter(status="SUBMITTED").count(), "finance:cashups"),
                           ("Stand claims to verify", AccountClaim.objects.alive().filter(status="PENDING").count(), "finance:claims"),
-                          ("Vouchers in approval", PaymentVoucher.objects.alive().filter(status__in=["PREPARED", "AUTHORISED", "CHECKED"]).count(), "finance:vouchers")]
+                          ("Vouchers in approval", PaymentVoucher.objects.alive().filter(status__in=["PREPARED", "AUTHORISED"]).count(), "finance:vouchers")]
     elif dept == Department.ADMINISTRATION:
         ctx["special"] = [("ICT tickets open", ICTTicket.objects.alive().filter(status__in=["OPEN", "IN_PROGRESS"]).count(), "departments:tickets"),
                           ("Resolutions not implemented", Resolution.objects.alive().exclude(status__in=["DONE", "RESCINDED"]).count(), "departments:resolutions"),

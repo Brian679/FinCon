@@ -153,7 +153,7 @@ ROLE_CAPS = {
     "LAND_OFFICER": {"land.manage", "land.view", "assets.manage", "assets.view", "leases.view", "areas.view", "stands.view", "plans.view"},
     # Data & information management (ICT services): statistics, data quality, exports, register imports
     "DATA_OFFICER": {"data.view", "data.manage", "records.view", "ict.raise", "users.view"},
-    "PROCUREMENT_OFFICER": {"procurement.order", "supplier.manage", "meetings.view", "policies.view", "assets.view"},
+    "PROCUREMENT_OFFICER": {"procurement.order", "procurement.approve", "supplier.manage", "meetings.view", "policies.view", "assets.view"},
     "RECORDS_CLERK": {"meetings.manage", "meetings.view", "policies.view", "correspondence.manage", "records.view", "records.manage"},
     # Front desk: receives every complaint, compliment, suggestion and enquiry and routes it to the right officer.
     "RECEPTIONIST": {"complaints.view_all", "complaints.manage", "correspondence.manage", "policies.view"},

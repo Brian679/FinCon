@@ -70,7 +70,7 @@ fun VouchersScreen(ctx: Ctx) {
     val list by ctx.sdk.observe(Entities.VOUCHERS, Voucher.serializer()).collectAsState(initial = emptyList())
     var show by remember { mutableStateOf("OPEN") }
     val shown = when (show) {
-        "OPEN" -> list.filter { it.status in listOf("PREPARED", "CHECKED", "APPROVED", "AUTHORISED") }
+        "OPEN" -> list.filter { it.status in listOf("PREPARED", "AUTHORISED", "APPROVED") }
         "PAID" -> list.filter { it.status == "PAID" }
         else -> list
     }

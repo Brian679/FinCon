@@ -452,7 +452,8 @@ class Command(BaseCommand):
                                         budget_line=BudgetLine.objects.filter(department="TECH").exclude(kind="INCOME").first(), created_by=u["tech.officer"])
         RequisitionItem.objects.create(requisition=rq, description="Road sign (reflective, with post)", quantity=6, unit_cost=45)
         fin_s.submit_requisition(u["tech.officer"], rq)
-        fin_s.decide_requisition(u["engineer"], rq, True)           # now with the CEO
+        for who in ("engineer", "procurement", "admin.officer"):
+            fin_s.decide_requisition(u[who], rq, True)                # now with the CEO
         # a purchase fully approved and paid out – waiting for the invoice / delivery note
         req = FundsRequest.objects.create(requested_by=u["tech.officer"], created_by=u["tech.officer"], request_type="REPAIRS",
                                           title="Grader tyres (2)", purpose="Grader CRDC-07 is off the road – both front tyres worn out.",
@@ -461,14 +462,14 @@ class Command(BaseCommand):
         att.add(u["tech.officer"], "funds", req, SimpleUploadedFile("Tyre quotation – Chipinge Motors.pdf", b"%PDF-1.4\n% quotation (demo)\n",
                                                                      content_type="application/pdf"), "QUOTE")
         fr.submit(u["tech.officer"], req)
-        for who in ("engineer", "admin.officer", "ceo", "accountant", "treasurer"):
+        for who in ("engineer", "procurement", "admin.officer", "ceo", "accountant", "treasurer"):
             fr.decide(u[who], req, "approve")
         # paid out – now the requester confirms the purchase with the invoice
         from finance import services as fin
         from finance.models import BankAccount
 
         v = fr.prepare_payment(u["exp.clerk"], req)
-        for who in ("ceo", "accountant", "treasurer"):
+        for who in ("ceo", "treasurer"):
             fin.decide_voucher(u[who], v, True)
         bank = BankAccount.objects.filter(currency="USD").order_by("-pk").first()
         try:
@@ -535,7 +536,6 @@ class Command(BaseCommand):
 
             v = fr.prepare_payment(u["exp.clerk"], r4)
             fin.decide_voucher(u["ceo"], v, True)
-            fin.decide_voucher(u["accountant"], v, True)
             fin.decide_voucher(u["treasurer"], v, True)
             v.refresh_from_db()
             bank = BankAccount.objects.filter(currency="USD").first()
@@ -547,7 +547,7 @@ class Command(BaseCommand):
         r5 = make("engineer", "FUEL", "Diesel for grader – Ward 7 road programme", "Grading of 12 km of the Ward 7 feeder road.",
                   [("Diesel (litres)", 400, 1.55)], payee_name="Zuva Petroleum Chipinge", payment_method="EFT")
         fr.submit(u["engineer"], r5)
-        for who in ("admin.officer", "ceo", "accountant", "treasurer"):
+        for who in ("procurement", "admin.officer", "ceo", "accountant", "treasurer"):
             fr.decide(u[who], r5, "approve")
         # 6. Cashier's request returned for changes
         r6 = make("cashier", "PURCHASE", "Receipt book printing", "Manual receipt books for offline collection at Checheche.",

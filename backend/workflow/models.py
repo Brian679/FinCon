@@ -283,6 +283,7 @@ class FundsRequest(SyncModel):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
         PENDING_HOD = "P_HOD", "Waiting for Head of Department"
+        PENDING_PROCUREMENT = "P_PROC", "Waiting for Procurement"
         PENDING_ADMIN = "P_ADMIN", "Waiting for Administration Officer"
         PENDING_ACCOUNTANT = "P_ACC", "Waiting for Accountant"
         PENDING_TREASURER = "P_TREAS", "Waiting for Treasurer"
@@ -302,7 +303,7 @@ class FundsRequest(SyncModel):
         MOBILE = "MOBILE", "Mobile money (EcoCash / OneMoney)"
         CHEQUE = "CHEQUE", "Cheque"
 
-    PENDING = ("P_HOD", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS")
+    PENDING = ("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS")
     OPEN = PENDING + ("P_CONF", "P_PAY", "PAYING")
 
     reference = models.CharField(max_length=30, unique=True, editable=False)
