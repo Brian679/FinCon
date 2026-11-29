@@ -201,7 +201,7 @@ class WebPagesTests(CouncilTestCase):
         self.assertEqual(att.for_object("correspondence", c).count(), 1)
         ceo = self.web("ceo")
         self.assertContains(ceo.get("/staff/incoming-mail/"), "Road plan")
-        self.assertContains(ceo.get("/staff/"), "Incoming mail")
+        self.assertContains(ceo.get("/staff/"), "Incoming Correspondence")
         page = ceo.get(f"/staff/correspondence/{c.pk}/view/")
         self.assertContains(page, "Give task")
         f = att.for_object("correspondence", c).first()

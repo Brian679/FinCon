@@ -156,7 +156,7 @@ fun inTray(me: zw.gov.chipingerdc.shared.model.Me, list: List<Correspondence>) =
 fun InTrayScreen(ctx: Ctx) {
     val list by ctx.sdk.observe(Entities.CORRESPONDENCE, Correspondence.serializer()).collectAsState(initial = emptyList())
     val mine = inTray(ctx.me, list)
-    AppScreen("Incoming mail", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Incoming Correspondence", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (ctx.me.can("correspondence.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
         ListScreen {
             if (mine.isEmpty()) item { Empty("No incoming mail.") }
@@ -264,7 +264,7 @@ fun PhoneMessagesScreen(ctx: Ctx) {
     val list by ctx.sdk.observe(Entities.PHONE_MESSAGES, PhoneMessage.serializer()).collectAsState(initial = emptyList())
     var show by remember { mutableStateOf("NEW") }
     val shown = list.filter { show == "ALL" || it.status == show }.sortedByDescending { it.createdAt }
-    AppScreen("Phone messages", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Telephone Messages", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (ctx.me.can("calls.log")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Take a message", onClick = { ctx.go(Screen.NewPhoneMessage) }) }
         Tabs(listOf("NEW" to "Open", "ALL" to "All"), show) { show = it }
         ListScreen {

@@ -51,7 +51,7 @@ fun AdminAlerts(ctx: Ctx) {
             add(Triple("Vehicle licence / insurance due in 30 days", vehicles.count { it.v("status") != "DISPOSED" && dueWithin(it.v("licence_expiry"), 30) } +
                 vehicles.count { it.v("status") != "DISPOSED" && dueWithin(it.v("insurance_expiry"), 30) }, Screen.Register("vehicles")))
         if (me.can("calls.log") || me.isHead)
-            add(Triple("Phone messages over 24 hours", calls.count { it.v("status") == "NEW" && dueWithin(it.v("created_at"), -2) }, Screen.PhoneMessages))
+            add(Triple("Telephone Messages over 24 hours", calls.count { it.v("status") == "NEW" && dueWithin(it.v("created_at"), -2) }, Screen.PhoneMessages))
     }
     if (alerts.isEmpty()) return
     IndexModule("Administration – action required", alerts.map { (label, n, screen) -> IndexRow(label, n, { ctx.go(screen) }, null) })

@@ -439,7 +439,7 @@ class SupplierUpdate(GenericUpdateView):
 class RequisitionList(GenericListView):
     model = Requisition
     required_caps = ("dashboard",)
-    title = "Purchase requisitions"
+    title = "Purchase Requisitions"
     columns = [("Req. no.", "number"), ("Date", "created_at"), ("Department", "department"), ("Requested by", "requested_by"),
                ("Purpose", lambda r: r.purpose[:60]), ("Total (USD)", "total"), ("Where is it now", lambda r: services.requisition_where(r))]
     search_fields = ["number", "purpose"]

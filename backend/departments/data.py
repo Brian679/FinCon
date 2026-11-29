@@ -29,7 +29,7 @@ def _registers():
                              ("Water points", sm.WaterPoint), ("Health inspections", sm.HealthInspection)]),
         ("Technical Services", [("Roads", dm.Road), ("Public lights", dm.PublicLight), ("Work orders", dm.WorkOrder), ("Projects", dm.Project)]),
         ("Growth Points", [("Stand applications", dm.StandApplication)]),
-        ("Customer care", [("Complaints", wm.Complaint), ("Service requests / faults", wm.ServiceRequest)]),
+        ("Customer care", [("Complaints", wm.Complaint), ("Service Requests & Faults", wm.ServiceRequest)]),
     ]
 
 

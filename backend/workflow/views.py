@@ -177,7 +177,7 @@ class CorrespondenceList(GenericListView):
 class InTray(GenericListView):
     """Letters sent to me that I have not dealt with yet."""
     model = Correspondence
-    title = "Incoming mail"
+    title = "Incoming Correspondence"
     columns = [("Ref.", "reference"), ("Received", "date_received"), ("From", "sender"), ("Subject", "subject"),
                ("Received by", lambda c: c.created_by.get_full_name() if c.created_by_id else ""), ("Note", "routing_note"), ("Status", "status")]
     search_fields = ["reference", "sender", "subject"]
@@ -306,7 +306,7 @@ def phone_messages(request):
     show = request.GET.get("show", "open")
     if show == "open":
         qs = qs.filter(status=PhoneMessage.Status.NEW)
-    return render(request, "workflow/phone_messages.html", {"title": "Phone messages", "form": form, "messages_list": qs[:100], "show": show})
+    return render(request, "workflow/phone_messages.html", {"title": "Telephone Messages", "form": form, "messages_list": qs[:100], "show": show})
 
 
 class CorrespondenceCreate(GenericCreateView):
@@ -343,7 +343,7 @@ User = get_user_model()
 class FundsList(GenericListView):
     model = FundsRequest
     required_caps = ("funds.request",)
-    title = "Requests for funds & purchases"
+    title = "Requests for Funds"
     columns = [("Ref.", "reference"), ("Date", "created_at"), ("Type", "request_type"), ("What for", "title"), ("Department", "department"),
                ("Requested by", "requested_by"), ("Amount", lambda r: f"{r.currency} {r.total:,.2f}"),
                ("Where is it now", lambda r: fr.where_now(r) if r.is_open or r.status == "RETURNED" else "—"),

@@ -85,16 +85,16 @@ fun CouncilMenu(ctx: Ctx) {
         add(Tile("Dashboard", Screen.Home))
         if (me.can("reports.executive")) add(Tile("Executive overview", Screen.Executive))
         if (me.can("dept.overview", "dept.overview_all")) add(Tile("Department overview", Screen.Department()))
-        add(Tile("Incoming mail", Screen.InTray, mail, if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
-        add(Tile("Phone messages", Screen.PhoneMessages, openCalls, if (me.can("calls.log")) Screen.NewPhoneMessage else null))
+        add(Tile("Incoming Correspondence", Screen.InTray, mail, if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
+        add(Tile("Telephone Messages", Screen.PhoneMessages, openCalls, if (me.can("calls.log")) Screen.NewPhoneMessage else null))
         add(Tile("Tasks", Screen.Tasks, myTasks, if (me.can("tasks.assign_any", "tasks.assign_department")) Screen.NewTask else null))
-        add(Tile("Memos to / from departments", Screen.Memos, newMemos, Screen.NewMemo))
-        if (me.can("funds.request")) add(Tile("Requests for funds & purchases", Screen.Funds, myFunds, Screen.NewFunds))
-        if (me.can("requisition.create")) add(Tile("Purchase requisitions", Screen.Requisitions, add = Screen.NewRequisition))
-        add(Tile("Service requests / faults", Screen.Requests, overdueFaults, Screen.NewRequest))
+        add(Tile("Internal Memoranda", Screen.Memos, newMemos, Screen.NewMemo))
+        if (me.can("funds.request")) add(Tile("Requests for Funds", Screen.Funds, myFunds, Screen.NewFunds))
+        if (me.can("requisition.create")) add(Tile("Purchase Requisitions", Screen.Requisitions, add = Screen.NewRequisition))
+        add(Tile("Service Requests & Faults", Screen.Requests, overdueFaults, Screen.NewRequest))
         if (!me.can("ict.manage")) add(Tile("ICT Service Desk", Screen.Tickets, add = Screen.NewTicket))
-        if (me.can("leave.approve")) add(Tile("Leave applications to approve", Screen.Leave))
-        if (me.can("certificates.issue")) add(Tile("Letters & certificates to issue", Screen.Certificates))
+        if (me.can("leave.approve")) add(Tile("Leave Approvals", Screen.Leave))
+        if (me.can("certificates.issue")) add(Tile("Letters & Certificates – Issuance", Screen.Certificates))
         if (me.can("accounts.manage", "growth.manage", "finance.view_all", "receipt.create", "claims.review"))
             add(Tile("Stands, houses & farms – beneficiaries", Screen.StandRecords))
         if (me.can("resolutions.update") && !me.can("meetings.view")) add(Tile("Council resolutions for the department", Screen.Resolutions))
@@ -116,7 +116,6 @@ fun CouncilMenu(ctx: Ctx) {
         }
         if (me.can("budget.view")) add(Tile("Budget vs actual", Screen.Budget))
         if (me.can("finance.reports", "reports.executive")) add(Tile("Financial reports", Screen.FinanceReport))
-        if (me.can("procurement.order", "finance.view_all")) add(Tile("Purchase orders", Screen.Orders))
         if (me.can("fines.view")) add(Tile("Fines & penalties", Screen.Register("fines"), add = if (me.can("fines.issue")) Screen.NewFine else null))
         if (me.department != "SOCIAL") {
             if (me.can("hunts.view")) add(Tile("CAMPFIRE trophy fees", Screen.Register("trophy_hunts")))
@@ -124,28 +123,42 @@ fun CouncilMenu(ctx: Ctx) {
             if (me.can("farms.view")) add(Tile("Farms register (farm levy)", Screen.Register("farms")))
         }
     }
-    val admin = buildList {
-        if (me.can("meetings.view")) { add(Tile("Council Meetings", Screen.Meetings)); add(Tile("Council Resolutions", Screen.Resolutions)) }
-        if (me.can("policies.view")) add(Tile("Policies & By-laws", Screen.Policies))
-        if (me.can("correspondence.manage") || me.isHead || me.isCeo) add(Tile("Correspondence Register", Screen.Correspondence, add = if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
-        if (me.can("hr.view") && !me.can("hr.manage")) add(Tile("Staff Directory", Screen.Staff))
-        if (me.can("hr.view", "hr.manage")) add(reg("Personnel Records", "staff_records", "hr.manage"))
-        if (me.can("recruitment.manage")) { add(reg("Recruitment – Vacancies", "vacancies", "recruitment.manage")); add(reg("Recruitment – Candidates", "applicants", "recruitment.manage")) }
-        if (me.can("training.manage", "hr.view")) add(reg("Training & Development", "trainings", "training.manage"))
-        if (me.can("discipline.manage", "discipline.view")) add(reg("Disciplinary & Grievance Register", "disciplinary_cases", "discipline.manage"))
-        if (me.can("fleet.view", "fleet.manage")) {
-            add(reg("Fleet Register", "vehicles", "fleet.manage")); add(reg("Vehicle Logbook", "vehicle_trips", "fleet.manage"))
-            add(reg("Fuel Register", "fuel_issues", "fleet.manage"))
-        }
-        if (me.can("quotations.view", "quotations.manage")) add(reg("Quotations Register", "quotations", "quotations.manage"))
-        if (me.can("records.view", "records.manage")) add(reg("Registry (Records Management)", "record_files", "records.manage"))
-        if (me.can("ict.manage")) add(Tile("ICT Service Desk", Screen.Tickets))
-        if (me.can("land.view", "land.manage")) add(reg("Land Bank Register", "land_parcels", "land.manage"))
-        if (me.can("engagements.view", "engagements.manage")) add(reg("Stakeholder Engagement", "engagements", "engagements.manage"))
-        if (me.can("notices.manage")) add(reg("Public Notices", "public_notices", "notices.manage"))
-        if (me.can("data.view", "data.manage")) add(Tile("Information Management & Data Quality", Screen.DataHub))
-        if (me.can("procurement.order")) add(Tile("Purchase Orders", Screen.Orders))
-    }
+    // Administration, by functional unit (same units as the website)
+    val adminUnits = listOf(
+        "Secretariat & Records" to buildList {
+            if (me.can("meetings.view")) { add(Tile("Council Meetings", Screen.Meetings)); add(Tile("Council Resolutions", Screen.Resolutions)) }
+            if (me.can("policies.view")) add(Tile("Policies & By-laws", Screen.Policies))
+            if (me.can("correspondence.manage") || me.isHead || me.isCeo) add(Tile("Correspondence Register", Screen.Correspondence, add = if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
+            if (me.can("records.view", "records.manage")) add(reg("Registry (Records Management)", "record_files", "records.manage"))
+        },
+        "Human Resources" to buildList {
+            if (me.can("hr.view", "hr.manage")) add(reg("Personnel Records", "staff_records", "hr.manage"))
+            if (me.can("hr.view") && !me.can("hr.manage")) add(Tile("Staff Directory", Screen.Staff))
+            if (me.can("recruitment.manage")) { add(reg("Recruitment – Vacancies", "vacancies", "recruitment.manage")); add(reg("Recruitment – Candidates", "applicants", "recruitment.manage")) }
+            if (me.can("training.manage", "hr.view")) add(reg("Training & Development", "trainings", "training.manage"))
+            if (me.can("discipline.manage", "discipline.view")) add(reg("Disciplinary & Grievance Register", "disciplinary_cases", "discipline.manage"))
+        },
+        "Procurement" to buildList {
+            if (me.can("procurement.order", "finance.view_all")) add(Tile("Purchase Orders", Screen.Orders))
+            if (me.can("quotations.view", "quotations.manage")) add(reg("Quotations Register", "quotations", "quotations.manage"))
+        },
+        "Fleet Management" to buildList {
+            if (me.can("fleet.view", "fleet.manage")) {
+                add(reg("Fleet Register", "vehicles", "fleet.manage")); add(reg("Vehicle Logbook", "vehicle_trips", "fleet.manage"))
+                add(reg("Fuel Register", "fuel_issues", "fleet.manage"))
+            }
+        },
+        "Estates, ICT & Information" to buildList {
+            if (me.can("land.view", "land.manage")) add(reg("Land Bank Register", "land_parcels", "land.manage"))
+            if (me.can("ict.manage")) add(Tile("ICT Service Desk", Screen.Tickets))
+            if (me.can("data.view", "data.manage")) add(Tile("Information Management & Data Quality", Screen.DataHub))
+        },
+        "Public Relations" to buildList {
+            if (me.can("engagements.view", "engagements.manage")) add(reg("Stakeholder Engagement", "engagements", "engagements.manage"))
+            if (me.can("notices.manage")) add(reg("Public Notices", "public_notices", "notices.manage"))
+        },
+    ).map { (unit, tiles) -> "Administration – $unit" to tiles }
+    val inAdmin = me.department == "ADMIN"
     val communityStaff = me.can("facilities.view", "facilities.manage", "dept.overview_all")
     val social = buildList {
         // Community Development Officer
@@ -195,16 +208,19 @@ fun CouncilMenu(ctx: Ctx) {
     }
     val assets = if (me.can("assets.view")) listOf(Tile(if (me.can("assets.manage") || seesAll) "Assets & infrastructure" else "Department assets", Screen.Assets)) else emptyList()
 
-    val byDept = mapOf("FINANCE" to finance, "ADMIN" to admin, "SOCIAL" to social, "TECH" to tech, "AUDIT" to audit, "GROWTH" to growth)
+    val byDept = mapOf("FINANCE" to finance, "SOCIAL" to social, "TECH" to tech, "AUDIT" to audit, "GROWTH" to growth)
     val sections = buildList {
         if (seesAll) {
             add(me.departmentLabel to work)
             listOf("FINANCE" to "Finance", "ADMIN" to "Administration", "SOCIAL" to "Social Services", "TECH" to "Technical Services", "GROWTH" to "Growth Points",
                 "AUDIT" to "Internal Audit")
-                .forEach { (code, label) -> add(label to (byDept[code] ?: emptyList()) + if (code == "ADMIN") assets else emptyList()) }
+                .forEach { (code, label) -> if (code == "ADMIN") addAll(adminUnits) else add(label to (byDept[code] ?: emptyList())) }
+            add("Assets" to assets)
         } else {
             // own department: day-to-day work + its registers in one list
             add(me.departmentLabel to work + (byDept[me.department] ?: emptyList()) + assets + audit.takeIf { me.department != "AUDIT" }.orEmpty())
+            // Administration units appear for Administration staff, and for officers elsewhere who hold an Administration function (e.g. Procurement, Fleet)
+            adminUnits.forEach { (t, tiles) -> if (inAdmin || t.endsWith("Procurement") || t.endsWith("Fleet Management")) add(t to tiles) }
         }
         if (me.can("complaints.view_all", "complaints.manage", "complaints.department") || complaints.isNotEmpty())
             add("Customer care" to listOf(Tile(if (me.can("complaints.view_all", "complaints.manage", "complaints.department")) "Complaints, compliments & suggestions"
@@ -276,14 +292,14 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             zw.gov.chipingerdc.shared.ui.AdaptiveGrid(figures)
-            if (mail.isNotEmpty()) SectionCard("Incoming mail (${mail.size})") {
+            if (mail.isNotEmpty()) SectionCard("Incoming Correspondence (${mail.size})") {
                 mail.take(5).forEach { c ->
                     RowCard(c.subject, "${c.reference} · from ${c.sender}" + (if (c.receivedByName.isNotBlank()) " · received by ${c.receivedByName}" else ""),
                         null, c.statusLabel, c.status, c.localNote) { ctx.go(Screen.CorrespondenceDetail(c.id)) }
                 }
                 if (mail.size > 5) Text("See all ${mail.size} ›", color = CrdcColors.Blue, fontSize = 13.sp, modifier = Modifier.padding(8.dp).clickable { ctx.go(Screen.InTray) })
             }
-            if (openCalls.isNotEmpty() && !me.can("calls.log")) SectionCard("Phone messages (${openCalls.size})") {
+            if (openCalls.isNotEmpty() && !me.can("calls.log")) SectionCard("Telephone Messages (${openCalls.size})") {
                 openCalls.take(4).forEach { m ->
                     RowCard(m.callerName + (if (m.callerPhone.isNotBlank()) " – ${m.callerPhone}" else ""), m.message, null,
                         if (m.callBack) "Call back" else "New", "PENDING") { ctx.go(Screen.PhoneMessages) }

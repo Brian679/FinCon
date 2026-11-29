@@ -90,19 +90,19 @@ def build_nav(user):
     if c("dept.overview", "dept.overview_all"):
         general.append(_item("Department overview", "departments:overview"))
     general += [
-        _item("Incoming mail", "workflow:in_tray"),
-        _item("Phone messages", "workflow:phone_messages"),
+        _item("Incoming Correspondence", "workflow:in_tray"),
+        _item("Telephone Messages", "workflow:phone_messages"),
         _item("Tasks", "workflow:tasks"),
-        _item("Memos to / from departments", "workflow:memos"),
-        _item("Requests for funds & purchases", "workflow:funds") if c("funds.request") else None,
-        _item("Purchase requisitions", "finance:requisitions") if c("requisition.create") else None,
-        _item("Service requests / faults", "workflow:requests"),
+        _item("Internal Memoranda", "workflow:memos"),
+        _item("Requests for Funds", "workflow:funds") if c("funds.request") else None,
+        _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None,
+        _item("Service Requests & Faults", "workflow:requests"),
         _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") else None,
     ]
     if c("leave.approve", "leave.hr_approve", "leave.ceo_approve"):
-        general.append(_item("Leave applications to approve", "departments:leave"))
+        general.append(_item("Leave Approvals", "departments:leave"))
     if c("certificates.issue"):
-        general.append(_item("Letters & certificates to issue", "finance:certificates"))
+        general.append(_item("Letters & Certificates – Issuance", "finance:certificates"))
     if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue", "receipt.create"):
         general.append(_item("Stands, houses & farms (owners & beneficiaries)", "finance:stands"))
     if c("resolutions.update") and not c("meetings.view"):
