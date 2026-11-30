@@ -1,6 +1,7 @@
 package zw.gov.chipingerdc.council
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -206,9 +207,16 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
 @Composable
 fun AccountsScreen(ctx: Ctx) {
     var q by remember { mutableStateOf("") }
-    val list by ctx.sdk.search(Entities.ACCOUNTS, q, ClientAccount.serializer()).collectAsState(initial = emptyList())
+    var show by remember { mutableStateOf("DEBTORS") }
+    val found by ctx.sdk.search(Entities.ACCOUNTS, q, ClientAccount.serializer()).collectAsState(initial = emptyList())
+    val owed = { a: ClientAccount -> a.balance.toDoubleOrNull() ?: 0.0 }
+    val list = if (show == "DEBTORS") found.filter { owed(it) > 0.005 }.sortedByDescending(owed) else found
     AppScreen("Client accounts", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        Field("Search account no., name, phone, ID", q, { q = it }, Modifier.padding(12.dp))
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field("Search account no., name, phone, ID", q, { q = it })
+            ChoicePicker("Show", listOf("DEBTORS" to "Debtors – largest balance first", "ALL" to "All accounts"), show) { show = it }
+            if (show == "DEBTORS") Text("${list.size} debtors · USD ${money(list.sumOf(owed).toString())} owed", fontSize = 13.sp, color = CrdcColors.Medium)
+        }
         ListScreen {
             if (list.isEmpty()) item { Empty("No accounts found.") }
             items(list, key = { it.id }) { a ->
@@ -254,7 +262,9 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
                 }
             }
             SectionCard("Payments") {
-                receipts.filter { it.account == acc.id }.take(20).forEach { r ->
+                val paid = receipts.filter { it.account == acc.id }.sortedByDescending { it.createdAt }
+                if (paid.isEmpty()) Text("No payments recorded.", color = CrdcColors.Muted, fontSize = 13.sp)
+                paid.take(20).forEach { r ->
                     RowCard(r.number, prettyDate(r.createdAt), "${r.currency} ${money(r.amount)}", r.statusLabel, r.status, r.localNote) { ctx.go(Screen.ReceiptDetail(r.id)) }
                 }
             }

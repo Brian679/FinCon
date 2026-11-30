@@ -46,7 +46,7 @@ def _receipt_scope(user):
     if user.has_cap("finance.view_all"):
         return qs.filter(created_at__gte=timezone.now() - timedelta(days=120))
     if user.has_cap("receipt.create"):
-        return qs.filter(received_by=user)
+        return qs.filter(Q(received_by=user) | Q(account__isnull=False, created_at__gte=timezone.now() - timedelta(days=365)))
     return None
 
 

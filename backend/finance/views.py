@@ -146,6 +146,19 @@ class AccountList(GenericListView):
             qs = qs.filter(balance__gt=0).order_by("-balance")
         return qs.distinct()
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        if self.request.GET.get("debtors"):
+            from django.db.models import Count, Sum
+
+            t = ClientAccount.objects.alive().filter(balance__gt=0).aggregate(n=Count("id"), t=Sum("balance"))
+            ctx["title"] = "Debtors – largest balance first"
+            ctx["subtitle"] = f"{t['n']} debtors · USD {t['t'] or 0:,.2f} owed"
+            ctx["extra_buttons"] = [("All accounts", "?")] + list(ctx.get("extra_buttons") or [])
+        else:
+            ctx["extra_buttons"] = [("Debtors", "?debtors=1")] + list(ctx.get("extra_buttons") or [])
+        return ctx
+
 
 class AccountCreate(GenericCreateView):
     model = ClientAccount

@@ -252,7 +252,8 @@ class FinanceReportView(AuditActorMixin, APIView):
             "receipts": rec.count(), "payments": pv.count(),
             "by_head": [{"label": r["revenue_head__name"], "amount": str(r["t"]), "count": r["n"]}
                         for r in rec.values("revenue_head__name").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t")],
-            "by_channel": [{"label": r["channel"], "amount": str(r["t"]), "count": r["n"]}
+            "by_channel": [{"label": {"COUNTER": "Council offices (counter)", "FIELD": "Revenue collectors (field)", "PORTAL": "Online – residents' portal",
+                                      "CLIENT_APP": "Online – client app"}.get(r["channel"], r["channel"].title()), "amount": str(r["t"]), "count": r["n"]}
                            for r in rec.values("channel").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t")],
             "by_category": [{"label": dict(PaymentVoucher.Category.choices).get(r["category"], r["category"]), "amount": str(r["t"]), "count": r["n"]}
                             for r in pv.values("category").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t")],
