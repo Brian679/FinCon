@@ -376,12 +376,16 @@ class PaymentsLinkTests(CouncilTestCase):
         self.assertTrue(any(n["title"].startswith("Payment received") for n in data["notifications"]["items"]))
 
     def test_area_overview_matches_shop_boards(self):
+        from django.db.models import Q
+
         from finance.models import Property, TradingArea
 
         rows, total = fin.area_overview()
         self.assertGreater(total["shops"], 0)
         for r in rows:
-            board = [fin.property_compliance(p) for p in Property.objects.alive().filter(area=r["area"], is_active=True)]
+            # the centre's own stands plus those in its residential / industrial areas
+            board = [fin.property_compliance(p) for p in Property.objects.alive().filter(is_active=True).filter(
+                Q(area=r["area"]) | Q(area__parent=r["area"]))]
             self.assertEqual(r["paid"], sum(1 for b in board if b["ok"]), r["area"].name)
             self.assertEqual(r["owed"], sum((b["total"] for b in board), Decimal("0")), r["area"].name)
         c = Client()

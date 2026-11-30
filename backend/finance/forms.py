@@ -162,7 +162,12 @@ from .models import AccountClaim, Lease, TradingArea  # noqa: E402
 class TradingAreaForm(BaseModelForm):
     class Meta:
         model = TradingArea
-        fields = ["name", "kind", "ward", "description", "is_active"]
+        fields = ["name", "kind", "parent", "ward", "description", "is_active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["parent"].queryset = TradingArea.objects.alive().filter(parent__isnull=True).exclude(
+            kind__in=list(TradingArea.SECTION_KINDS) + [TradingArea.Kind.FARMING]).order_by("name")
 
 
 class LeaseForm(BaseModelForm):

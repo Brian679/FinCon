@@ -285,7 +285,10 @@ data class StaffMember(val id: String, val userId: Long = 0, val username: Strin
 
 @Serializable
 data class TradingArea(val id: String, val name: String = "", val kind: String = "", val kindLabel: String = "", val ward: Int? = null,
-                       val isActive: Boolean = true)
+                       val isActive: Boolean = true, val parent: String? = null, val description: String = "") {
+    val isSection get() = kind in listOf("RES", "IND", "LIND")
+    val isCentre get() = parent == null && !isSection && kind != "FARM"
+}
 
 @Serializable
 data class Lease(val id: String, val number: String = "", val lessee: String = "", val lesseeName: String = "", val premises: String = "",

@@ -1,0 +1,120 @@
+"""Business centres with residential / industrial sections, farms with their farmers, and the printable licence that a paid
+licence fee produces – from the client app payment through the account balance to the licence."""
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.test import Client
+from rest_framework.test import APIClient
+
+from finance import services as fs
+from finance.models import Bill, Licence, Property, RevenueHead, TradingArea
+from social.models import Farm
+
+from .base import CouncilTestCase
+
+PW = "Chipinge@2026"
+
+
+class CentresFarmsLicencesTests(CouncilTestCase):
+    def web(self, username):
+        c = Client()
+        c.login(username=username, password=PW)
+        return c
+
+    def api(self, username, app="council"):
+        c = APIClient()
+        r = c.post("/api/v1/auth/login/", {"username": username, "password": PW, "app": app}, format="json")
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
+        return c
+
+    def test_residential_and_industrial_areas_belong_to_their_business_centre(self):
+        centre = TradingArea.objects.get(name="Checheche Growth Point")
+        res = TradingArea(name="Checheche Test Residential", kind="RES")
+        with self.assertRaises(ValidationError):
+            res.full_clean()                                   # a residential area needs its centre
+        res.parent = centre
+        res.full_clean()
+        res.save()
+        bad = TradingArea(name="Nested", kind="IND", parent=res)
+        with self.assertRaises(ValidationError):
+            bad.full_clean()                                   # not under another section
+        before = next(r for r in fs.area_overview()[0] if r["area"] == centre)
+        p = Property.objects.create(account=self.acc, area=res, stand_number="CH-R900", location=res.name, land_use="RES", monthly_rates=Decimal("10"))
+        Bill.objects.create(account=self.acc, property=p, revenue_head=RevenueHead.objects.get(code="RES-LEVY"), amount=Decimal("120"),
+                            description="Residential levy", due_date=p.created_at.date())
+        rows, _t = fs.area_overview()
+        row = next(r for r in rows if r["area"] == centre)
+        self.assertEqual(row["shops"], before["shops"] + 1)       # the section's stands count under the centre
+        self.assertNotIn(res, [r["area"] for r in rows])          # sections are not separate lines
+        self.assertIn(res, row["sections"])
+        w = self.web("treasurer")
+        page = w.get(f"/staff/finance/areas/{centre.pk}/")
+        self.assertContains(page, "Checheche Test Residential")
+        self.assertContains(page, "CH-R900")
+        only = w.get(f"/staff/finance/areas/{centre.pk}/?section={res.pk}")
+        self.assertContains(only, "CH-R900")
+        self.assertRedirects(w.get(f"/staff/finance/areas/{res.pk}/"), f"/staff/finance/areas/{centre.pk}/?section={res.pk}",
+                             fetch_redirect_response=False)
+
+    def test_farms_list_their_farmers_and_farm_levy(self):
+        scheme = TradingArea.objects.create(name="Test Irrigation Scheme", kind="FARM", ward=25)
+        acc_ids = []
+        for i, ha in enumerate((5, 7, 10), start=1):
+            acc = self.acc.__class__.objects.create(name=f"Farmer {i}", account_type="FARM", phone=f"077100000{i}")
+            acc_ids.append(acc.pk)
+            Farm(name=f"Plot {i}", owner=acc, farm_number=f"TS-P{i}", scheme=scheme, hectares=Decimal(ha), created_by=self.user("natres.officer")).save()
+        plots = Farm.objects.filter(scheme=scheme)
+        self.assertEqual(plots.count(), 3)
+        self.assertTrue(all(f.property.area_id == scheme.pk and f.location == scheme.name for f in plots))
+        fs.run_levy_billing(self.user("treasurer"), RevenueHead.objects.get(code="FARM-LEVY"), 2026)
+        self.assertEqual(sum(f.property.bills.get().amount for f in plots), Decimal("110.00"))     # $5 x (5 + 7 + 10) ha
+        self.assertNotIn(scheme, [r["area"] for r in fs.area_overview()[0]])                         # farms are not business centres
+        w = self.web("natres.officer")
+        board = w.get("/staff/social/farms/")
+        self.assertContains(board, "Test Irrigation Scheme")
+        detail = w.get(f"/staff/social/farms/scheme/{scheme.pk}/")
+        for i in (1, 2, 3):
+            self.assertContains(detail, f"TS-P{i}")
+        self.assertContains(detail, "110.00")
+        pulled = self.api("natres.officer").post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]
+        self.assertIn(str(scheme.pk), {a["id"] for a in pulled["trading_areas"]["items"]})
+        mine = [f for f in pulled["farms"]["items"] if f["farm_number"].startswith("TS-")]
+        self.assertEqual(len(mine), 3, mine[:1])
+        self.assertTrue(all(str(f["scheme"]) == str(scheme.pk) for f in mine))
+
+    def test_online_payment_lowers_the_balance_issues_the_licence_and_prints_it(self):
+        resident = self.user("resident")
+        lic = fs.apply_licence(resident, account=self.acc, licence_type="HAWKER", business_name="Mhlanga Fresh Produce", premises="Chipinge market bay 4")
+        if lic.status == Licence.Status.INSPECTION:
+            fs.inspect_licence(self.user("eho"), lic, True, "Stall clean, scale verified")
+        if lic.status in (Licence.Status.APPLIED, Licence.Status.INSPECTED):
+            fs.decide_licence(self.user("treasurer"), lic, True, fee=Decimal("25"))
+        lic.refresh_from_db()
+        fee = lic.bill.amount
+        self.assertEqual(lic.status, Licence.Status.APPROVED)
+        self.acc.refresh_from_db()
+        owed = self.acc.balance
+        app = self.api("resident", "client")
+        p = app.post("/api/v1/payments/", {"account": str(self.acc.pk), "bill": str(lic.bill_id), "amount": str(fee), "method": "ECOCASH",
+                                           "phone": "0771234567"}, format="json")
+        self.assertEqual(p.status_code, 201, p.content)
+        done = app.post(f"/api/v1/payments/{p.data['reference']}/", {"action": "confirm"}, format="json").data
+        self.assertEqual(done["status"], "PAID")
+        self.acc.refresh_from_db()
+        lic.refresh_from_db()
+        self.assertEqual(self.acc.balance, owed - fee)         # the account balance goes down
+        self.assertEqual(lic.status, Licence.Status.ISSUED)               # and the licence is issued at once
+        # printable A4 licence from the client app (signed link), the portal and the staff site
+        link = app.post(f"/api/v1/licences/{lic.pk}/print-link/", {}, format="json")
+        self.assertEqual(link.status_code, 200)
+        page = Client().get(link.data["url"].split("testserver")[-1])
+        self.assertContains(page, lic.number)
+        self.assertContains(page, "HAWKER")
+        self.assertContains(page, done["receipt_number"])
+        self.assertContains(page, "Conditions")
+        other = self.api("tenant", "client").post(f"/api/v1/licences/{lic.pk}/print-link/", {}, format="json")
+        self.assertEqual(other.status_code, 403)
+        self.assertContains(self.web("treasurer").get(f"/staff/finance/licences/{lic.pk}/certificate/"), lic.number)
+        verify = Client().get(f"/verify/licence/?number={lic.number}")
+        self.assertContains(verify, "VALID")
+        self.assertNotContains(verify, self.acc.phone)

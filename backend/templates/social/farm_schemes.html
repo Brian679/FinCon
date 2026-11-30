@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if can_manage %}<ul class="object-tools"><li><a href="{% url 'social:farms' %}">Farmers &amp; plots</a></li><li><a href="{% url 'social:farm_scheme_new' %}" class="addlink">Add farm</a></li></ul>{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Farms</div><div class="value">{{ rows|length }}</div><div class="small">{{ total.plots }} plots</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Farmers</div><div class="value">{{ total.farmers }}</div><div class="small">{{ total.hectares|floatformat:1|intcomma }} ha</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Farm levy owed</div><div class="value">${{ total.owed|floatformat:2|intcomma }}</div><div class="small">{{ total.owing }} plots owing</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Farm levy paid {% now "Y" %}</div><div class="value text-success">${{ total.paid|floatformat:2|intcomma }}</div></div></div></div>
+</div>
+<div class="module" id="changelist"><div class="results"><table id="result_list">
+<thead><tr><th scope="col"><div class="text"><span>Farm</span></div></th><th scope="col"><div class="text"><span>Ward</span></div></th><th scope="col" class="text-end"><div class="text"><span>Farmers</span></div></th><th scope="col" class="text-end"><div class="text"><span>Plots</span></div></th><th scope="col" class="text-end"><div class="text"><span>Hectares</span></div></th><th scope="col" class="text-end"><div class="text"><span>Plots owing</span></div></th><th scope="col" class="text-end"><div class="text"><span>Levy owed (USD)</span></div></th><th scope="col" class="text-end"><div class="text"><span>Paid {% now "Y" %} (USD)</span></div></th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<th class="field-first">{% if r.scheme %}<a href="{% url 'social:farm_scheme' r.scheme.pk %}">{{ r.name }}</a>{% if r.scheme.description %}<div class="small quiet">{{ r.scheme.description }}</div>{% endif %}{% else %}<a href="{% url 'social:farms' %}">{{ r.name }}</a>{% endif %}</th>
+<td>{{ r.scheme.ward|default:"—" }}</td><td class="text-end">{{ r.farmers }}</td><td class="text-end">{{ r.plots }}</td><td class="text-end">{{ r.hectares|floatformat:1 }}</td>
+<td class="text-end{% if r.owing %} text-danger fw-bold{% endif %}">{{ r.owing }}</td><td class="text-end">{{ r.owed|floatformat:2|intcomma }}</td><td class="text-end">{{ r.paid|floatformat:2|intcomma }}</td></tr>
+{% empty %}<tr><td colspan="8" class="quiet">No farms yet.</td></tr>{% endfor %}</tbody>
+<tfoot><tr class="fw-bold"><th>All farms</th><td></td><td class="text-end">{{ total.farmers }}</td><td class="text-end">{{ total.plots }}</td><td class="text-end">{{ total.hectares|floatformat:1 }}</td><td class="text-end">{{ total.owing }}</td><td class="text-end">{{ total.owed|floatformat:2|intcomma }}</td><td class="text-end">{{ total.paid|floatformat:2|intcomma }}</td></tr></tfoot>
+</table></div></div>
+{% endblock %}

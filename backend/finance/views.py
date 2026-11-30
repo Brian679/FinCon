@@ -422,7 +422,34 @@ def licence_decide(request, pk):
 def licence_certificate(request, pk):
     lic = get_object_or_404(Licence, pk=pk, status=Licence.Status.ISSUED)
     log_export(request, f"licence certificate {lic.number}")
-    return render(request, "finance/licence_certificate.html", {"lic": lic, "title": lic.number})
+    return render(request, "finance/licence_a4.html", services.licence_context(lic, request))
+
+
+LICENCE_LINK_SALT = "crdc-licence"
+
+
+def licence_public(request, token):
+    """The holder's licence as a printable A4 page – opened from the client app through a short-lived signed link."""
+    from django.core import signing
+    from django.http import Http404
+
+    try:
+        pk = signing.loads(token, salt=LICENCE_LINK_SALT, max_age=60 * 60)
+    except signing.BadSignature:
+        raise Http404("This link has expired. Open the licence again in the app.")
+    lic = get_object_or_404(Licence.objects.alive(), pk=pk, status__in=[Licence.Status.ISSUED, Licence.Status.EXPIRED])
+    return render(request, "finance/licence_a4.html", services.licence_context(lic, request))
+
+
+def licence_verify(request):
+    """Public check that a licence displayed at a shop is genuine and current (number only; no personal details)."""
+    from django.utils import timezone as tz
+
+    number = request.GET.get("number", "").strip()[:40]
+    lic = Licence.objects.alive().filter(number__iexact=number, status__in=[Licence.Status.ISSUED, Licence.Status.EXPIRED]).first() if number else None
+    valid = bool(lic and lic.status == Licence.Status.ISSUED and lic.expiry_date and lic.expiry_date >= tz.localdate())
+    return render(request, "finance/licence_verify.html", {"title": "Licence verification", "number": number, "lic": lic, "valid": valid,
+                                                            "status_word": "EXPIRED" if lic and not valid else ""})
 
 
 # ----------------------------------------------------------------- suppliers
@@ -871,8 +898,8 @@ class AreaList(GenericListView):
     model = TradingArea
     required_caps = ("areas.view", "accounts.manage")
     title = "Business Centres Register"
-    columns = [("Name", "name"), ("Type", "kind"), ("Ward", "ward"), ("Stands / shops", lambda a: a.properties.alive().count()),
-               ("Active", "is_active")]
+    columns = [("Name", "name"), ("Type", "kind"), ("Business centre", lambda a: a.parent.name if a.parent_id else "—"), ("Ward", "ward"),
+               ("Stands / shops", lambda a: a.properties.alive().count()), ("Active", "is_active")]
     search_fields = ["name", "description"]
     filter_field = "kind"
     detail_url_name = "finance:area"
@@ -900,7 +927,20 @@ class AreaUpdate(GenericUpdateView):
 def area_detail(request, pk):
     """Shop / stand board: who has paid and who has not."""
     area = get_object_or_404(TradingArea.objects.alive(), pk=pk)
-    rows = [services.property_compliance(p) for p in area.properties.alive().filter(is_active=True).select_related("account").order_by("stand_number")]
+    if area.parent_id:                       # a residential / industrial area opens on its centre's board, filtered to that section
+        from django.urls import reverse
+
+        return redirect(f"{reverse('finance:area', args=[area.parent_id])}?section={area.pk}")
+    sections = list(area.sections.alive().filter(is_active=True).order_by("kind", "name"))
+    every = Property.objects.alive().filter(is_active=True, area__in=[area, *sections]).select_related("account", "area")
+    section = next((s for s in sections if str(s.pk) == request.GET.get("section")), None)
+    if section is not None:
+        every_shown = every.filter(area=section)
+    elif request.GET.get("section") == "centre":
+        every_shown = every.filter(area=area)
+    else:
+        every_shown = every
+    rows = [services.property_compliance(p) for p in every_shown.order_by("area__kind", "stand_number")]
     show = request.GET.get("show", "")
     if show == "owing":
         rows = [r for r in rows if not r["ok"]]
@@ -912,13 +952,19 @@ def area_detail(request, pk):
         if not request.user.has_cap("reminders.send"):
             raise PermissionDenied
         ids = request.POST.getlist("selected")
-        props = area.properties.alive().filter(pk__in=ids) if ids else area.properties.alive().filter(is_active=True)
+        props = every.filter(pk__in=ids) if ids else every_shown
         sent = run_action(request, services.send_compliance_reminders, props, campaign=f"Reminder – {area.name}",
                           extra=request.POST.get("extra", "").strip(), success="Reminders sent.")
         if sent is not None:
             messages.info(request, f"{sent} message(s) sent (app notification and SMS). Accounts that are fully paid were skipped.")
         return redirect("finance:area", pk=pk)
-    all_rows = [services.property_compliance(p) for p in area.properties.alive().filter(is_active=True)]
+    all_rows = [services.property_compliance(p) for p in every_shown]
+    by_section = []
+    for s in [None, *sections]:
+        rs = [services.property_compliance(p) for p in every.filter(area=s or area)]
+        by_section.append({"area": s, "label": s.name if s else f"{area.name} – commercial (centre)", "kind": s.get_kind_display() if s else area.get_kind_display(),
+                           "key": str(s.pk) if s else "centre", "stands": len(rs), "paid": sum(1 for r in rs if r["ok"]),
+                           "owing": sum(1 for r in rs if not r["ok"]), "amount": sum((r["total"] for r in rs), Decimal(0))})
     summary = {
         "stands": len(all_rows), "paid": sum(1 for r in all_rows if r["ok"]), "owing": sum(1 for r in all_rows if not r["ok"]),
         "amount": sum((r["total"] for r in all_rows), Decimal(0)), "unregistered": sum(1 for r in all_rows if not r["registered"]),
@@ -927,7 +973,8 @@ def area_detail(request, pk):
     for r in rows:
         r["first_bill"] = r["property"].bills.alive().filter(status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID]).order_by("due_date").first()
     return render(request, "finance/area_detail.html", {"title": area.name, "area": area, "rows": rows, "summary": summary, "show": show,
-                                                        "can_receipt": request.user.has_cap("receipt.create")})
+                                                        "can_receipt": request.user.has_cap("receipt.create"), "by_section": by_section if sections else [],
+                                                        "section": request.GET.get("section", ""), "section_obj": section})
 
 
 @cap_required("accounts.manage")

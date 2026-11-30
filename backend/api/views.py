@@ -407,6 +407,27 @@ class LetterLinkView(AuditActorMixin, APIView):
 
 
 
+class LicenceLinkView(AuditActorMixin, APIView):
+    """POST: a one-hour link to the printable A4 licence (opened in the phone's browser)."""
+
+    def post(self, request, pk):
+        from django.core import signing
+        from django.db.models import Q
+        from django.urls import reverse
+
+        from finance.models import Licence
+        from finance.views import LICENCE_LINK_SALT
+
+        lic = get_object_or_404(Licence.objects.alive(), pk=pk, status__in=[Licence.Status.ISSUED, Licence.Status.EXPIRED])
+        if request.user.is_client:
+            if not Licence.objects.filter(Q(account__in=request.user.client_accounts.all()) | Q(applicant=request.user), pk=lic.pk).exists():
+                return Response({"detail": "Not your licence."}, status=403)
+        elif not request.user.has_cap("licence.view"):
+            return Response({"detail": "Not permitted."}, status=403)
+        token = signing.dumps(str(lic.pk), salt=LICENCE_LINK_SALT)
+        return Response({"url": request.build_absolute_uri(reverse("licence_public", args=[token]))})
+
+
 class AttachmentUploadView(AuditActorMixin, APIView):
     """POST multipart: target_type (funds | correspondence), target_id, kind, file – a scan, quotation, invoice or photo."""
     from rest_framework.parsers import MultiPartParser

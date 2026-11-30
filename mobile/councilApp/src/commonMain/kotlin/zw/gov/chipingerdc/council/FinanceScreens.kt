@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import zw.gov.chipingerdc.shared.model.Bill
@@ -313,6 +314,16 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
             if (lic.stillToPay.isNotEmpty()) SectionCard("Still to pay") {
                 lic.stillToPay.forEach { KeyValue(it.label, "USD ${money(it.amount)}") }
                 if (ctx.me.can("receipt.create") && lic.bill != null) PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(lic.account, lic.bill)) })
+                if (lic.status in listOf("ISSUED", "EXPIRED")) {
+                    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    SecondaryButton("Print licence (A4)", {
+                        scope.launch {
+                            runCatching { ctx.sdk.postJson("licences/${lic.id}/print-link/", buildJsonObject { }) }
+                                .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
+                        }
+                    })
+                }
             }
             when (licenceStage(ctx.me, lic)) {
                 "Inspection" -> SectionCard("Premises inspection") {

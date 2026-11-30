@@ -274,6 +274,9 @@ class Farm(SyncModel):
     reference = models.CharField(max_length=30, unique=True, editable=False)
     name = models.CharField(max_length=200)
     owner = models.ForeignKey(ClientAccount, on_delete=models.PROTECT, related_name="farms")
+    scheme = models.ForeignKey("finance.TradingArea", null=True, blank=True, on_delete=models.PROTECT, related_name="farm_plots",
+                               limit_choices_to={"kind": "FARM"}, verbose_name="Farm / scheme",
+                               help_text="The farm or farming scheme this farmer's plot is in")
     property = models.OneToOneField(Property, null=True, blank=True, on_delete=models.PROTECT, related_name="farm", editable=False)
     farm_number = models.CharField(max_length=40, help_text="Farm / plot number (e.g. offer letter or title number)")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -299,16 +302,19 @@ class Farm(SyncModel):
     def save(self, *args, **kwargs):
         if not self.reference:
             self.reference = _ref("FRM")
+        if self.scheme_id:
+            self.location = self.scheme.name
+            self.ward = self.ward or self.scheme.ward
         place = self.location or "Farms"
         if self.property_id is None:
             existing = Property.objects.filter(location=place, stand_number=self.farm_number).first()
             self.property = existing or Property.objects.create(
                 account=self.owner, location=place, stand_number=self.farm_number, ward=self.ward, land_use=Property.LandUse.AGRICULTURAL,
-                hectares=self.hectares, business_name="", created_by=self.created_by)
+                hectares=self.hectares, business_name="", area_id=self.scheme_id, created_by=self.created_by)
         super().save(*args, **kwargs)
         p = self.property
-        changed = {k: v for k, v in (("account_id", self.owner_id), ("hectares", self.hectares), ("ward", self.ward),
-                                     ("is_active", self.status != self.Status.ABANDONED)) if getattr(p, k) != v}
+        changed = {k: v for k, v in (("account_id", self.owner_id), ("hectares", self.hectares), ("ward", self.ward), ("area_id", self.scheme_id),
+                                     ("location", place), ("is_active", self.status != self.Status.ABANDONED)) if getattr(p, k) != v}
         if changed:
             Property.objects.filter(pk=p.pk).update(updated_at=timezone.now(), land_use=Property.LandUse.AGRICULTURAL, **changed)
 

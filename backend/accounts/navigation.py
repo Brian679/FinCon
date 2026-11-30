@@ -164,7 +164,7 @@ def build_nav(user):
         if c("permits.view") and dept != D.SOCIAL_SERVICES:
             fin.append(_item("Sand, mining & forestry permits", "social:permits"))
         if c("farms.view") and dept != D.SOCIAL_SERVICES:
-            fin.append(_item("Farms register (farm levy)", "social:farms"))
+            fin.append(_item("Farms", "social:farm_schemes"))
         if c("payroll.view", "payroll.manage"):
             fin += [_item("Payroll", "payroll:payroll"), _item("Salaries", "payroll:salaries"), _item("Salaries owed to staff", "payroll:arrears"),
                     _item("PAYE tax tables", "payroll:tax")]
@@ -275,7 +275,7 @@ def build_nav(user):
         if natres:
             sections.append({"title": "Environment & natural resources", "items": natres})
         if c("farms.view", "farms.manage"):
-            sections.append({"title": "Agriculture", "items": [_item("Agricultural farms", "social:farms")]})
+            sections.append({"title": "Agriculture", "items": [_item("Farms", "social:farm_schemes"), _item("Farmers & plots", "social:farms")]})
 
     # ---- Growth Points: the Growth Point Manager oversees every growth point
     if show(D.GROWTH_POINTS) or c("growth.manage"):

@@ -36,7 +36,7 @@ counter, by a collector on the council app, or by the owner on the client app. S
       <th data-x="hide-sm" class="text-end">Paid this year</th></tr></thead>
     <tbody>
     {% for r in rows %}<tr>
-      <th class="field-first"><a href="{% url 'finance:area' r.area.pk %}">{{ r.area.name }}</a><div class="small quiet">{{ r.area.get_kind_display }}{% if r.area.ward %} · ward {{ r.area.ward }}{% endif %}</div><div class="small quiet show-sm">{{ r.pct }}% paid up{% if r.no_licence %} · {{ r.no_licence }} no licence{% endif %}</div></th>
+      <th class="field-first"><a href="{% url 'finance:area' r.area.pk %}">{{ r.area.name }}</a><div class="small quiet">{{ r.area.get_kind_display }}{% if r.area.ward %} · ward {{ r.area.ward }}{% endif %}</div>{% if r.sections %}<div class="small">{% for sct in r.sections %}<a href="{% url 'finance:area' r.area.pk %}?section={{ sct.pk }}">{{ sct.get_kind_display }}{% if sct.name %}: {{ sct.name }}{% endif %}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}<div class="small quiet show-sm">{{ r.pct }}% paid up{% if r.no_licence %} · {{ r.no_licence }} no licence{% endif %}</div></th>
       <td class="text-end">{{ r.shops }}</td>
       <td class="text-end">{% if r.paid %}<a class="text-success" href="{% url 'finance:area' r.area.pk %}?show=paid">{{ r.paid }}</a>{% else %}0{% endif %}</td>
       <td class="text-end">{% if r.owing %}<a class="text-danger fw-bold" href="{% url 'finance:area' r.area.pk %}?show=owing">{{ r.owing }}</a>{% else %}0{% endif %}</td>

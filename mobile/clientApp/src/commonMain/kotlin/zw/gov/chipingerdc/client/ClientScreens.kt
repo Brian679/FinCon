@@ -258,15 +258,27 @@ fun ReceiptScreen(ctx: CCtx, id: String) {
 @Composable
 fun LicencesScreen(ctx: CCtx) {
     val list by ctx.sdk.observe(Entities.LICENCES, Licence.serializer()).collectAsState(initial = emptyList())
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var printError by remember { mutableStateOf<String?>(null) }
     AppScreen("My licences", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply / renew a licence", onClick = { ctx.go(CScreen.ApplyLicence) }) }
         ListScreen {
+            printError?.let { item { InfoBox(it, CrdcColors.Danger) } }
             if (list.isEmpty()) item { Empty("No licences yet.") }
             items(list, key = { it.id }) { l ->
                 SectionCard(l.businessName) {
                     Text("${l.number} · ${l.licenceTypeLabel} · ${l.premises}", fontSize = 12.sp, color = CrdcColors.Muted)
                     Row { StatusChip(l.statusLabel, l.status) }
                     if (l.expiryDate != null) KeyValue("Valid until", prettyDate(l.expiryDate))
+                    if (l.status in listOf("ISSUED", "EXPIRED")) zw.gov.chipingerdc.shared.ui.SecondaryButton("Print licence (A4)", {
+                        printError = null
+                        scope.launch {
+                            runCatching { ctx.sdk.postJson("licences/${l.id}/print-link/", buildJsonObject { }) }
+                                .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
+                                .onFailure { printError = it.message ?: "No connection. Try again when you are online." }
+                        }
+                    })
                     if (l.rejectionReason.isNotBlank()) KeyValue("Reason", l.rejectionReason)
                     if (l.localNote != null) InfoBox(l.localNote!!)
                     if (l.status == "APPROVED") {

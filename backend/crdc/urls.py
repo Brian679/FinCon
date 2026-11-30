@@ -16,6 +16,8 @@ urlpatterns = [
     path("", include("core.urls")),
     path("files/<str:token>/", __import__("api.views", fromlist=["attachment_public"]).attachment_public, name="attachment_public"),
     path("letters/<str:token>/", __import__("finance.views", fromlist=["letter_public"]).letter_public, name="letter_public"),
+    path("licence/<str:token>/", __import__("finance.views", fromlist=["licence_public"]).licence_public, name="licence_public"),
+    path("verify/licence/", __import__("finance.views", fromlist=["licence_verify"]).licence_verify, name="licence_verify"),
     path("staff/finance/", include("finance.urls")),
     path("staff/", include("workflow.urls")),
     path("staff/", include("payroll.urls")),

@@ -74,12 +74,14 @@ fun AreasScreen(ctx: Ctx) {
     val licences by sdk.observe(Entities.LICENCES, Licence.serializer()).collectAsState(initial = emptyList())
     val leases by sdk.observe(Entities.LEASES, Lease.serializer()).collectAsState(initial = emptyList())
     val today = Clock.System.now().toLocalDateTime(TimeZone.of("Africa/Harare")).date.toString()
-    val byArea = props.filter { it.isActive && it.area != null }.groupBy { it.area!! }
+    val parentOf = areas.associate { it.id to (it.parent ?: it.id) }
+    val byArea = props.filter { it.isActive && it.area != null }.groupBy { parentOf[it.area!!] ?: it.area!! }
         .mapValues { (_, ps) -> areaTotals(ps.map { shopStatus(it, bills, licences, leases, today) }) }
+    val sectionsOf = areas.filter { it.isSection && it.isActive }.groupBy { it.parent }
     val all = AreaTotals(byArea.values.sumOf { it.shops }, byArea.values.sumOf { it.paid }, byArea.values.sumOf { it.owing },
         byArea.values.sumOf { it.owed }, byArea.values.sumOf { it.noLicence }, byArea.values.sumOf { it.notOnApp })
     var sort by remember { mutableStateOf("OWED") }
-    val rows = areas.filter { it.isActive }.map { it to (byArea[it.id] ?: AreaTotals(0, 0, 0, 0.0, 0, 0)) }.let { list ->
+    val rows = areas.filter { it.isActive && it.isCentre }.map { it to (byArea[it.id] ?: AreaTotals(0, 0, 0, 0.0, 0, 0)) }.let { list ->
         when (sort) {
             "NAME" -> list.sortedBy { it.first.name }
             "PAID" -> list.sortedByDescending { if (it.second.shops == 0) -1.0 else it.second.paid.toDouble() / it.second.shops }
@@ -103,8 +105,8 @@ fun AreasScreen(ctx: Ctx) {
             }
             item { AreaHeaderRow() }
             if (rows.isEmpty()) item { Empty("No business centres.") }
-            items(rows, key = { it.first.id }) { (a, t) -> AreaRow(a, t) { ctx.go(Screen.AreaBoard(a.id)) } }
-            item { AreaRow(null, all, null) }
+            items(rows, key = { it.first.id }) { (a, t) -> AreaRow(a, t, sectionsOf[a.id].orEmpty().map { it.kindLabel }.distinct()) { ctx.go(Screen.AreaBoard(a.id)) } }
+            item { AreaRow(null, all, emptyList(), null) }
         }
     }
 }
@@ -118,7 +120,7 @@ private fun AreaHeaderRow() {
 }
 
 @Composable
-private fun AreaRow(a: TradingArea?, t: AreaTotals, onClick: (() -> Unit)?) {
+private fun AreaRow(a: TradingArea?, t: AreaTotals, sections: List<String>, onClick: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().background(if (a == null) CrdcColors.Darkened else Color.White)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier).bottomRule().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -126,6 +128,7 @@ private fun AreaRow(a: TradingArea?, t: AreaTotals, onClick: (() -> Unit)?) {
             Text(a?.name ?: "All business centres", color = if (a != null) CrdcColors.Blue else CrdcColors.Body, fontSize = 14.sp,
                 fontWeight = if (a == null) FontWeight.Bold else FontWeight.Normal)
             if (t.shops > 0) Progress(t.paid * 100 / t.shops)
+            if (sections.isNotEmpty()) Text(sections.joinToString(" · "), fontSize = 11.sp, color = CrdcColors.Blue)
             if (a != null) listOfNotNull(a.ward?.let { "Ward $it" }, if (t.noLicence > 0) "${t.noLicence} without licence" else null)
                 .joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 11.sp, color = CrdcColors.Muted) }
         }
@@ -146,7 +149,13 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
     val licences by sdk.observe(Entities.LICENCES, Licence.serializer()).collectAsState(initial = emptyList())
     val leases by sdk.observe(Entities.LEASES, Lease.serializer()).collectAsState(initial = emptyList())
     val today = Clock.System.now().toLocalDateTime(TimeZone.of("Africa/Harare")).date.toString()
-    val rows = props.filter { it.area == areaId && it.isActive }.sortedBy { it.standNumber }.map { shopStatus(it, bills, licences, leases, today) }
+    val allAreas by sdk.observe(Entities.TRADING_AREAS, TradingArea.serializer()).collectAsState(initial = emptyList())
+    val sections = allAreas.filter { it.parent == areaId && it.isActive }.sortedBy { it.name }
+    var section by remember { mutableStateOf("ALL") }
+    val inScope = setOf(areaId) + sections.map { it.id }
+    val sectionName = { p: Property -> if (p.area == areaId) "Commercial" else sections.firstOrNull { it.id == p.area }?.kindLabel ?: "" }
+    val rows = props.filter { it.area in inScope && it.isActive && (section == "ALL" || it.area == section) }
+        .sortedWith(compareBy({ it.area != areaId }, { it.standNumber })).map { shopStatus(it, bills, licences, leases, today) }
     var show by remember { mutableStateOf("ALL") }
     val selected = remember { mutableStateListOf<String>() }
     var extra by remember { mutableStateOf("") }
@@ -166,6 +175,9 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                     Kpi("Not on app", rows.count { !it.property.registered }.toString(), null, CrdcColors.Blue, Modifier.weight(1f))
                 }
             }
+            if (sections.isNotEmpty()) item {
+                ChoicePicker("Section", listOf("ALL" to "Every section", areaId to "Commercial (centre)") + sections.map { it.id to "${it.kindLabel} – ${it.name}" }, section) { section = it }
+            }
             item { ChoicePicker("Show", listOf("ALL" to "All stands", "OWING" to "Not paid up", "PAID" to "Paid up", "UNREG" to "Not registered on app"), show) { show = it } }
             if (shown.isEmpty()) item { Empty("No stands.") }
             items(shown, key = { it.property.id }) { r ->
@@ -174,7 +186,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                     if (ctx.me.can("reminders.send")) Checkbox(checked = p.id in selected, onCheckedChange = { if (it) selected.add(p.id) else selected.remove(p.id) })
                     Row(Modifier.weight(1f)) {
                         RowCard(
-                            "${p.standNumber} · ${p.businessName.ifBlank { p.accountName }}",
+                            "${p.standNumber} · ${p.businessName.ifBlank { p.accountName }}" + if (sections.isNotEmpty()) " · ${sectionName(p)}" else "",
                             buildString {
                                 append("${p.accountName} (${p.accountNumber}) ${p.accountPhone}")
                                 if (r.rates > 0) append("\nRates $${money(r.rates.toString())}")

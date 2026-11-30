@@ -137,10 +137,10 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         editable = { it.s("status") == "APPLIED" },
         info = "Approval bills the permit fee (quantity × fee per unit); the permit becomes ACTIVE as soon as it is paid. Loads are checked against the " +
             "permitted quantity – going over it is refused (issue a fine)."),
-    RegisterSpec("farms", Entities.FARMS, "Agricultural farms", "farm", listOf("farms.view", "farms.manage"), listOf("farms.manage"),
-        listOf(RField("name", "Farm name", required = true), RField("owner", "Owner / occupier (council account)", "account", required = true),
-            RField("farm_number", "Farm / plot number", required = true), RField("ward", "Ward", "int"),
-            RField("location", "Area / resettlement scheme", required = true), RField("hectares", "Hectares", "number", required = true),
+    RegisterSpec("farms", Entities.FARMS, "Farmers & plots", "farmer's plot", listOf("farms.view", "farms.manage"), listOf("farms.manage"),
+        listOf(RField("scheme", "Farm / scheme", "pick", ref = "trading_areas|name|kind=FARM"), RField("owner", "Farmer (council account)", "account", required = true),
+            RField("farm_number", "Plot number", required = true), RField("name", "Holding name", required = true), RField("ward", "Ward", "int"),
+            RField("location", "Location (if not in a farm)"), RField("hectares", "Hectares", "number", required = true),
             RField("farm_type", "Type", "choice", listOf("A1" to "A1 resettlement", "A2" to "A2 commercial", "COMMUNAL" to "Communal land",
                 "SSCF" to "Small-scale commercial", "LSCF" to "Large-scale commercial", "ESTATE" to "Estate / plantation", "IRRIG" to "Irrigation scheme plot")),
             RField("activity", "Main activity", "choice", listOf("MIXED" to "Mixed farming", "CROPS" to "Crops", "LIVESTOCK" to "Livestock",
@@ -442,7 +442,9 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                     }
                     "pick" -> {
                         val (entity, labelKey) = f.ref.split("|").let { it[0] to it.getOrElse(1) { "name" } }
-                        val rows by ctx.sdk.observe(entity, JsonObject.serializer()).collectAsState(initial = emptyList())
+                        val filter = f.ref.split("|").getOrNull(2)?.split("=")
+                        val all by ctx.sdk.observe(entity, JsonObject.serializer()).collectAsState(initial = emptyList())
+                        val rows = if (filter?.size == 2) all.filter { it.s(filter[0]) == filter[1] } else all
                         Picker(f.label + if (f.required) " *" else "", rows, rows.firstOrNull { it.s("id") == values[f.key] }, { it.s(labelKey) },
                             onSelect = { values[f.key] = it.s("id"); values[f.key + "_name"] = it.s(labelKey) })
                     }

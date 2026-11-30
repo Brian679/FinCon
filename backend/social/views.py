@@ -230,11 +230,83 @@ def permit_action(request, pk):
 
 
 # --------------------------------------------------------------------- farms
+def _farm_levy(farms):
+    """Farm levy position per farmer's plot: owed now and paid this year."""
+    from django.db.models import F
+
+    from finance.models import Bill
+
+    ids = [f.property_id for f in farms if f.property_id]
+    year = timezone.localdate().year
+    owed = dict(Bill.objects.alive().filter(property__in=ids).exclude(status__in=[Bill.Status.CANCELLED, Bill.Status.PAID])
+                .values("property").annotate(t=Sum(F("amount") - F("amount_paid"))).values_list("property", "t"))
+    paid = dict(Bill.objects.alive().filter(property__in=ids, created_at__year=year).exclude(status=Bill.Status.CANCELLED)
+                .values("property").annotate(t=Sum("amount_paid")).values_list("property", "t"))
+    return owed, paid
+
+
+@cap_required("farms.view", "farms.manage")
+def farm_schemes(request):
+    """Farms: one line per farm / farming scheme, with its farmers, hectares and farm levy position."""
+    from decimal import Decimal
+
+    from finance.models import TradingArea
+
+    schemes = list(TradingArea.objects.alive().filter(kind=TradingArea.Kind.FARMING).order_by("name"))
+    farms = list(Farm.objects.alive().select_related("owner"))
+    owed, paid = _farm_levy(farms)
+    rows = []
+    for s in [*schemes, None]:
+        mine = [f for f in farms if f.scheme_id == (s.pk if s else None)]
+        if s is None and not mine:
+            continue
+        o = sum((owed.get(f.property_id) or Decimal(0) for f in mine), Decimal(0))
+        rows.append({"scheme": s, "name": s.name if s else "Farms not in a farm scheme", "farmers": len({f.owner_id for f in mine}),
+                     "plots": len(mine), "hectares": sum((f.hectares for f in mine), Decimal(0)), "owed": o,
+                     "paid": sum((paid.get(f.property_id) or Decimal(0) for f in mine), Decimal(0)),
+                     "owing": sum(1 for f in mine if (owed.get(f.property_id) or 0) > 0)})
+    total = {k: sum((r[k] for r in rows), Decimal(0) if k in ("hectares", "owed", "paid") else 0) for k in ("farmers", "plots", "hectares", "owed", "paid", "owing")}
+    return render(request, "social/farm_schemes.html", {"title": "Farms", "rows": rows, "total": total,
+                                                         "can_manage": request.user.has_cap("farms.manage")})
+
+
+@cap_required("farms.view", "farms.manage")
+def farm_scheme(request, pk):
+    from decimal import Decimal
+
+    from finance.models import TradingArea
+
+    scheme = get_object_or_404(TradingArea.objects.alive(), pk=pk, kind=TradingArea.Kind.FARMING)
+    farms = list(Farm.objects.alive().filter(scheme=scheme).select_related("owner", "property").order_by("farm_number"))
+    owed, paid = _farm_levy(farms)
+    rows = [{"farm": f, "owed": owed.get(f.property_id) or Decimal(0), "paid": paid.get(f.property_id) or Decimal(0)} for f in farms]
+    return render(request, "social/farm_scheme.html", {
+        "title": scheme.name, "scheme": scheme, "rows": rows, "can_manage": request.user.has_cap("farms.manage"),
+        "can_receipt": request.user.has_cap("receipt.create"),
+        "total": {"plots": len(rows), "farmers": len({f.owner_id for f in farms}), "hectares": sum((f.hectares for f in farms), Decimal(0)),
+                  "owed": sum((r["owed"] for r in rows), Decimal(0)), "paid": sum((r["paid"] for r in rows), Decimal(0))}})
+
+
+@cap_required("farms.manage")
+def farm_scheme_form(request, pk=None):
+    from finance.models import TradingArea
+
+    inst = get_object_or_404(TradingArea.objects.alive(), pk=pk, kind=TradingArea.Kind.FARMING) if pk else None
+    form = forms.FarmSchemeForm(request.POST or None, instance=inst)
+    if request.method == "POST" and form.is_valid():
+        s = form.save(commit=False)
+        s.kind = TradingArea.Kind.FARMING
+        s.created_by = s.created_by or request.user
+        s.save()
+        return redirect("social:farm_scheme", pk=s.pk)
+    return render(request, "generic/form.html", {"form": form, "title": f"Change {inst.name}" if inst else "New farm / farming scheme"})
+
+
 class FarmList(GenericListView):
     model = Farm
     required_caps = ("farms.view", "farms.manage")
-    title = "Agricultural farms register"
-    columns = [("Ref.", "reference"), ("Farm", "name"), ("No.", "farm_number"), ("Owner", "owner"), ("Ward", "ward"), ("Area", "location"),
+    title = "Farmers & plots"
+    columns = [("Ref.", "reference"), ("Holding", "name"), ("Plot", "farm_number"), ("Farmer", "owner"), ("Ward", "ward"), ("Farm / scheme", "location"),
                ("Hectares", "hectares"), ("Type", "farm_type"), ("Activity", "activity"), ("Cattle", "cattle"), ("Status", "status")]
     search_fields = ["reference", "name", "farm_number", "owner__name", "location", "main_crops"]
     detail_url_name = "social:farm"
@@ -244,7 +316,7 @@ class FarmList(GenericListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         agg = Farm.objects.alive().aggregate(n=Count("id"), ha=Sum("hectares"), cattle=Sum("cattle"))
-        ctx["subtitle"] = f"{agg['n'] or 0} farms · {agg['ha'] or 0:,.1f} ha · {agg['cattle'] or 0:,} cattle. Each farm pays the farm levy per hectare."
+        ctx["subtitle"] = f"{agg['n'] or 0} plots · {agg['ha'] or 0:,.1f} ha · {agg['cattle'] or 0:,} cattle"
         return ctx
 
 
@@ -252,7 +324,10 @@ class FarmNew(GenericCreateView):
     model = Farm
     form_class = forms.FarmForm
     required_caps = ("farms.manage",)
-    title = "Register a farm"
+    title = "Register a farmer's plot"
+
+    def get_initial(self):
+        return {"scheme": self.request.GET.get("scheme")} if self.request.GET.get("scheme") else {}
     detail_url_name = "social:farm"
 
 
@@ -261,7 +336,7 @@ class FarmDetail(ActionDetail):
     required_caps = ("farms.view", "farms.manage")
     edit_url_name = "social:farm_edit"
     edit_caps = ("farms.manage",)
-    fields = [("Farm", "name"), ("Farm / plot no.", "farm_number"), ("Owner", "owner"), ("Ward", "ward"), ("Area / scheme", "location"),
+    fields = [("Farm / scheme", "scheme"), ("Holding", "name"), ("Plot number", "farm_number"), ("Farmer", "owner"), ("Ward", "ward"), ("Location", "location"),
               ("Hectares", "hectares"), ("Type", "farm_type"), ("Activity", "activity"), ("Main crops", "main_crops"), ("Cattle", "cattle"),
               ("Goats / sheep", "goats_sheep"), ("Irrigated (ha)", "irrigated_hectares"), ("Water source", "water_source"), ("GPS", "gps"),
               ("Notes", "notes")]

@@ -1,0 +1,80 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ lic.number }} – {{ lic.get_licence_type_display }}</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 14mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Times New Roman", Georgia, serif; color: #111; font-size: 12pt; line-height: 1.45; margin: 0; background: #e9e9e9; }
+  .sheet { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 14mm; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.25); position: relative; }
+  .frame { border: 3px double #1f7a3a; outline: 1px solid #c9a227; outline-offset: 3px; padding: 10mm 11mm 22mm; min-height: 262mm; position: relative; }
+  .head { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #1f7a3a; padding-bottom: 8px; }
+  .head img { width: 70px; height: 70px; }
+  .head .name { font-size: 17pt; font-weight: bold; letter-spacing: .5px; color: #1f7a3a; }
+  .head .lines { font-size: 9.5pt; line-height: 1.35; color: #333; }
+  .title { text-align: center; margin: 16px 0 4px; }
+  .title .kind { font-size: 20pt; font-weight: bold; letter-spacing: 2px; color: #1f7a3a; }
+  .title .no { font-size: 12pt; margin-top: 2px; }
+  .title .law { font-size: 10pt; color: #444; font-style: italic; margin-top: 4px; }
+  .intro { text-align: center; margin: 12px 0 8px; }
+  .holder { text-align: center; font-size: 17pt; font-weight: bold; margin: 2px 0 10px; }
+  table.d { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 11pt; }
+  table.d th { text-align: left; width: 38%; font-weight: normal; color: #333; padding: 5px 8px; border: 1px solid #bbb; background: #f4f7f4; }
+  table.d td { padding: 5px 8px; border: 1px solid #bbb; font-weight: bold; }
+  .period { text-align: center; font-size: 13pt; margin: 8px 0 12px; padding: 7px; border-top: 1px solid #1f7a3a; border-bottom: 1px solid #1f7a3a; }
+  h3 { font-size: 11.5pt; margin: 10px 0 4px; text-decoration: underline; }
+  ol { margin: 0 0 8px 18px; padding: 0; font-size: 10.5pt; }
+  .sign { margin-top: 26px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .sign .line { border-top: 1px solid #111; width: 62mm; padding-top: 4px; font-size: 10.5pt; }
+  .stamp { width: 40mm; height: 28mm; border: 1px dashed #888; color: #888; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+  .foot { position: absolute; left: 11mm; right: 11mm; bottom: 6mm; border-top: 1px solid #bbb; padding-top: 4px; font-size: 8.5pt; color: #555; text-align: center; }
+  .void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 64pt; color: rgba(200,0,0,.18); transform: rotate(-24deg); font-weight: bold; }
+  .print { text-align: center; margin: 10px; font-family: Arial, sans-serif; }
+  .print button { background: #205067; color: #fff; border: 0; padding: 10px 22px; font-size: 14px; border-radius: 4px; cursor: pointer; }
+  @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 0; } .print { display: none; } }
+</style></head>
+<body>
+<div class="print"><button onclick="window.print()">Print / save as PDF (A4)</button></div>
+<div class="sheet"><div class="frame">
+  {% if not valid %}<div class="void">{{ status_word }}</div>{% endif %}
+  <div class="head">
+    <img src="{{ logo }}" alt="">
+    <div>
+      <div class="name">{{ COUNCIL.NAME|upper }}</div>
+      <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}<br>Treasury Department – Licensing Section</div>
+    </div>
+  </div>
+  <div class="title">
+    <div class="kind">{{ lic.get_licence_type_display|upper }}</div>
+    <div class="no">Licence No. <strong>{{ lic.number }}</strong></div>
+    <div class="law">Issued by {{ COUNCIL.NAME }} under its trading and licensing by-laws</div>
+  </div>
+  <p class="intro">This is to certify that</p>
+  <p class="holder">{{ lic.account.name }}</p>
+  <p class="intro" style="margin-top:0">is hereby licensed to carry on the business described below, at the premises stated, for the period shown.</p>
+  <table class="d">
+    <tr><th>Trading name</th><td>{{ lic.business_name }}</td></tr>
+    <tr><th>Nature of business</th><td>{{ lic.business_activity|default:lic.get_licence_type_display }}</td></tr>
+    <tr><th>Premises / stand</th><td>{{ lic.premises }}{% if lic.property and lic.property.stand_number not in lic.premises %} (Stand {{ lic.property.stand_number }}){% endif %}</td></tr>
+    {% if centre %}<tr><th>Business centre</th><td>{{ centre }}</td></tr>{% endif %}
+    <tr><th>Ward</th><td>{{ ward|default:"—" }}</td></tr>
+    <tr><th>Council account number</th><td>{{ lic.account.account_number }}</td></tr>
+    <tr><th>Licence fee paid</th><td>USD {{ lic.fee|floatformat:2 }}{% if receipts %} – Receipt {{ receipts|join:", " }}{% endif %}</td></tr>
+    <tr><th>Date of issue</th><td>{{ lic.issue_date|date:"d F Y" }}</td></tr>
+  </table>
+  <div class="period">Valid from <strong>{{ lic.issue_date|date:"d F Y" }}</strong> to <strong>{{ lic.expiry_date|date:"d F Y" }}</strong></div>
+  <h3>Conditions</h3>
+  <ol>
+    <li>This licence shall be displayed in a conspicuous place at the licensed premises at all times.</li>
+    <li>It is valid only for the licensee, the business and the premises stated above, and may not be transferred without the written consent of the Council.</li>
+    <li>The licensee shall comply with the Council's by-laws, including public health, building and trading regulations, and shall permit inspection by authorised Council officers.</li>
+    <li>Rates, levies and rentals on the premises shall be kept paid up. The Council may suspend or cancel this licence for breach of any condition.</li>
+    <li>Application for renewal shall be made before the expiry date.</li>
+  </ol>
+  <div class="sign">
+    <div class="line">{{ lic.approved_by.get_full_name|default:"" }}<br><small>Treasurer (Head of Finance)</small></div>
+    <div class="stamp">Council stamp</div>
+    <div class="line"><br><small>Chief Executive Officer</small></div>
+  </div>
+  <div class="foot">Verify this licence at {{ verify_url }} · {{ COUNCIL.NAME }}</div>
+</div></div>
+</body></html>

@@ -118,7 +118,7 @@ def staff_entities(user):
         "notifications": (Notification.objects.filter(recipient=user), s.NotificationSerializer),
         # registers added for every department
         "staff": (_staff_scope(user), s.StaffSerializer),
-        "trading_areas": (s.TradingArea.objects.all(), s.TradingAreaSerializer) if c("areas.view", "accounts.manage") else None,
+        "trading_areas": (s.TradingArea.objects.all(), s.TradingAreaSerializer) if c("areas.view", "accounts.manage", "farms.view", "farms.manage") else None,
         "leases": (s.Lease.objects.select_related("lessee", "premises"), s.LeaseSerializer) if c("leases.view", "leases.manage") else None,
         "claims": (s.AccountClaim.objects.select_related("user", "area", "matched_property__account", "account"), s.ClaimSerializer)
         if c("claims.review") else None,

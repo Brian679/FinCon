@@ -61,8 +61,31 @@ class FarmForm(BaseModelForm):
 
     class Meta:
         model = Farm
-        fields = ["name", "owner", "farm_number", "ward", "location", "hectares", "farm_type", "activity", "main_crops", "cattle", "goats_sheep",
-                  "irrigated_hectares", "water_source", "gps", "status", "notes"]
+        fields = ["scheme", "name", "owner", "farm_number", "ward", "location", "hectares", "farm_type", "activity", "main_crops", "cattle",
+                  "goats_sheep", "irrigated_hectares", "water_source", "gps", "status", "notes"]
+        labels = {"name": "Holding name", "owner": "Farmer (council account)", "farm_number": "Plot number", "location": "Location (if not in a farm)"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from finance.models import TradingArea
+
+        self.fields["scheme"].queryset = TradingArea.objects.alive().filter(kind=TradingArea.Kind.FARMING, is_active=True).order_by("name")
+        self.fields["location"].required = False
+
+    def clean(self):
+        d = super().clean()
+        if not d.get("scheme") and not d.get("location"):
+            self.add_error("location", "Choose the farm, or enter the location.")
+        return d
+
+
+class FarmSchemeForm(BaseModelForm):
+    class Meta:
+        from finance.models import TradingArea as _TA
+
+        model = _TA
+        fields = ["name", "ward", "description", "is_active"]
+        labels = {"name": "Farm / scheme name"}
 
 
 class WaterPointForm(BaseModelForm):

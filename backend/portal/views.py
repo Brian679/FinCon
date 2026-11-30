@@ -220,7 +220,9 @@ def licence_certificate(request, pk):
     accounts = my_accounts(request.user)
     lic = get_object_or_404(Licence.objects.alive().filter(Q(account__in=accounts) | Q(applicant=request.user)).distinct(), pk=pk,
                             status=Licence.Status.ISSUED)
-    return render(request, "finance/licence_certificate.html", {"lic": lic, "title": lic.number})
+    from finance.services import licence_context
+
+    return render(request, "finance/licence_a4.html", licence_context(lic, request))
 
 
 @client_required

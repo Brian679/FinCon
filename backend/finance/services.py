@@ -1180,8 +1180,8 @@ def area_overview(year=None):
 
     year = year or timezone.localdate().year
     today = timezone.localdate()
-    props = list(Property.objects.alive().filter(is_active=True, area__isnull=False).values(
-        "id", "area_id", "account_id", "land_use", "business_name"))
+    props = list(Property.objects.alive().filter(is_active=True, area__isnull=False).exclude(area__kind=TradingArea.Kind.FARMING).values(
+        "id", "area_id", "area__parent_id", "account_id", "land_use", "business_name"))
     owed = dict(Bill.objects.alive().filter(property__isnull=False).exclude(status__in=[Bill.Status.CANCELLED, Bill.Status.PAID])
                 .values("property").annotate(t=Sum(F("amount") - F("amount_paid"))).values_list("property", "t"))
     paid_year = dict(Bill.objects.alive().filter(property__isnull=False, created_at__year=year).exclude(status=Bill.Status.CANCELLED)
@@ -1190,10 +1190,12 @@ def area_overview(year=None):
     for lic in Licence.objects.alive().filter(property__isnull=False).order_by("created_at").values("property", "status", "expiry_date"):
         latest[lic["property"]] = lic
     on_app = set(ClientAccount.portal_users.through.objects.values_list("clientaccount_id", flat=True))
-    rows = {a.pk: {"area": a, "shops": 0, "paid": 0, "owing": 0, "owed": ZERO_D, "no_licence": 0, "not_on_app": 0, "collected": ZERO_D}
-            for a in TradingArea.objects.alive().filter(is_active=True)}
+    centres = TradingArea.objects.alive().filter(is_active=True, parent__isnull=True).exclude(kind=TradingArea.Kind.FARMING) \
+        .prefetch_related("sections")
+    rows = {a.pk: {"area": a, "shops": 0, "paid": 0, "owing": 0, "owed": ZERO_D, "no_licence": 0, "not_on_app": 0, "collected": ZERO_D,
+                   "sections": [s for s in a.sections.all() if s.is_active and not s.is_deleted]} for a in centres}
     for p in props:
-        r = rows.get(p["area_id"])
+        r = rows.get(p["area__parent_id"] or p["area_id"])
         if r is None:
             continue
         debt = owed.get(p["id"]) or ZERO_D
@@ -1620,6 +1622,23 @@ def remove_stand_beneficiary(user, b):
 LETTER_TITLES = {"RESIDENCE": ("Confirmation of residence", "letter"), "CLEARANCE": ("Rates clearance certificate", "certificate"),
                  "OWNERSHIP": ("Confirmation of stand ownership", "letter"), "CESSION": ("Approval of cession (transfer) of stand", "letter"),
                  "BURIAL": ("Burial order", "order")}
+
+
+def licence_context(lic, request):
+    """Everything the printable A4 licence shows (staff site, residents' portal and the client app)."""
+    from django.templatetags.static import static
+    from django.urls import reverse
+
+    today = timezone.localdate()
+    valid = lic.status == Licence.Status.ISSUED and lic.expiry_date and lic.expiry_date >= today
+    word = "VALID" if valid else ("EXPIRED" if lic.status in (Licence.Status.ISSUED, Licence.Status.EXPIRED) else lic.get_status_display().upper())
+    receipts = list(Receipt.objects.alive().filter(bill=lic.bill, status__in=Receipt.COUNTABLE).values_list("number", flat=True)) if lic.bill_id else []
+    area = lic.property.area if lic.property_id and lic.property.area_id else None
+    centre = (f"{area.parent.name} – {area.name}" if area.parent_id else area.name) if area else ""
+    ward = lic.ward or (lic.property.ward if lic.property_id else None)
+    return {"lic": lic, "valid": valid, "status_word": word, "receipts": receipts, "centre": centre, "ward": ward,
+            "logo": request.build_absolute_uri(static("img/logo.svg")), "COUNCIL": settings.COUNCIL,
+            "verify_url": request.build_absolute_uri(reverse("licence_verify")) + f"?number={lic.number}"}
 
 
 def letter_context(c, request):

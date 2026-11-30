@@ -184,15 +184,24 @@ class TradingArea(SyncModel):
     council stands, shops and stalls are located."""
 
     class Kind(models.TextChoices):
-        SHOPPING_CENTRE = "SC", "Shopping / business centre"
+        SHOPPING_CENTRE = "SC", "Business centre"
         GROWTH_POINT = "GP", "Growth point"
-        TOWNSHIP = "TS", "Township / residential area"
+        TOWNSHIP = "TS", "Township"
         MARKET = "MKT", "Market / vending site"
         SERVICE_CENTRE = "RSC", "Rural service centre"
-        FARMING = "FARM", "Farming / plantation area"
+        # sections of a business centre / growth point / township
+        RESIDENTIAL = "RES", "Residential area"
+        INDUSTRIAL = "IND", "Industrial area"
+        LIGHT_INDUSTRIAL = "LIND", "Light industrial area"
+        # farms: a farm / scheme with many farmers' plots
+        FARMING = "FARM", "Farm / farming scheme"
+
+    SECTION_KINDS = ("RES", "IND", "LIND")
 
     name = models.CharField(max_length=120, unique=True)
     kind = models.CharField(max_length=4, choices=Kind.choices, default=Kind.SHOPPING_CENTRE)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="sections",
+                               verbose_name="Business centre", help_text="For a residential, industrial or light industrial area: the centre it belongs to")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     description = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
@@ -202,6 +211,28 @@ class TradingArea(SyncModel):
 
     def __str__(self):
         return f"{self.name} ({self.get_kind_display()}, Ward {self.ward or '-'})"
+
+    @property
+    def is_section(self):
+        return self.kind in self.SECTION_KINDS
+
+    @property
+    def centre(self):
+        """The business centre this area belongs to (itself for a centre)."""
+        return self.parent if self.parent_id else self
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.is_section:
+            if not self.parent_id:
+                raise ValidationError({"parent": "Choose the business centre this area belongs to."})
+            if self.parent.is_section or self.parent.kind == self.Kind.FARMING:
+                raise ValidationError({"parent": "A residential or industrial area belongs to a business centre, growth point or township."})
+            if self.parent_id == self.pk:
+                raise ValidationError({"parent": "An area cannot belong to itself."})
+        elif self.parent_id:
+            raise ValidationError({"parent": "Only residential, industrial and light industrial areas belong to a business centre."})
 
 
 class ClientAccount(SyncModel):

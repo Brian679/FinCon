@@ -352,7 +352,7 @@ class StaffSerializer(serializers.ModelSerializer):
 class TradingAreaSerializer(SyncSerializer):
     class Meta:
         model = TradingArea
-        fields = _sync_fields(TradingArea, ["name", "kind", "ward", "description", "is_active"])
+        fields = _sync_fields(TradingArea, ["name", "kind", "parent", "ward", "description", "is_active"])
 
 
 class LeaseSerializer(SyncSerializer):
@@ -774,7 +774,7 @@ class PermitSerializer(_NamedFKSerializer):
 class FarmSerializer(_NamedFKSerializer):
     class Meta:
         model = sm.Farm
-        fields = _sync_fields(sm.Farm, ["reference", "name", "owner", "farm_number", "ward", "location", "hectares", "farm_type", "activity",
+        fields = _sync_fields(sm.Farm, ["reference", "name", "owner", "scheme", "property", "farm_number", "ward", "location", "hectares", "farm_type", "activity",
                                         "main_crops", "cattle", "goats_sheep", "irrigated_hectares", "water_source", "gps", "status", "notes"])
 
 

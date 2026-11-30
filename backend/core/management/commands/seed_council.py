@@ -350,6 +350,81 @@ class Command(BaseCommand):
         self._demo_admin(u)
         self._demo_available_stands(u)
         self._demo_many_places(u)
+        self._demo_sections_and_farms(u)
+
+    def _demo_sections_and_farms(self, u):
+        """Residential, industrial and light industrial areas under business centres, and farms with their farmers (illustrative only)."""
+        from datetime import timedelta
+
+        from finance import services as fin
+        from finance.models import ClientAccount as Acc, Property, RevenueHead, TradingArea
+        from social.models import Farm
+
+        today = timezone.localdate()
+        sections = [("Checheche Growth Point", "RES", "Checheche Low-Density Residential"), ("Checheche Growth Point", "RES", "Checheche High-Density Residential"),
+                    ("Checheche Growth Point", "LIND", "Checheche Light Industrial Area"), ("Rimbi Business Centre", "RES", "Rimbi Residential Area"),
+                    ("Mount Selinda Business Centre", "RES", "Mount Selinda Residential Area"), ("Chisumbanje Business Centre", "IND", "Chisumbanje Industrial Area"),
+                    ("Chisumbanje Business Centre", "RES", "Chisumbanje Residential Area"),
+                    ("Birchenough Bridge Growth Point", "RES", "Birchenough Bridge Residential Area"),
+                    ("Birchenough Bridge Growth Point", "LIND", "Birchenough Bridge Light Industrial Area")]
+        people = ["T. Chikwanha", "M. Sithole", "F. Mlambo", "R. Moyo", "P. Dube", "S. Ncube", "L. Gumbo", "C. Mapfumo", "E. Rusere", "N. Zhou",
+                  "J. Marufu", "K. Chari"]
+        n = 0
+        for centre_name, kind, name in sections:
+            centre = TradingArea.objects.filter(name=centre_name).first()
+            if centre is None:
+                continue
+            sec = TradingArea.objects.create(name=name, kind=kind, parent=centre, ward=centre.ward)
+            for i in range(1, 4 if kind == "RES" else 3):
+                n += 1
+                who = people[n % len(people)]
+                if kind == "RES":
+                    acc = Acc.objects.create(name=f"{who} ({name.split()[0]})", account_type="IND", phone=f"07735{n:05d}", ward=centre.ward)
+                    Property.objects.create(account=acc, area=sec, stand_number=f"{''.join(w[0] for w in name.split()[:3]).upper()}-R{100 + i}", location=name, ward=centre.ward,
+                                            land_use="RES", monthly_rates=Decimal("10"))
+                else:
+                    biz = ["Engineering Works", "Timber Yard", "Grinding & Milling", "Panel Beaters"][i % 4]
+                    acc = Acc.objects.create(name=f"{who.split()[-1]} {biz} (Pvt) Ltd", account_type="BUS", phone=f"07736{n:05d}", ward=centre.ward)
+                    Property.objects.create(account=acc, area=sec, stand_number=f"{''.join(w[0] for w in name.split()[:3]).upper()}-I{i}", location=name, ward=centre.ward,
+                                            land_use="IND", business_name=f"{who.split()[-1]} {biz}", monthly_rates=Decimal("40"))
+        # Farms: each farm has many farmers' plots (5, 7, 10 ha …)
+        nro = u["natres.officer"]
+        schemes = {}
+        for name, ward, desc in (("Chibuwe Irrigation Scheme", 25, "Smallholder irrigation plots on the Save River"),
+                                 ("Middle Sabi Farms", 22, "Estates and irrigation plots, Middle Sabi"),
+                                 ("Tanganda Farms", 8, "Tea and mixed farming, Tanganda"),
+                                 ("Rimbi A1 Farms", 14, "A1 resettlement plots, Rimbi")):
+            schemes[name] = TradingArea.objects.filter(name=name).first() or TradingArea.objects.create(name=name, kind="FARM", ward=ward, description=desc)
+        old = {"Middle Sabi farms": "Middle Sabi Farms", "Tanganda farms": "Tanganda Farms", "Chibuwe farms": "Chibuwe Irrigation Scheme"}
+        for f in Farm.objects.all():
+            if f.location in old:
+                f.scheme = schemes[old[f.location]]
+                f.save()
+        plots = [("Chibuwe Irrigation Scheme", "CB", [5, 7, 10, 5, 7, 10, 5, 7]), ("Middle Sabi Farms", "MS", [10, 7, 5, 10]),
+                 ("Rimbi A1 Farms", "RA", [5, 5, 7, 10, 7]), ("Tanganda Farms", "TG", [10, 7, 5])]
+        surnames = ["Mutasa", "Chipunza", "Makoni", "Dhliwayo", "Nyamande", "Mhlanga", "Sibanda", "Moyo", "Chiwara", "Gwenzi"]
+        k = 0
+        for scheme_name, code, sizes in plots:
+            for j, ha in enumerate(sizes, start=1):
+                k += 1
+                farmer = Acc.objects.create(name=f"{'ABCDEGJKLMNPRST'[k % 15]}. {surnames[k % len(surnames)]}", account_type="FARM",
+                                            phone=f"07737{k:05d}", ward=schemes[scheme_name].ward)
+                Farm(name=f"Plot {code}-{j:02d}", owner=farmer, farm_number=f"{code}-P{j:02d}", scheme=schemes[scheme_name], hectares=Decimal(ha),
+                     farm_type="IRRIG" if code == "CB" else "A1", activity="CROPS" if code == "CB" else "MIXED",
+                     main_crops="Maize, wheat, sugar beans" if code == "CB" else "Maize, groundnuts", irrigated_hectares=Decimal(ha) if code == "CB" else Decimal(0),
+                     created_by=nro).save()
+        year = today.year
+        fin.run_levy_billing(u["treasurer"], RevenueHead.objects.get(code="FARM-LEVY"), year)
+        fin.run_property_billing(u["treasurer"], year, 1 if today.month <= 6 else 2)
+        # some farmers and residents have paid (cash to a collector, mobile money online)
+        paid = 0
+        for prop in Property.objects.filter(area__kind__in=["FARM", "RES", "IND", "LIND"]).order_by("stand_number"):
+            paid += 1
+            if paid % 3 == 0:
+                continue
+            for bill in prop.bills.filter(status="UNPAID"):
+                fin.issue_receipt(u["collector"], revenue_head=bill.revenue_head, amount=bill.amount, account=prop.account, bill=bill, channel="FIELD")
+                break
 
     def _demo_available_stands(self, u):
         """Surveyed stands the Growth Point Manager can allocate (illustrative only)."""

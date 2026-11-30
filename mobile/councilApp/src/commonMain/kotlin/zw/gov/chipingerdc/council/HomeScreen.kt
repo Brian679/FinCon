@@ -122,7 +122,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.department != "SOCIAL") {
             if (me.can("hunts.view")) add(Tile("CAMPFIRE trophy fees", Screen.Register("trophy_hunts")))
             if (me.can("permits.view")) add(Tile("Sand, mining & forestry permits", Screen.Register("resource_permits")))
-            if (me.can("farms.view")) add(Tile("Farms register (farm levy)", Screen.Register("farms")))
+            if (me.can("farms.view")) add(Tile("Farms", Screen.Farms))
         }
     }
     // Administration, by functional unit (same units as the website)
@@ -185,7 +185,7 @@ fun CouncilMenu(ctx: Ctx) {
         }
         if (me.can("permits.view", "permits.manage")) add(reg("Sand, mining & forestry permits", "resource_permits", "permits.manage"))
         if (me.can("incidents.view") && !communityStaff && me.can("wildlife.manage")) add(Tile("Human-wildlife conflict & fires", Screen.Incidents, add = Screen.NewIncident))
-        if (me.can("farms.view", "farms.manage")) add(reg("Agricultural farms", "farms", "farms.manage"))
+        if (me.can("farms.view", "farms.manage")) { add(Tile("Farms", Screen.Farms)); add(reg("Farmers & plots", "farms", "farms.manage")) }
         if (me.can("stands.view") && !me.can("stands.manage")) add(Tile("Housing & stands (Growth Points)", Screen.Stands))
     }
     val growth = buildList {
