@@ -130,6 +130,10 @@ def receipt_void_decide(request, pk):
 
 
 # ------------------------------------------------------------- client accounts
+RECEIPT_CHANNELS = {"COUNTER": "Council offices (counter)", "FIELD": "Revenue collectors (field)", "PORTAL": "Online – residents' portal",
+                    "CLIENT_APP": "Online – client app"}
+
+
 class AccountList(GenericListView):
     model = ClientAccount
     required_caps = ("accounts.manage", "finance.view_all")

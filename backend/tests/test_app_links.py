@@ -105,3 +105,17 @@ class AppLinkTests(CouncilTestCase):
             "title": "Water supply interruption", "body": "Chipinge town, Saturday 08:00–14:00", "category": "WATER",
             "published_on": timezone.localdate().isoformat()}})
         self.assertIn("Water supply interruption", {n["title"] for n in self.pull(resident)["public_notices"]["items"]})
+
+    def test_financial_reports_page_names_channels_and_officers(self):
+        from django.test import Client
+
+        self.push(self.api("collector"), "receipt.create", {"id": str(uuid.uuid4()), "account": str(self.acc.pk), "revenue_head": str(self.rates.pk),
+                                                             "amount": "15", "currency": "USD", "method": "CASH"})
+        w = Client()
+        w.login(username="accountant", password=PW)
+        r = w.get("/staff/finance/reports/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Revenue collectors (field)")
+        self.assertContains(r, self.user("collector").get_full_name())
+        self.assertNotContains(r, ">FIELD<")
+        self.assertContains(w.get("/staff/finance/accounts/?debtors=1"), "Debtors – largest balance first")
