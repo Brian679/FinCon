@@ -63,6 +63,6 @@ fun rememberApprovals(ctx: Ctx): List<Approval> {
                 it.stageLabel.ifBlank { "Approval" }, Screen.LeaveDetail(it.id), leave = it)) }
         if (me.can("receipt.void_approve")) receipts.filter {
             it.status == "VOID_REQ" && it.voidRequestedBy != me.id && it.receivedBy != me.id && it.localNote == null
-        }.forEach { add(Approval("Receipt void", it.number, it.voidReason, "Approve void", Screen.ReceiptDetail(it.id), receipt = it)) }
+        }.forEach { add(Approval("Receipt void", it.number, it.voidReason, "Approve cancellation", Screen.ReceiptDetail(it.id), receipt = it)) }
     }
 }

@@ -192,7 +192,7 @@ fun CashUpsScreen(ctx: Ctx) {
                 val v = c.variance.toDoubleOrNull() ?: 0.0
                 RowCard("${prettyDate(c.date).take(11)} · ${c.cashierName}", "Expected ${c.currency} ${money(c.expectedCash)} · declared ${money(c.declaredCash)}" +
                     (if (v != 0.0) " · variance ${money(c.variance)}" else " · balanced") + (c.verifiedByName?.takeIf { it.isNotBlank() }?.let { "\nVerified by $it" } ?: ""),
-                    null, c.statusLabel, if (v != 0.0 && c.status == "SUBMITTED") "URGENT" else c.status, c.localNote)
+                    null, c.statusLabel, if (c.status == "SUBMITTED") "PENDING" else c.status, c.localNote)
                 if (c.status == "SUBMITTED" && ctx.me.can("cashup.verify") && c.cashierId != ctx.me.id && c.localNote == null) {
                     ActionPanel("Verify cash-up of ${c.cashierName}", listOf(FieldSpec("notes", "Notes")), listOf("ok" to "Verify – cash agrees",
                         "reject" to "Query the variance")) { a, vals ->

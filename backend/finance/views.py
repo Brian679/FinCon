@@ -330,7 +330,7 @@ class CashUpList(GenericListView):
 def cashup_new(request):
     form = forms.CashUpForm(request.POST or None, initial={"currency": "USD"})
     pending = Receipt.objects.alive().filter(received_by=request.user, cashup__isnull=True, status__in=Receipt.COUNTABLE)
-    summary = pending.values("currency", "method").annotate(t=Sum("amount"), n=Count("id")).order_by("currency", "method")
+    summary = [{**s, "method": dict(Receipt.Method.choices).get(s["method"], s["method"])} for s in pending.values("currency", "method").annotate(t=Sum("amount"), n=Count("id")).order_by("currency", "method")]
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         cashup = run_action(request, services.submit_cashup, currency=d["currency"], declared_cash=d["declared_cash"], notes=d["notes"],

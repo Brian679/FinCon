@@ -183,19 +183,19 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
                 if (rc.localNote != null) InfoBox(rc.localNote!!)
             }
             if (rc.status == "VALID" && rc.localNote == null && ctx.me.can("receipt.void_request", "receipt.void_approve")) {
-                SectionCard("Request void") {
+                SectionCard("Request cancellation") {
                     Field("Reason", reason, { reason = it })
-                    PrimaryButton("Request void", enabled = reason.isNotBlank(), color = CrdcColors.Danger, onClick = {
+                    PrimaryButton("Request cancellation", enabled = reason.isNotBlank(), color = CrdcColors.Danger, onClick = {
                         ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Pending synchronisation")
-                        ctx.sdk.enqueue("receipt.void_request", "Void ${rc.number}", Entities.RECEIPTS, rc.id) { put("receipt", rc.id); put("reason", reason) }
+                        ctx.sdk.enqueue("receipt.void_request", "Cancellation request ${rc.number}", Entities.RECEIPTS, rc.id) { put("receipt", rc.id); put("reason", reason) }
                     })
                 }
             }
             if (rc.status == "VOID_REQ" && rc.localNote == null && ctx.me.can("receipt.void_approve") && rc.voidRequestedBy != ctx.me.id && rc.receivedBy != ctx.me.id) {
-                InfoBox("Void requested: ${rc.voidReason}", CrdcColors.Warning)
-                DecisionPanel("Void decision", "Approve void") { ok, comment ->
+                InfoBox("Cancellation requested: ${rc.voidReason}", CrdcColors.Warning)
+                DecisionPanel("Void decision", "Approve cancellation") { ok, comment ->
                     ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Pending synchronisation")
-                    ctx.sdk.enqueue("receipt.void_decide", "Void decision ${rc.number}", Entities.RECEIPTS, rc.id) {
+                    ctx.sdk.enqueue("receipt.void_decide", "Cancellation decision ${rc.number}", Entities.RECEIPTS, rc.id) {
                         put("receipt", rc.id); put("approve", ok); put("comment", comment)
                     }
                 }
