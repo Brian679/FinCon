@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -127,6 +129,7 @@ fun MyProfileScreen(ctx: Ctx) {
 // ================================================================= payroll
 @Composable
 fun PayrollScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val slips by ctx.sdk.observe(Entities.PAYSLIPS, Payslip.serializer()).collectAsState(initial = emptyList())
     val now = Clock.System.now().toLocalDateTime(TimeZone.of("Africa/Harare")).date
     val periods = (slips.map { it.year to it.month } + (now.year to now.monthNumber)).distinct().sortedWith(compareByDescending<Pair<Int, Int>> { it.first }.thenByDescending { it.second })
@@ -135,6 +138,7 @@ fun PayrollScreen(ctx: Ctx) {
     val drafts = list.count { it.status == "DRAFT" }
     AppScreen("Payroll", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item {
                 androidx.compose.foundation.layout.Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ChoicePicker("Month", periods.map { "${it.first}-${it.second}" to monthName(it.first, it.second) }, "${period.first}-${period.second}") { v ->
@@ -154,7 +158,7 @@ fun PayrollScreen(ctx: Ctx) {
                 }
             }
             if (list.isEmpty()) item { Empty("No payslips for this month.") }
-            items(list, key = { it.id }) { s ->
+            items(list.matching(listQuery), key = { it.id }) { s ->
                 RowCard(s.employeeName, "${Choices.departments.firstOrNull { it.first == s.department }?.second ?: s.department} · net ${money(s.net)} · paid ${money(s.amountPaid)}",
                     if (d(s.balance) > 0) "owes ${money(s.balance)}" else null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status, s.localNote) { ctx.go(Screen.PayslipDetail(s.id)) }
             }
@@ -214,12 +218,14 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
 // ================================================================ salaries
 @Composable
 fun SalariesScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val salaries by ctx.sdk.observe(Entities.SALARY_PROFILES, SalaryProfile.serializer()).collectAsState(initial = emptyList())
     val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
     val missing = staff.filter { s -> s.isActive && salaries.none { it.employeeId == s.userId } }
     AppScreen("Salaries", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            items(salaries.sortedBy { it.employeeName }, key = { it.id }) { p ->
+            item { ListSearch(listQuery) { listQuery = it } }
+            items(salaries.sortedBy { it.employeeName }.matching(listQuery), key = { it.id }) { p ->
                 RowCard(p.employeeName, "${p.roleLabel} · grade ${p.grade} · gross ${money(p.gross)} · deductions ${money(p.deductions)}",
                     "${p.currency} ${money(p.net)}", if (p.isActive) null else "Off payroll", "SECONDARY", p.localNote) {
                     if (ctx.me.can("payroll.manage") && p.employeeId != ctx.me.id) ctx.go(Screen.SalaryEdit(p.employeeId))
@@ -337,14 +343,16 @@ fun TaxTablesScreen(ctx: Ctx) {
 
 @Composable
 fun ArrearsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val slips by ctx.sdk.observe(Entities.PAYSLIPS, Payslip.serializer()).collectAsState(initial = emptyList())
     val rows = slips.filter { it.status in listOf("APPROVED", "PART") }.groupBy { it.employeeId }
         .map { (_, l) -> Triple(l.first().employeeName, l.size, l.sumOf { d(it.balance) }) }.sortedByDescending { it.third }
     AppScreen("Salaries owed to staff", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item { Kpi("Total owed", "$${money(rows.sumOf { it.third }.toString())}", "${rows.size} people", CrdcColors.Danger, Modifier.fillMaxWidth()) }
             if (rows.isEmpty()) item { Empty("No outstanding salaries.") }
-            items(rows, key = { it.first }) { (name, months, owed) -> RowCard(name, "$months month(s) not fully paid", "$${money(owed.toString())}") }
+            items(rows.matching(listQuery), key = { it.first }) { (name, months, owed) -> RowCard(name, "$months month(s) not fully paid", "$${money(owed.toString())}") }
         }
     }
 }

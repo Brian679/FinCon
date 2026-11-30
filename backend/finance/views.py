@@ -17,6 +17,8 @@ from accounts.decorators import cap_required, staff_required
 from core.crud import (
     SafeCsvWriter, GenericCreateView, GenericDetailView, GenericListView, GenericUpdateView, log_export, run_action,
 )
+from core import audit
+from core.models import AuditLog
 from core.views import finance_kpis, pending_approvals
 
 from . import forms, services
@@ -198,7 +200,25 @@ def account_detail(request, pk):
         "title": str(account), "account": account, "bills": bills[:50], "receipts": receipts[:50], "statement": statement,
         "properties": account.properties.alive(), "licences": account.licences.alive(), "portal_users": account.portal_users.all(),
         "property_form": forms.PropertyForm(), "bill_form": forms.BillForm(),
+        "can_set_type": request.user.has_cap("licence.approve", "billing.run"),
+        "business_types": __import__("finance.models", fromlist=["BusinessType"]).BusinessType.objects.alive().filter(is_active=True),
     })
+
+
+@cap_required("licence.approve", "billing.run")
+@require_POST
+def property_type(request, pk):
+    """Treasury sets the kind of business at a stand (it decides the licence fee and the standard rates)."""
+    from .models import BusinessType
+
+    prop = get_object_or_404(Property.objects.alive(), pk=pk)
+    t = BusinessType.objects.alive().filter(pk=request.POST.get("business_type") or None).first()
+    old = prop.business_type
+    prop.business_type = t
+    prop.save(update_fields=["business_type", "updated_at"])
+    audit.log(AuditLog.Action.UPDATE, prop, message=f"Business type: {old or '—'} → {t or '—'}")
+    messages.success(request, f"Stand {prop.stand_number}: {t or 'no business type'}.")
+    return redirect("finance:account", pk=prop.account_id)
 
 
 @cap_required("accounts.manage")
@@ -211,6 +231,12 @@ def property_add(request, pk):
         prop.account = account
         prop.created_by = request.user
         prop.save()
+        if prop.business_type_id and not request.user.has_cap("licence.approve", "billing.run"):
+            # the business type sets the licence fee and rates: Treasury is told so a wrong (cheaper) type is caught
+            services.notify(services.users_with_cap("licence.approve", "FINANCE"), f"Business type set: {prop}",
+                            f"{request.user.get_full_name()} recorded stand {prop.stand_number} ({prop.business_name or 'no trading name'}) as "
+                            f"'{prop.business_type.name}' – licence fee USD {prop.business_type.licence_fee}. Check it is correct.",
+                            f"/staff/finance/accounts/{account.pk}/")
         messages.success(request, f"{prop} added.")
     else:
         messages.error(request, f"Property not saved: {form.errors.as_text()}")
@@ -863,7 +889,7 @@ def reports(request):
 
 
 # ================================================================ areas
-from .models import AccountClaim, Lease, Property, TradingArea  # noqa: E402
+from .models import AccountClaim, BusinessType, Lease, Property, TradingArea  # noqa: E402
 
 
 @cap_required("areas.view", "accounts.manage")
@@ -909,6 +935,45 @@ class AreaList(GenericListView):
                      ("Send message to clients", "finance:broadcast", ("reminders.send",))]
 
 
+class BusinessTypeList(GenericListView):
+    from .models import BusinessType as model  # noqa: N811
+
+    required_caps = ("areas.view", "accounts.manage", "licence.view")
+    title = "Business Types & Licence Fees"
+    columns = [("Business type", "name"), ("Licence fee (USD a year)", "licence_fee"), ("Standard rates (USD a month)", "monthly_rates"),
+               ("Stands", lambda t: t.properties.alive().count()), ("Active", "is_active")]
+    search_fields = ["name", "description"]
+    detail_url_name = "finance:business_type_edit"
+    create_url_name = "finance:business_type_new"
+    create_caps = ("licence.approve", "billing.run")
+
+
+class BusinessTypeCreate(GenericCreateView):
+    from .models import BusinessType as model  # noqa: N811
+
+    form_class = forms.BusinessTypeForm
+    required_caps = ("licence.approve", "billing.run")
+    title = "New business type"
+    success_url_name = "finance:business_types"
+
+    def get_success_url(self):
+        from django.urls import reverse
+
+        return reverse("finance:business_types")
+
+
+class BusinessTypeUpdate(GenericUpdateView):
+    from .models import BusinessType as model  # noqa: N811
+
+    form_class = forms.BusinessTypeForm
+    required_caps = ("licence.approve", "billing.run")
+
+    def get_success_url(self):
+        from django.urls import reverse
+
+        return reverse("finance:business_types")
+
+
 class AreaCreate(GenericCreateView):
     model = TradingArea
     form_class = forms.TradingAreaForm
@@ -940,7 +1005,15 @@ def area_detail(request, pk):
         every_shown = every.filter(area=area)
     else:
         every_shown = every
-    rows = [services.property_compliance(p) for p in every_shown.order_by("area__kind", "stand_number")]
+    q = request.GET.get("q", "").strip()
+    btype = request.GET.get("type", "")
+    listed = every_shown
+    if q:
+        listed = listed.filter(Q(stand_number__icontains=q) | Q(business_name__icontains=q) | Q(account__name__icontains=q)
+                               | Q(account__account_number__icontains=q) | Q(account__phone__icontains=q) | Q(business_type__name__icontains=q))
+    if btype:
+        listed = listed.filter(business_type_id=btype)
+    rows = [services.property_compliance(p) for p in listed.select_related("business_type").order_by("area__kind", "stand_number")]
     show = request.GET.get("show", "")
     if show == "owing":
         rows = [r for r in rows if not r["ok"]]
@@ -974,7 +1047,8 @@ def area_detail(request, pk):
         r["first_bill"] = r["property"].bills.alive().filter(status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID]).order_by("due_date").first()
     return render(request, "finance/area_detail.html", {"title": area.name, "area": area, "rows": rows, "summary": summary, "show": show,
                                                         "can_receipt": request.user.has_cap("receipt.create"), "by_section": by_section if sections else [],
-                                                        "section": request.GET.get("section", ""), "section_obj": section})
+                                                        "section": request.GET.get("section", ""), "section_obj": section, "q": q, "btype": btype,
+                                                        "types": BusinessType.objects.alive().filter(properties__in=every).distinct().order_by("name")})
 
 
 @cap_required("accounts.manage")

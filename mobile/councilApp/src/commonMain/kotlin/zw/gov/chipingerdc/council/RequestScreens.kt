@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.background
@@ -88,6 +90,7 @@ fun fundsApprovals(me: Me, list: List<FundsRequest>): List<Approval> = buildList
 // ------------------------------------------------------------------ list
 @Composable
 fun FundsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val me = ctx.me
     val all by ctx.sdk.observe(Entities.FUNDS_REQUESTS, FundsRequest.serializer()).collectAsState(initial = emptyList())
     val waiting = all.filter { fundsStage(me, it) != null || canPreparePayment(me, it) }
@@ -108,8 +111,9 @@ fun FundsScreen(ctx: Ctx) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New request", onClick = { ctx.go(Screen.NewFunds) }) }
         Tabs(tabs, tab) { tab = it }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No requests.") }
-            items(shown, key = { it.id }) { r ->
+            items(shown.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.title, "${r.reference} · ${r.requestedByName}\n${r.statusLabel}",
                     "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) {
                     ctx.go(Screen.FundsDetail(r.id))
@@ -261,6 +265,7 @@ fun NewFundsScreen(ctx: Ctx) {
 // ================================================================= memos
 @Composable
 fun MemosScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val me = ctx.me
     val all by ctx.sdk.observe(Entities.MEMOS, Memo.serializer()).collectAsState(initial = emptyList())
     var tab by remember { mutableStateOf("in") }
@@ -270,8 +275,9 @@ fun MemosScreen(ctx: Ctx) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Send memo / request to a department", onClick = { ctx.go(Screen.NewMemo) }) }
         Tabs(listOf("in" to "Received (${received.count { it.status == "SENT" }} new)", "out" to "Sent"), tab) { tab = it }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No memos.") }
-            items(shown, key = { it.id }) { m ->
+            items(shown.matching(listQuery), key = { it.id }) { m ->
                 val who = if (tab == "in") "From ${m.senderName} (${m.fromDepartmentLabel})" else "To ${m.toUserName?.takeIf { it.isNotBlank() } ?: "Head of"} ${m.toDepartmentLabel}"
                 RowCard(m.subject, "${m.reference} · ${m.kindLabel} · $who", null, m.statusLabel, m.status, m.localNote) { ctx.go(Screen.MemoDetail(m.id)) }
             }

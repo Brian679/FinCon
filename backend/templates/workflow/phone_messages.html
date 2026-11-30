@@ -4,7 +4,7 @@
 <div class="row g-4">
 <div class="{% if form %}col-xl-7{% else %}col-12{% endif %}">
 <p><a href="?show=open"{% if show == "open" %} class="fw-bold"{% endif %}>Open</a> · <a href="?show=all"{% if show == "all" %} class="fw-bold"{% endif %}>All</a></p>
-<div class="module"><table class="w-100"><thead><tr><th>When</th><th>Caller</th><th>For</th><th>Message</th><th>Status</th><th></th></tr></thead>
+<div class="module"><table class="w-100" data-search="Search messages"><thead><tr><th>When</th><th>Caller</th><th>For</th><th>Message</th><th>Status</th><th></th></tr></thead>
 {% for m in messages_list %}<tr><td class="small">{{ m.created_at|date:"d M H:i" }}</td><td>{{ m.caller_name }}{% if m.caller_phone %}<br><span class="small">{{ m.caller_phone }}</span>{% endif %}</td>
 <td>{% if m.for_user %}{{ m.for_user.get_full_name }}{% else %}{{ m.get_for_department_display }}{% endif %}<br><span class="small quiet">taken by {{ m.taken_by.get_full_name }}</span></td>
 <td>{{ m.message }}{% if m.call_back %}<br><strong class="small">Please call back</strong>{% endif %}{% if m.done_note %}<br><em class="small">{{ m.done_note }}</em>{% endif %}</td>

@@ -7,6 +7,7 @@ from core.models import Department
 # Django-admin style "Add" links next to sidebar entries (list url name -> add url name)
 ADD_LINKS = {
     "accounts:contracts": ("accounts:contract_new", "contracts.issue"),
+    "finance:business_types": ("finance:business_type_new", ("licence.approve", "billing.run")),
     "finance:receipts": ("finance:receipt_new", "receipt.create"), "finance:accounts": ("finance:account_new", "accounts.manage"),
     "finance:licences": ("finance:licence_new", "licence.manage"), "finance:vouchers": ("finance:voucher_new", "voucher.prepare"),
     "finance:suppliers": ("finance:supplier_new", "supplier.manage"), "finance:requisitions": ("finance:requisition_new", None),
@@ -146,7 +147,7 @@ def build_nav(user):
         if c("cashup.submit", "cashup.verify"):
             fin.append(_item("Cash-ups", "finance:cashups"))
         if c("licence.view"):
-            fin.append(_item("Licences", "finance:licences"))
+            fin += [_item("Licences", "finance:licences"), _item("Business Types & Licence Fees", "finance:business_types")]
         if c("voucher.prepare", "voucher.check", "voucher.approve", "voucher.authorise", "finance.view_all"):
             fin.append(_item("Payment vouchers (expenditure)", "finance:vouchers"))
         if c("budget.view", "budget.manage"):

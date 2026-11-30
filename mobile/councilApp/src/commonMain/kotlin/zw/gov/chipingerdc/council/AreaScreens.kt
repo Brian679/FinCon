@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import zw.gov.chipingerdc.shared.ui.bottomRule
 import zw.gov.chipingerdc.shared.ui.Progress
 import androidx.compose.ui.text.style.TextAlign
@@ -154,7 +156,14 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
     var section by remember { mutableStateOf("ALL") }
     val inScope = setOf(areaId) + sections.map { it.id }
     val sectionName = { p: Property -> if (p.area == areaId) "Commercial" else sections.firstOrNull { it.id == p.area }?.kindLabel ?: "" }
+    var find by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("ALL") }
+    val kinds = props.filter { it.area in inScope && it.businessTypeName.isNotBlank() }.map { it.businessTypeName }.distinct().sorted()
+    val term = find.trim().lowercase()
     val rows = props.filter { it.area in inScope && it.isActive && (section == "ALL" || it.area == section) }
+        .filter { kind == "ALL" || it.businessTypeName == kind }
+        .filter { p -> term.isEmpty() || listOf(p.standNumber, p.businessName, p.accountName, p.accountNumber, p.accountPhone, p.businessTypeName)
+            .any { it.lowercase().contains(term) } }
         .sortedWith(compareBy({ it.area != areaId }, { it.standNumber })).map { shopStatus(it, bills, licences, leases, today) }
     var show by remember { mutableStateOf("ALL") }
     val selected = remember { mutableStateListOf<String>() }
@@ -175,6 +184,8 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                     Kpi("Not on app", rows.count { !it.property.registered }.toString(), null, CrdcColors.Blue, Modifier.weight(1f))
                 }
             }
+            item { Field("Search stand, shop, owner or phone", find, { find = it }) }
+            if (kinds.isNotEmpty()) item { ChoicePicker("Type of business", listOf("ALL" to "Every type of business") + kinds.map { it to it }, kind) { kind = it } }
             if (sections.isNotEmpty()) item {
                 ChoicePicker("Section", listOf("ALL" to "Every section", areaId to "Commercial (centre)") + sections.map { it.id to "${it.kindLabel} – ${it.name}" }, section) { section = it }
             }
@@ -188,6 +199,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                         RowCard(
                             "${p.standNumber} · ${p.businessName.ifBlank { p.accountName }}" + if (sections.isNotEmpty()) " · ${sectionName(p)}" else "",
                             buildString {
+                                if (p.businessTypeName.isNotBlank()) append("${p.businessTypeName}\n")
                                 append("${p.accountName} (${p.accountNumber}) ${p.accountPhone}")
                                 if (r.rates > 0) append("\nRates $${money(r.rates.toString())}")
                                 if (r.levies > 0) append(" · Levies $${money(r.levies.toString())}")
@@ -229,11 +241,13 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
 
 @Composable
 fun ClaimsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.CLAIMS, AccountClaim.serializer()).collectAsState(initial = emptyList())
     AppScreen("Stand registration requests", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No requests.") }
-            items(list.sortedByDescending { it.status == "PENDING" }, key = { it.id }) { c ->
+            items(list.sortedByDescending { it.status == "PENDING" }.matching(listQuery), key = { it.id }) { c ->
                 RowCard("Stand ${c.standNumber} · ${c.areaName.ifBlank { c.location }}", "${c.reference} · ${c.userName} · ${c.businessName}\n" +
                     (if (c.matched.isNotBlank()) "Matches register: ${c.matched}" else "Not found in register"),
                     null, c.statusLabel, c.status, c.localNote) { ctx.go(Screen.ClaimDetail(c.id)) }
@@ -281,11 +295,13 @@ fun ClaimDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun LeasesScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.LEASES, Lease.serializer()).collectAsState(initial = emptyList())
     AppScreen("Leases of council premises", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No leases.") }
-            items(list, key = { it.id }) { l ->
+            items(list.matching(listQuery), key = { it.id }) { l ->
                 RowCard(l.premisesName, "${l.number} · ${l.lesseeName} · ${l.purpose}\n${prettyDate(l.startDate)} – ${prettyDate(l.endDate)}",
                     "$${money(l.monthlyRent)}/m", l.statusLabel, l.status)
             }

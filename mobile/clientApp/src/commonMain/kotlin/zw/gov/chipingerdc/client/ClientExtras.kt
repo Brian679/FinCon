@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,14 +53,16 @@ private fun JsonObject.list(k: String) = (this[k] as? JsonArray)?.map { it.jsonO
 // ------------------------------------------------------------------- fines
 @Composable
 fun FinesScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val fines by ctx.sdk.observe(Entities.FINES, JsonObject.serializer()).collectAsState(initial = emptyList())
     AppScreen("My fines", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Find a fine by its number", onClick = { ctx.go(CScreen.FindFine) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (fines.isEmpty()) item {
                 EmptyState("No fines.", "", "Add a fine by its number") { ctx.go(CScreen.FindFine) }
             }
-            items(fines.sortedByDescending { it.s("date") }, key = { it.s("id") }) { f ->
+            items(fines.sortedByDescending { it.s("date") }.matching(listQuery), key = { it.s("id") }) { f ->
                 SectionCard("${f.s("reference")} – ${f.s("offence_name").substringBefore(" (")}") {
                     KeyValue("Where", f.s("location")); KeyValue("Date", prettyDate(f.s("date")))
                     KeyValue("Amount", "USD ${money(f.s("amount"))}")
@@ -112,14 +116,16 @@ private val TARIFF = listOf(
 
 @Composable
 fun PermitsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val permits by ctx.sdk.observe(Entities.RESOURCE_PERMITS, JsonObject.serializer()).collectAsState(initial = emptyList())
     AppScreen("Sand & natural resource permits", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply for a permit", onClick = { ctx.go(CScreen.ApplyPermit) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (permits.isEmpty()) item {
                 EmptyState("No permits yet.", "")
             }
-            items(permits.sortedByDescending { it.s("created_at") }, key = { it.s("id") }) { p ->
+            items(permits.sortedByDescending { it.s("created_at") }.matching(listQuery), key = { it.s("id") }) { p ->
                 val active = p.s("status") == "ACTIVE"
                 SectionCard("${p.s("permit_type_label")} – ${p.s("reference")}") {
                     if (active) {
@@ -195,11 +201,13 @@ fun NoticeRow(n: JsonObject) {
 
 @Composable
 fun NoticesScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val notices by ctx.sdk.observe(Entities.PUBLIC_NOTICES, JsonObject.serializer()).collectAsState(initial = emptyList())
     AppScreen("Council notices", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (notices.isEmpty()) item { EmptyState("No notices right now.", "") }
-            items(notices.sortedByDescending { it.s("publish_from") }, key = { it.s("id") }) { n -> NoticeRow(n) }
+            items(notices.sortedByDescending { it.s("publish_from") }.matching(listQuery), key = { it.s("id") }) { n -> NoticeRow(n) }
         }
     }
 }

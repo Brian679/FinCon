@@ -101,12 +101,14 @@ class PropertySerializer(SyncSerializer):
     account_name = serializers.CharField(source="account.name", read_only=True)
     account_number = serializers.CharField(source="account.account_number", read_only=True)
     account_phone = serializers.CharField(source="account.phone", read_only=True)
+    business_type_name = serializers.CharField(source="business_type.name", read_only=True, default="")
     registered = serializers.SerializerMethodField()
 
     class Meta:
         model = Property
         fields = _sync_fields(Property, ["account", "account_name", "account_number", "account_phone", "registered", "area", "area_name",
-                                         "stand_number", "business_name", "location", "ward", "land_use", "hectares", "valuation", "monthly_rates",
+                                         "stand_number", "business_name", "business_type", "business_type_name", "location", "ward", "land_use",
+                                         "hectares", "valuation", "monthly_rates",
                                          "is_council_owned", "is_active"])
 
     def get_registered(self, obj):

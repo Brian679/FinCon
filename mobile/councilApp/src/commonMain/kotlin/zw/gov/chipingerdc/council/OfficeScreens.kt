@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,6 +69,7 @@ import zw.gov.chipingerdc.shared.ui.prettyDate
 // =========================================================== payment vouchers
 @Composable
 fun VouchersScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.VOUCHERS, Voucher.serializer()).collectAsState(initial = emptyList())
     var show by remember { mutableStateOf("OPEN") }
     val shown = when (show) {
@@ -78,8 +81,9 @@ fun VouchersScreen(ctx: Ctx) {
         if (ctx.me.can("voucher.prepare")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Prepare payment voucher", onClick = { ctx.go(Screen.NewVoucher(null)) }) }
         Tabs(listOf("OPEN" to "In approval / to pay", "PAID" to "Paid", "ALL" to "All"), show) { show = it }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No vouchers.") }
-            items(shown, key = { it.id }) { v ->
+            items(shown.matching(listQuery), key = { it.id }) { v ->
                 RowCard(v.payeeName, "${v.number} · ${v.categoryLabel} · ${v.description.take(50)}", "${v.currency} ${money(v.amount)}", v.statusLabel,
                     v.status, v.localNote) { ctx.go(Screen.VoucherDetail(v.id)) }
             }
@@ -160,6 +164,7 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
 // =================================================================== cash-ups
 @Composable
 fun CashUpsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.CASHUPS, CashUp.serializer()).collectAsState(initial = emptyList())
     var declared by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
@@ -167,6 +172,7 @@ fun CashUpsScreen(ctx: Ctx) {
     var sent by remember { mutableStateOf(false) }
     AppScreen("Cash-ups", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (ctx.me.can("cashup.submit")) item {
                 SectionCard("End of day: declare my cash") {
                     ChoicePicker("Currency", Choices.currencies, currency) { currency = it }
@@ -182,7 +188,7 @@ fun CashUpsScreen(ctx: Ctx) {
                 }
             }
             if (list.isEmpty()) item { Empty("No cash-ups yet.") }
-            items(list, key = { it.id }) { c ->
+            items(list.matching(listQuery), key = { it.id }) { c ->
                 val v = c.variance.toDoubleOrNull() ?: 0.0
                 RowCard("${prettyDate(c.date).take(11)} · ${c.cashierName}", "Expected ${c.currency} ${money(c.expectedCash)} · declared ${money(c.declaredCash)}" +
                     (if (v != 0.0) " · variance ${money(c.variance)}" else " · balanced") + (c.verifiedByName?.takeIf { it.isNotBlank() }?.let { "\nVerified by $it" } ?: ""),
@@ -204,14 +210,16 @@ fun CashUpsScreen(ctx: Ctx) {
 // ============================================================ purchase orders
 @Composable
 fun OrdersScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.PURCHASE_ORDERS, PurchaseOrder.serializer()).collectAsState(initial = emptyList())
     val reqs by ctx.sdk.observe(Entities.REQUISITIONS, Requisition.serializer()).collectAsState(initial = emptyList())
     val ready = reqs.filter { requisitionReady(it) && it.localNote == null }
     AppScreen("Purchase orders", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (ready.isNotEmpty() && ctx.me.can("procurement.order")) {
                 item { Text("  Approved requisitions waiting for an order", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
-                items(ready, key = { "r" + it.id }) { r ->
+                items(ready.matching(listQuery), key = { "r" + it.id }) { r ->
                     RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel}", "$${money(r.total)}", "Issue order", "APPROVED") { ctx.go(Screen.RequisitionDetail(r.id)) }
                 }
             }
@@ -274,12 +282,14 @@ fun IssueOrderPanel(ctx: Ctx, r: Requisition) {
 // ============================================================== correspondence
 @Composable
 fun CorrespondenceScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.CORRESPONDENCE, Correspondence.serializer()).collectAsState(initial = emptyList())
     AppScreen("Correspondence register", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { if (ctx.me.can("correspondence.manage")) PrimaryButton("+ Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No letters.") }
-            items(list, key = { it.id }) { c ->
+            items(list.matching(listQuery), key = { it.id }) { c ->
                 val late = c.status in listOf("RECEIVED", "ASSIGNED") && zw.gov.chipingerdc.shared.ui.isPast(c.responseDue)
                 RowCard(c.subject, "${c.reference} · from ${c.sender} · ${c.departmentLabel}" + (c.assignedToName?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") +
                     "\nReply due ${prettyDate(c.responseDue)}" + if (late) " – LATE" else "", null, c.statusLabel, if (late) "URGENT" else c.status, c.localNote) {

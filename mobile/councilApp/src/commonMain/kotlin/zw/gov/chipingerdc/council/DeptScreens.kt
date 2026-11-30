@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -45,11 +47,13 @@ import zw.gov.chipingerdc.shared.ui.prettyDate
 
 @Composable
 fun ProjectsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.PROJECTS, Project.serializer()).collectAsState(initial = emptyList())
     AppScreen("Projects", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No projects.") }
-            items(list, key = { it.id }) { p ->
+            items(list.matching(listQuery), key = { it.id }) { p ->
                 RowCard(p.name, "${p.code} · ${p.categoryLabel} · Ward ${p.ward ?: "-"}\nBudget $${money(p.budget)} · ${p.funder.ifBlank { "Council" }}",
                     "${p.progress}%", p.statusLabel, p.status) { ctx.go(Screen.ProjectDetail(p.id)) }
             }
@@ -109,11 +113,13 @@ fun StandFormScreen(ctx: Ctx) {
 
 @Composable
 fun FindingsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.AUDIT_FINDINGS, AuditFinding.serializer()).collectAsState(initial = emptyList())
     AppScreen("Internal audit findings", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No findings.") }
-            items(list, key = { it.id }) { f ->
+            items(list.matching(listQuery), key = { it.id }) { f ->
                 RowCard(f.title, "${f.reference} · ${f.auditTypeLabel} · ${f.departmentLabel}\nRisk: ${f.riskRatingLabel}", null, f.statusLabel,
                     if (f.riskRating in listOf("HIGH", "CRITICAL")) "URGENT" else f.status) { ctx.go(Screen.FindingDetail(f.id)) }
             }
@@ -123,12 +129,14 @@ fun FindingsScreen(ctx: Ctx) {
 
 @Composable
 fun LeaveScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.LEAVE, LeaveRequest.serializer()).collectAsState(initial = emptyList())
     AppScreen("Leave", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply for leave", onClick = { ctx.go(Screen.NewLeave) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No leave applications.") }
-            items(list, key = { it.id }) { l ->
+            items(list.matching(listQuery), key = { it.id }) { l ->
                 RowCard(l.employeeName.ifBlank { ctx.me.fullName }, "${l.leaveTypeLabel} · ${l.startDate} – ${l.endDate} · ${l.days} day(s)" +
                     (if (l.status == "PENDING" && l.stageLabel.isNotBlank()) "\nPending approval – ${l.stageLabel}" else "\n${l.decisionComment}"), null,
                     l.statusLabel.ifBlank { l.status }, l.status, l.localNote) { ctx.go(Screen.LeaveDetail(l.id)) }
@@ -169,11 +177,13 @@ fun LeaveFormScreen(ctx: Ctx) {
 
 @Composable
 fun NotificationsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.NOTIFICATIONS, AppNotification.serializer()).collectAsState(initial = emptyList())
     AppScreen("Notifications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }
-            items(list.sortedByDescending { it.createdAt }, key = { it.id }) { n ->
+            items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { n ->
                 RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
                     if (!n.isRead) {
                         ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "Pending synchronisation", mapOf())

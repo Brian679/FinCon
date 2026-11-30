@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -137,6 +139,7 @@ fun ClientHome(ctx: CCtx) {
 /** My bills: only what is to be paid, grouped by stand / shop / farm. */
 @Composable
 fun AccountsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val sdk = ctx.sdk
     val accounts by sdk.observe(Entities.ACCOUNTS, ClientAccount.serializer()).collectAsState(initial = emptyList())
     val props by sdk.observe(Entities.PROPERTIES, zw.gov.chipingerdc.shared.model.Property.serializer()).collectAsState(initial = emptyList())
@@ -148,8 +151,9 @@ fun AccountsScreen(ctx: CCtx) {
     val total = places.sumOf { it.total }
     AppScreen("My bills", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (places.isEmpty()) item { Empty("No bills to pay.") }
-            items(places, key = { it.key }) { p ->
+            items(places.matching(listQuery), key = { it.key }) { p ->
                 SectionCard(p.title) {
                     p.bills.sortedBy { it.dueDate }.forEach { b ->
                         RowCard(billLabel(b, fines), null, "$${money(b.outstanding)}", null, null) { ctx.go(CScreen.PayBills(listOf(b.id))) }
@@ -312,14 +316,16 @@ fun NewFeedbackScreen(ctx: CCtx) {
 // --------------------------------------------------------- stand applications
 @Composable
 fun StandsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.STANDS, StandApplication.serializer()).collectAsState(initial = emptyList())
     val bills by ctx.sdk.observe(Entities.BILLS, Bill.serializer()).collectAsState(initial = emptyList())
     fun paid(id: String?) = id != null && bills.firstOrNull { it.id == id }?.status == "PAID"
     AppScreen("Stand applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item { PrimaryButton("Apply for a stand", onClick = { ctx.go(CScreen.ApplyStand) }) }
             if (list.isEmpty()) item { Empty("No applications.") }
-            items(list.sortedByDescending { it.createdAt }, key = { it.id }) { s ->
+            items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { s ->
                 SectionCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}") {
                     KeyValue("Business centre", s.areaName.ifBlank { s.preferredLocation })
                     Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
@@ -381,6 +387,7 @@ private suspend fun uploadPlanFile(sdk: CouncilSdk, planId: String, file: Picked
 
 @Composable
 fun PlansScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.BUILDING_PLANS, BuildingPlan.serializer()).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var target by remember { mutableStateOf<String?>(null) }
@@ -393,10 +400,11 @@ fun PlansScreen(ctx: CCtx) {
     }
     AppScreen("My building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item { PrimaryButton("+ Submit a building plan", onClick = { ctx.go(CScreen.NewPlan) }) }
             msg?.let { m -> item { InfoBox(m.first, if (m.second) CrdcColors.Success else CrdcColors.Danger) } }
             if (list.isEmpty()) item { Empty("No building plans.") }
-            items(list, key = { it.id }) { p ->
+            items(list.matching(listQuery), key = { it.id }) { p ->
                 SectionCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}") {
                     KeyValue("Reference", p.reference)
                     Row { StatusChip(p.statusLabel.ifBlank { "Waiting to send" }, p.status) }

@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -44,13 +46,15 @@ private val NEEDS_STAND = setOf("CLEARANCE", "OWNERSHIP", "CESSION")
 
 @Composable
 fun CertificatesScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.CERTIFICATES, Certificate.serializer()).collectAsState(initial = emptyList())
     val bills by ctx.sdk.observe(Entities.BILLS, Bill.serializer()).collectAsState(initial = emptyList())
     AppScreen("Letters & certificates", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item { PrimaryButton("Request a letter or certificate", onClick = { ctx.go(CScreen.RequestCertificate) }) }
             if (list.isEmpty()) item { Empty("No requests yet.") }
-            items(list.sortedByDescending { it.createdAt }, key = { it.id }) { c ->
+            items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 SectionCard(c.kindLabel.ifBlank { c.kind }) {
                     Text(listOf(c.reference, c.subjectName.takeIf { it.isNotBlank() }?.let { "for $it" } ?: "", c.propertyLabel.ifBlank { c.address }, c.purpose,
                         c.otherPartyName).filter { it.isNotBlank() }.joinToString(" · "),

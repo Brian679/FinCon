@@ -540,3 +540,17 @@ fun ActionPanel(title: String, fields: List<FieldSpec>, buttons: List<Pair<Strin
 fun TopAction(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { content() }
 }
+
+
+/** Search box shown above every list. */
+@Composable
+fun ListSearch(value: String, onChange: (String) -> Unit) {
+    Field("Search", value, onChange, Modifier.padding(bottom = 6.dp))
+}
+
+/** Items whose text contains the search words (every word must appear). */
+fun <T> List<T>.matching(q: String): List<T> {
+    val words = q.trim().lowercase().split(" ").filter { it.isNotBlank() }
+    if (words.isEmpty()) return this
+    return filter { item -> val text = item.toString().lowercase(); words.all { it in text } }
+}

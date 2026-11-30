@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -206,12 +208,14 @@ fun NewTaskScreen(ctx: Ctx) {
 
 @Composable
 fun RequisitionsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.REQUISITIONS, Requisition.serializer()).collectAsState(initial = emptyList())
     AppScreen("Requisitions", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New purchase requisition", onClick = { ctx.go(Screen.NewRequisition) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No requisitions.") }
-            items(list, key = { it.id }) { r ->
+            items(list.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}" +
                     "\n${r.statusLabel}", "$${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
                     r.localNote) { ctx.go(Screen.RequisitionDetail(r.id)) }

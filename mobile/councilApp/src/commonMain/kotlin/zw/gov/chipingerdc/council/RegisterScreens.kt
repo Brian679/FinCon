@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -88,12 +90,14 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun IncidentsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.INCIDENTS, Incident.serializer()).collectAsState(initial = emptyList())
     AppScreen("Incidents & disasters", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (ctx.me.can("incidents.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Report incident", color = CrdcColors.Danger, onClick = { ctx.go(Screen.NewIncident) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No incidents.") }
-            items(list, key = { it.id }) { i ->
+            items(list.matching(listQuery), key = { it.id }) { i ->
                 RowCard(i.title, "${i.reference} · ${i.incidentTypeLabel} · ${i.location}, ward ${i.ward ?: "-"}\n${prettyDate(i.occurredAt)} · ${i.householdsAffected} households",
                     null, i.statusLabel, if (i.status == "CLOSED") "CLOSED" else "URGENT", i.localNote) { ctx.go(Screen.IncidentDetail(i.id)) }
             }
@@ -172,12 +176,14 @@ fun IncidentDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun ActivitiesScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.ACTIVITIES, CommunityActivity.serializer()).collectAsState(initial = emptyList())
     AppScreen("Community programmes & campaigns", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (ctx.me.can("activities.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Plan / record an activity", onClick = { ctx.go(Screen.NewActivity) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No activities.") }
-            items(list.sortedByDescending { it.date }, key = { it.id }) { a ->
+            items(list.sortedByDescending { it.date }.matching(listQuery), key = { it.id }) { a ->
                 RowCard(a.title, "${a.reference} · ${a.activityTypeLabel}\n${prettyDate(a.date)} · ward ${a.ward ?: "-"} · ${a.participants} people · ${a.officerName}",
                     null, a.statusLabel, a.status, a.localNote) { ctx.go(Screen.ActivityDetail(a.id)) }
             }
@@ -280,11 +286,13 @@ fun ProjectDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun PlansScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.BUILDING_PLANS, BuildingPlan.serializer()).collectAsState(initial = emptyList())
     AppScreen("Building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No building plans.") }
-            items(list, key = { it.id }) { p ->
+            items(list.matching(listQuery), key = { it.id }) { p ->
                 val late = isPast(p.dueAt) && p.status in listOf("SUBMITTED", "REVIEW", "RECOMMEND")
                 RowCard("${p.applicantName} – stand ${p.standNumber}", "${p.reference} · ${p.developmentTypeLabel} · ${p.location}\nDecision due ${prettyDate(p.dueAt)}" +
                     if (late) " – PAST CHARTER DEADLINE" else "", null, p.statusLabel, if (late) "URGENT" else p.status, p.localNote) { ctx.go(Screen.PlanDetail(p.id)) }
@@ -331,14 +339,16 @@ fun PlanDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun AssetsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.ASSETS, Asset.serializer()).collectAsState(initial = emptyList())
     var onlyFaulty by remember { mutableStateOf(false) }
     val shown = if (onlyFaulty) list.filter { it.condition in listOf("POOR", "BROKEN") } else list
     AppScreen("Assets & infrastructure", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ChoicePicker("Show", listOf("ALL" to "All assets", "FAULTY" to "Needing repair"), if (onlyFaulty) "FAULTY" else "ALL") { onlyFaulty = it == "FAULTY" }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No assets.") }
-            items(shown, key = { it.id }) { a ->
+            items(shown.matching(listQuery), key = { it.id }) { a ->
                 RowCard(a.name, "${a.assetNumber} · ${a.categoryLabel} · ${a.location} · ${a.departmentLabel}", null, a.conditionLabel,
                     when (a.condition) { "BROKEN" -> "URGENT"; "POOR" -> "PENDING"; else -> "VALID" }, a.localNote) { ctx.go(Screen.AssetDetail(a.id)) }
             }
@@ -402,11 +412,13 @@ fun FindingDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun RisksScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.RISKS, Risk.serializer()).collectAsState(initial = emptyList())
     AppScreen("Risk register", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No risks recorded.") }
-            items(list.sortedByDescending { it.score }, key = { it.id }) { r ->
+            items(list.sortedByDescending { it.score }.matching(listQuery), key = { it.id }) { r ->
                 SectionCard("${r.reference} – ${r.title}") {
                     Text("${r.departmentLabel} · ${r.categoryLabel} · owner ${r.ownerName}", fontSize = 12.sp, color = CrdcColors.Muted)
                     Row { StatusChip("${r.rating} (${r.likelihood}×${r.impact}=${r.score})", if (r.rating in listOf("HIGH", "CRITICAL")) "URGENT" else "PENDING") }
@@ -421,12 +433,14 @@ fun RisksScreen(ctx: Ctx) {
 // ----------------------------------------------------------- administration
 @Composable
 fun MeetingsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.MEETINGS, CouncilMeeting.serializer()).collectAsState(initial = emptyList())
     AppScreen("Council meetings", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Resolutions tracker", color = CrdcColors.Blue, onClick = { ctx.go(Screen.Resolutions) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No meetings.") }
-            items(list.sortedByDescending { it.date }, key = { it.id }) { m ->
+            items(list.sortedByDescending { it.date }.matching(listQuery), key = { it.id }) { m ->
                 RowCard(m.title, "${m.reference} · ${m.meetingTypeLabel}\n${prettyDate(m.date)} · ${m.venue}", null, m.statusLabel, m.status) { ctx.go(Screen.MeetingDetail(m.id)) }
             }
         }
@@ -453,11 +467,13 @@ fun MeetingDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun ResolutionsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.RESOLUTIONS, Resolution.serializer()).collectAsState(initial = emptyList())
     AppScreen("Council resolutions", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No resolutions.") }
-            items(list, key = { it.id }) { r ->
+            items(list.matching(listQuery), key = { it.id }) { r ->
                 val late = r.dueDate != null && r.status !in listOf("DONE", "RESCINDED") && isPast(r.dueDate + "T23:59:59Z")
                 RowCard(r.text.take(80), "${r.number} · ${r.departmentLabel} · ${r.responsibleName}\nDue ${prettyDate(r.dueDate)}${if (late) " – OVERDUE" else ""}",
                     null, r.statusLabel, if (late) "URGENT" else r.status, r.localNote) { ctx.go(Screen.ResolutionDetail(r.id)) }
@@ -492,12 +508,14 @@ fun ResolutionDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun TicketsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.ICT_TICKETS, IctTicket.serializer()).collectAsState(initial = emptyList())
     AppScreen("ICT helpdesk", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Raise a ticket", onClick = { ctx.go(Screen.NewTicket) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No tickets.") }
-            items(list, key = { it.id }) { t ->
+            items(list.matching(listQuery), key = { it.id }) { t ->
                 RowCard(t.subject, "${t.reference} · ${t.categoryLabel} · ${t.raisedByName}", t.priorityLabel, t.statusLabel, t.status, t.localNote) {
                     ctx.go(Screen.TicketDetail(t.id))
                 }
@@ -561,11 +579,13 @@ fun TicketDetailScreen(ctx: Ctx, id: String) {
 
 @Composable
 fun PoliciesScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.POLICIES, Policy.serializer()).collectAsState(initial = emptyList())
     AppScreen("Policies & by-laws", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No policies.") }
-            items(list, key = { it.id }) { p ->
+            items(list.matching(listQuery), key = { it.id }) { p ->
                 SectionCard("${p.title} v${p.version}") {
                     Text("${p.kindLabel} · ${p.departmentLabel}", fontSize = 12.sp, color = CrdcColors.Muted)
                     Text(p.summary); KeyValue("Adopted", prettyDate(p.adoptedOn)); KeyValue("Review by", prettyDate(p.reviewDate) + if (dueWithin(p.reviewDate ?: "", -1)) " – REVIEW OVERDUE" else "")

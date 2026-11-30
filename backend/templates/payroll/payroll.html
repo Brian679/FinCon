@@ -21,7 +21,7 @@
   {% if can_approve and sum.drafts %}<button class="btn btn-success" name="action" value="approve">Approve {{ sum.drafts }} draft payslip(s)</button>{% endif %}
   <span class="help">Payslips are prepared from each person's salary record; the Treasurer approves (not the person who prepared); payments are then recorded – in full or in part.</span>
 </form>
-<div class="module" id="changelist"><div class="changelist-form-container"><div class="results"><table id="result_list">
+<div class="module" id="changelist"><div class="changelist-form-container"><div class="results"><table id="result_list" data-search="Search employee">
 <thead><tr><th>Employee</th><th>Department</th><th class="text-end">Gross</th><th class="text-end">Deductions</th><th class="text-end">Net</th><th class="text-end">Paid</th><th class="text-end">Owed</th><th>Status</th></tr></thead>
 {% for s in slips %}<tr><th class="field-first"><a href="{% url 'payroll:payslip' s.pk %}">{{ s.employee.get_full_name }}</a><div class="small quiet">{{ s.reference }} · {{ s.grade }}</div></th><td>{{ s.employee.get_department_display }}</td>
 <td class="text-end">{{ s.gross|floatformat:2|intcomma }}</td><td class="text-end">{{ s.deductions|floatformat:2|intcomma }}</td><td class="text-end">{{ s.net|floatformat:2|intcomma }}</td>

@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
@@ -31,14 +33,16 @@ import zw.gov.chipingerdc.shared.ui.prettyDate
 /** The people on one stand / house / shop / farm. */
 @Composable
 fun StandPeopleScreen(ctx: CCtx, propertyId: String, title: String) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val all by ctx.sdk.observe(Entities.STAND_BENEFICIARIES, StandBeneficiary.serializer()).collectAsState(initial = emptyList())
     val list = all.filter { it.property == propertyId && it.isActive }.sortedBy { it.fullName }
     AppScreen("Beneficiaries", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item { zw.gov.chipingerdc.shared.ui.Caption(title) }
             item { PrimaryButton("+ Add a beneficiary", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) }
             if (list.isEmpty()) item { Empty("No beneficiaries yet.") }
-            items(list, key = { it.id }) { b ->
+            items(list.matching(listQuery), key = { it.id }) { b ->
                 RowCard(b.fullName, listOf(b.relationshipLabel, b.nationalId, b.phone, b.dateOfBirth?.let { "born ${prettyDate(it)}" } ?: "")
                     .filter { it.isNotBlank() }.joinToString(" · "), null, if (b.livesHere) "Lives here" else null, if (b.livesHere) "ACTIVE" else null) {
                     ctx.go(CScreen.StandPerson(propertyId, b.id))

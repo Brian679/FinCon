@@ -118,3 +118,40 @@ class CentresFarmsLicencesTests(CouncilTestCase):
         verify = Client().get(f"/verify/licence/?number={lic.number}")
         self.assertContains(verify, "VALID")
         self.assertNotContains(verify, self.acc.phone)
+
+
+class BusinessTypeTests(CouncilTestCase):
+    def test_licence_fee_follows_the_business_type_and_only_treasury_changes_it(self):
+        from core.models import Notification
+        from finance.models import BusinessType
+
+        clinic = BusinessType.objects.get(name="Private clinic / surgery")       # demo fees: clinic $200 a year, rates $60 a month
+        grocery = BusinessType.objects.get(name="Grocery / general dealer")
+        centre = TradingArea.objects.get(name="Checheche Growth Point")
+        clerk = Client()
+        clerk.login(username="cashier", password=PW)
+        r = clerk.post(f"/staff/finance/accounts/{self.other_acc.pk}/property/", {"stand_number": "B99", "area": centre.pk, "location": centre.name,
+                                                                                 "land_use": "COM", "business_name": "Sabi Surgery",
+                                                                                 "business_type": clinic.pk, "valuation": "0", "monthly_rates": "0",
+                                                                                 "is_active": "on"})
+        self.assertEqual(r.status_code, 302)
+        prop = Property.objects.get(stand_number="B99")
+        self.assertEqual(prop.monthly_rates, Decimal("60.00"))                     # standard rates of the type
+        self.assertTrue(Notification.objects.filter(recipient=self.user("treasurer"), title__contains="Business type set").exists())
+        lic = fs.apply_licence(self.user("cashier"), account=self.other_acc, licence_type="SHOP", business_name="Sabi Surgery", premises="B99",
+                               property=prop)
+        self.assertEqual(lic.fee, Decimal("200.00"))                               # the clinic's licence fee, not the shop default
+        # a clerk cannot reclassify the stand; the Treasury can
+        self.assertNotEqual(clerk.post(f"/staff/finance/stands/{prop.pk}/business-type/", {"business_type": grocery.pk}).status_code, 302)
+        t = Client()
+        t.login(username="treasurer", password=PW)
+        self.assertEqual(t.post(f"/staff/finance/stands/{prop.pk}/business-type/", {"business_type": grocery.pk}).status_code, 302)
+        prop.refresh_from_db()
+        self.assertEqual(prop.business_type, grocery)
+        # the centre board finds shops by name, owner and type
+        board = t.get(f"/staff/finance/areas/{centre.pk}/", {"q": "surgery"})
+        self.assertContains(board, "Sabi Surgery")
+        self.assertNotContains(board, "Tafara Hardware")
+        by_type = t.get(f"/staff/finance/areas/{centre.pk}/", {"type": grocery.pk})
+        self.assertContains(by_type, "Sabi Surgery")
+        self.assertContains(t.get("/staff/finance/business-types/"), "Private clinic / surgery")

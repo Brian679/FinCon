@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.ui.text.font.FontWeight
 import zw.gov.chipingerdc.shared.ui.SecondaryButton
@@ -49,6 +51,7 @@ import zw.gov.chipingerdc.shared.ui.prettyDate
 /** Stands / shops linked to the client, plus their registration requests and leases. */
 @Composable
 fun MyStandsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val sdk = ctx.sdk
     val props by sdk.observe(Entities.PROPERTIES, Property.serializer()).collectAsState(initial = emptyList())
     val claims by sdk.observe(Entities.CLAIMS, AccountClaim.serializer()).collectAsState(initial = emptyList())
@@ -61,9 +64,10 @@ fun MyStandsScreen(ctx: CCtx) {
     AppScreen("My stands, shops & farms", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Add a stand / shop / farm", onClick = { ctx.go(CScreen.RegisterStand) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item { Text("Linked stands", fontSize = 13.sp, color = CrdcColors.Muted) }
             if (props.isEmpty()) item { Empty("No stands linked yet.") }
-            items(props, key = { it.id }) { p -> ShopCard(ctx, shopStatus(p, bills, licences, leases, today), bills, people.count { it.property == p.id && it.isActive }) }
+            items(props.matching(listQuery), key = { it.id }) { p -> ShopCard(ctx, shopStatus(p, bills, licences, leases, today), bills, people.count { it.property == p.id && it.isActive }) }
             if (rented.isNotEmpty()) {
                 item { Text("Places I rent", fontSize = 13.sp, color = CrdcColors.Muted) }
                 items(rented, key = { it.id }) { t ->

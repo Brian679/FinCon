@@ -113,6 +113,32 @@ class GenericListView(CapRequiredMixin, ListView):
     def scope(self, qs):
         return qs
 
+    def effective_search_fields(self):
+        """Every list can be searched: the declared fields, or else its text columns (and the names of linked people / records)."""
+        if self.search_fields:
+            return list(self.search_fields)
+        from django.db import models as m
+
+        out = []
+        for _label, accessor in self.columns:
+            if not isinstance(accessor, str) or "." in accessor:
+                continue
+            try:
+                f = self.model._meta.get_field(accessor)
+            except Exception:
+                continue
+            if isinstance(f, (m.CharField, m.TextField)):
+                out.append(accessor)
+            elif isinstance(f, m.ForeignKey):
+                rel = f.related_model
+                for sub in ("first_name", "last_name", "name", "number", "reference", "account_number"):
+                    try:
+                        rel._meta.get_field(sub)
+                        out.append(f"{accessor}__{sub}")
+                    except Exception:
+                        pass
+        return out
+
     def base_queryset(self):
         qs = self.model.objects.all()
         if hasattr(qs, "alive"):
@@ -122,11 +148,12 @@ class GenericListView(CapRequiredMixin, ListView):
     def get_queryset(self):
         qs = self.scope(self.base_queryset())
         q = self.request.GET.get("q", "").strip()
-        if q and self.search_fields:
+        fields = self.effective_search_fields()
+        if q and fields:
             cond = Q()
-            for f in self.search_fields:
+            for f in fields:
                 cond |= Q(**{f"{f}__icontains": q})
-            qs = qs.filter(cond)
+            qs = qs.filter(cond).distinct()
         fval = self.request.GET.get(self.filter_field or "", "")
         if self.filter_field and fval:
             qs = qs.filter(**{self.filter_field: fval})
@@ -168,7 +195,7 @@ class GenericListView(CapRequiredMixin, ListView):
             filter_choices=self.filter_choices(),
             current_filter=self.request.GET.get(self.filter_field or "", ""),
             q=self.request.GET.get("q", ""),
-            searchable=bool(self.search_fields),
+            searchable=bool(self.effective_search_fields()),
             create_url=reverse(self.create_url_name) if self.create_url_name and (not self.create_caps or user.has_cap(*self.create_caps)) else None,
             extra_buttons=[(lbl, reverse(n)) for lbl, n, caps in self.extra_buttons if not caps or user.has_cap(*caps)],
         )

@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Slider
@@ -43,14 +45,16 @@ import zw.gov.chipingerdc.shared.ui.prettyDate
 // --------------------------------------------------------------------- tasks
 @Composable
 fun TasksScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.TASKS, Task.serializer()).collectAsState(initial = emptyList())
     var showClosed by remember { mutableStateOf(false) }
     val shown = list.filter { showClosed || it.status in listOf("OPEN", "IN_PROGRESS", "DONE") }
     AppScreen("Tasks & requests", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         SecondaryButton(if (showClosed) "Hide closed" else "Show closed", { showClosed = !showClosed }, Modifier.padding(12.dp))
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No tasks.") }
-            items(shown, key = { it.id }) { t ->
+            items(shown.matching(listQuery), key = { it.id }) { t ->
                 val overdue = t.dueDate != null && t.status in listOf("OPEN", "IN_PROGRESS") && isPast(t.dueDate + "T23:59:59Z")
                 RowCard(t.title, "${t.reference} · ${t.kindLabel} · from ${t.assignedByName}\nDue ${prettyDate(t.dueDate)}${if (overdue) " – OVERDUE" else ""}",
                     "${t.progress}%", t.statusLabel, if (overdue) "URGENT" else t.status, t.localNote) { ctx.go(Screen.TaskDetail(t.id)) }

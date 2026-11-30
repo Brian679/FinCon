@@ -95,6 +95,7 @@ data class Property(
     val registered: Boolean = false, val area: String? = null, val areaName: String = "", val standNumber: String = "", val businessName: String = "",
     val location: String = "", val ward: Int? = null, val landUse: String = "", val landUseLabel: String = "", val valuation: String = "0",
     val monthlyRates: String = "0", val hectares: String? = null, val isCouncilOwned: Boolean = false, val isActive: Boolean = true,
+    val businessType: String? = null, val businessTypeName: String = "",
 )
 
 @Serializable

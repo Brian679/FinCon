@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -154,13 +156,15 @@ fun inTray(me: zw.gov.chipingerdc.shared.model.Me, list: List<Correspondence>) =
 // ============================================================ incoming mail
 @Composable
 fun InTrayScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.CORRESPONDENCE, Correspondence.serializer()).collectAsState(initial = emptyList())
     val mine = inTray(ctx.me, list)
     AppScreen("Incoming Correspondence", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (ctx.me.can("correspondence.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Incoming letter", onClick = { ctx.go(Screen.NewCorrespondence) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (mine.isEmpty()) item { Empty("No incoming mail.") }
-            items(mine, key = { it.id }) { c ->
+            items(mine.matching(listQuery), key = { it.id }) { c ->
                 RowCard(c.subject, "${c.reference} · from ${c.sender} · received ${prettyDate(c.dateReceived)}" +
                     (if (c.receivedByName.isNotBlank()) " by ${c.receivedByName}" else "") + (if (c.attachments.isNotEmpty()) " · scan attached" else "") +
                     (c.routingNote.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: ""), null, c.statusLabel, c.status, c.localNote) {
@@ -261,6 +265,7 @@ fun IncomingLetterScreen(ctx: Ctx) {
 // =========================================================== phone messages
 @Composable
 fun PhoneMessagesScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.PHONE_MESSAGES, PhoneMessage.serializer()).collectAsState(initial = emptyList())
     var show by remember { mutableStateOf("NEW") }
     val shown = list.filter { show == "ALL" || it.status == show }.sortedByDescending { it.createdAt }
@@ -268,8 +273,9 @@ fun PhoneMessagesScreen(ctx: Ctx) {
         if (ctx.me.can("calls.log")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Take a message", onClick = { ctx.go(Screen.NewPhoneMessage) }) }
         Tabs(listOf("NEW" to "Open", "ALL" to "All"), show) { show = it }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No messages.") }
-            items(shown, key = { it.id }) { m ->
+            items(shown.matching(listQuery), key = { it.id }) { m ->
                 SectionCard(m.callerName + (if (m.callerPhone.isNotBlank()) " – ${m.callerPhone}" else "")) {
                     Text(m.message, fontSize = 14.sp)
                     if (m.callBack) Text("Please call back", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

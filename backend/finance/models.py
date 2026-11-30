@@ -308,6 +308,24 @@ class ClientAccount(SyncModel):
         return self.balance
 
 
+class BusinessType(SyncModel):
+    """Kind of business trading at a stand (grinding mill, restaurant, grocery, hardware, pharmacy, private clinic …).
+    Each kind has its own annual licence fee and standard monthly rates."""
+
+    name = models.CharField(max_length=80, unique=True)
+    licence_fee = models.DecimalField("Annual licence fee (USD)", **MONEY, default=ZERO)
+    monthly_rates = models.DecimalField("Standard monthly rates (USD)", **MONEY, default=ZERO,
+                                        help_text="Used for a new stand of this kind when no rate is entered")
+    description = models.CharField(max_length=200, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Property(SyncModel):
     class LandUse(models.TextChoices):
         RESIDENTIAL = "RES", "Residential"
@@ -320,6 +338,8 @@ class Property(SyncModel):
     area = models.ForeignKey(TradingArea, null=True, blank=True, on_delete=models.PROTECT, related_name="properties")
     stand_number = models.CharField(max_length=40)
     business_name = models.CharField(max_length=200, blank=True, help_text="Shop / business trading at this stand")
+    business_type = models.ForeignKey(BusinessType, null=True, blank=True, on_delete=models.PROTECT, related_name="properties",
+                                      help_text="Sets the licence fee and the standard rates")
     location = models.CharField(max_length=200, help_text="Township / business centre / village")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     land_use = models.CharField(max_length=4, choices=LandUse.choices, default=LandUse.RESIDENTIAL)
@@ -339,6 +359,12 @@ class Property(SyncModel):
     def __str__(self):
         kind = "Farm" if self.hectares else "Stand"
         return f"{kind} {self.stand_number}, {self.location}"
+
+    def save(self, *args, **kwargs):
+        if self.business_type_id and not self.monthly_rates:
+            self.monthly_rates = self.business_type.monthly_rates
+        super().save(*args, **kwargs)
+
 
 
 class Bill(SyncModel):

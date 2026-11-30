@@ -3,7 +3,7 @@
 <h1>{{ title }}</h1>
 <ul class="object-tools"><li><a href="{% url 'accounts:contract_new' %}" class="addlink">Add</a></li></ul>
 <div class="module" id="changelist"><div class="results">
-<table id="result_list">
+<table id="result_list" data-search="Search name, reference or position">
 <thead><tr><th>Reference</th><th>Name</th><th>Position / assignment</th><th>Department</th><th>Contract period</th><th>Status</th><th>Last login</th></tr></thead>
 <tbody>
 {% for c in contracts %}<tr>

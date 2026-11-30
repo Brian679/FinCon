@@ -1,5 +1,8 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +37,7 @@ private fun owedByProperty(bills: List<Bill>) =
 /** Farms: one line per farm / farming scheme – its farmers, hectares and farm levy owed. */
 @Composable
 fun FarmsScreen(ctx: Ctx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val sdk = ctx.sdk
     val farms by sdk.observe(Entities.FARMS, JsonObject.serializer()).collectAsState(initial = emptyList())
     val areas by sdk.observe(Entities.TRADING_AREAS, TradingArea.serializer()).collectAsState(initial = emptyList())
@@ -46,6 +50,7 @@ fun FarmsScreen(ctx: Ctx) {
         listOfNotNull(live.filter { it.s("scheme").isBlank() }.takeIf { it.isNotEmpty() }?.let { null as TradingArea? to it })
     AppScreen("Farms", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,7 +63,7 @@ fun FarmsScreen(ctx: Ctx) {
                 }
             }
             if (rows.isEmpty()) item { Empty("No farms.") }
-            items(rows, key = { it.first?.id ?: "none" }) { (sc, plots) ->
+            items(rows.matching(listQuery), key = { it.first?.id ?: "none" }) { (sc, plots) ->
                 val levy = plots.sumOf { owed[it.s("property")] ?: 0.0 }
                 RowCard(sc?.name ?: "Farms not in a farm scheme",
                     "${plots.map { it.s("owner") }.distinct().size} farmers · ${plots.size} plots · ${ha(plots.sumOf { d(it.s("hectares")) })} ha" +
@@ -74,6 +79,7 @@ fun FarmsScreen(ctx: Ctx) {
 /** One farm: every farmer's plot with its size and farm levy position. */
 @Composable
 fun FarmSchemeScreen(ctx: Ctx, schemeId: String) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val sdk = ctx.sdk
     val farms by sdk.observe(Entities.FARMS, JsonObject.serializer()).collectAsState(initial = emptyList())
     val areas by sdk.observe(Entities.TRADING_AREAS, TradingArea.serializer()).collectAsState(initial = emptyList())
@@ -84,6 +90,7 @@ fun FarmSchemeScreen(ctx: Ctx, schemeId: String) {
     val plots = farms.filter { it.s("is_deleted") != "true" && it.s("scheme") == schemeId }.sortedBy { it.s("farm_number") }
     AppScreen(scheme?.name ?: "Farms not in a farm scheme", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             item {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -95,7 +102,7 @@ fun FarmSchemeScreen(ctx: Ctx, schemeId: String) {
                 }
             }
             if (plots.isEmpty()) item { Empty("No farmers registered on this farm.") }
-            items(plots, key = { it.s("id") }) { f ->
+            items(plots.matching(listQuery), key = { it.s("id") }) { f ->
                 val o = owed[f.s("property")] ?: 0.0
                 RowCard("${f.s("farm_number")} · ${f.s("owner_name")}", "${ha(d(f.s("hectares")))} ha · ${f.s("farm_type_label")} · ${f.s("activity_label")}",
                     if (showLevy && o > 0.005) "USD ${money(o.toString())}" else null,

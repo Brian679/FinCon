@@ -367,7 +367,9 @@ def apply_licence(user, *, account, licence_type, business_name, premises, busin
     lic = Licence.objects.create(
         licence_type=licence_type, account=account, business_name=business_name, premises=premises,
         business_activity=business_activity, ward=ward or account.ward, applicant=user, revenue_head=head, property=property,
-        fee=head.default_amount if head else 0, renewal_of=renewal_of, created_by=user,
+        fee=(property.business_type.licence_fee if property is not None and property.business_type_id and property.business_type.licence_fee
+             and licence_type in (Licence.LicenceType.SHOP, Licence.LicenceType.BUSINESS) else head.default_amount if head else 0),
+        renewal_of=renewal_of, created_by=user,
         status=Licence.Status.APPROVED if automatic else Licence.Status.INSPECTION if needs_inspection else Licence.Status.APPLIED,
         due_at=sla.due_from_standard("process-applications"), **kwargs,
     )

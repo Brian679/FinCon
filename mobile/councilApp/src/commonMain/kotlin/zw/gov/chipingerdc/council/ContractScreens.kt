@@ -58,7 +58,9 @@ fun ContractsScreen(ctx: Ctx) {
         ScrollColumn {
             PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) })
             error?.let { Message("Unavailable offline. $it", MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
-            val rows = data?.ctList("contracts").orEmpty()
+            var q by remember { mutableStateOf("") }
+            Field("Search", q, { q = it })
+            val rows = data?.ctList("contracts").orEmpty().filter { c -> q.isBlank() || c.toString().contains(q.trim(), ignoreCase = true) }
             if (data != null && rows.isEmpty()) Text("No contracted personnel.", color = CrdcColors.Muted)
             rows.forEach { c ->
                 RowCard(c.ctStr("full_name"), "${c.ctStr("reference")} · ${c.ctStr("position")}\n${prettyDate(c.ctStr("start_date"))} – ${prettyDate(c.ctStr("end_date"))}",

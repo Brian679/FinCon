@@ -351,6 +351,37 @@ class Command(BaseCommand):
         self._demo_available_stands(u)
         self._demo_many_places(u)
         self._demo_sections_and_farms(u)
+        self._demo_business_types()
+
+    BUSINESS_TYPES = [  # (name, licence fee a year, standard rates a month, words in the shop name)
+        ("Grocery / general dealer", 60, 40, ["general dealer", "grocer", "tuck shop", "dealers"]),
+        ("Grinding mill", 80, 40, ["grinding", "milling"]), ("Restaurant / fast foods", 100, 45, ["fast food", "restaurant", "foods"]),
+        ("Hardware", 90, 45, ["hardware"]), ("Pharmacy", 150, 50, ["pharmacy"]), ("Private clinic / surgery", 200, 60, ["clinic", "surgery"]),
+        ("Bottle store / bar", 120, 50, ["bottle store", "bar"]), ("Butchery", 80, 40, ["butchery"]), ("Bakery", 60, 40, ["bakery"]),
+        ("Hair salon / barber", 40, 30, ["salon", "barber"]), ("Tailoring", 30, 25, ["tailor"]), ("Phone shop / electronics", 40, 30, ["phone"]),
+        ("Agro-dealer", 70, 40, ["agro"]), ("Engineering / workshop", 150, 60, ["engineering", "panel", "works"]),
+        ("Timber yard", 120, 50, ["timber"])]
+
+    def _demo_business_types(self):
+        """Kinds of business with their own licence fee and rates; existing shops are matched by their name (illustrative)."""
+        from finance.models import BusinessType, Property
+
+        types = [(BusinessType.objects.get_or_create(name=n, defaults={"licence_fee": Decimal(f), "monthly_rates": Decimal(r)})[0], words)
+                 for n, f, r, words in self.BUSINESS_TYPES]
+        from finance.models import ClientAccount as Acc, TradingArea
+
+        centre = TradingArea.objects.filter(name="Checheche Growth Point").first()
+        if centre:
+            for i, (owner, shop) in enumerate((("Dr T. Mlambo", "Checheche Family Clinic"), ("Sabi Restaurant (Pvt) Ltd", "Sabi Restaurant"),
+                                               ("Chikore Grinding Mill", "Chikore Grinding Mill")), start=1):
+                acc = Acc.objects.create(name=owner, account_type="BUS", phone=f"07738{i:05d}", ward=centre.ward)
+                Property.objects.create(account=acc, area=centre, stand_number=f"B{20 + i}", location=centre.name, ward=centre.ward, land_use="COM",
+                                        business_name=shop)
+        for p in Property.objects.exclude(business_name=""):
+            low = p.business_name.lower()
+            t = next((t for t, words in types if any(w in low for w in words)), None)
+            if t:
+                Property.objects.filter(pk=p.pk).update(business_type=t)
 
     def _demo_sections_and_farms(self, u):
         """Residential, industrial and light industrial areas under business centres, and farms with their farmers (illustrative only)."""

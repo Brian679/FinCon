@@ -8,7 +8,7 @@ from core.models import Currency
 
 from .models import (
     BankAccount, Bill, BudgetLine, ClientAccount, ExchangeRate, Licence, Offence, PaymentVoucher, Property, PurchaseOrder,
-    Receipt, Requisition, RequisitionItem, RevenueHead, Supplier,
+    Receipt, Requisition, RequisitionItem, RevenueHead, Supplier, TradingArea,
 )
 
 
@@ -39,7 +39,17 @@ class ClientAccountForm(BaseModelForm):
 class PropertyForm(BaseModelForm):
     class Meta:
         model = Property
-        fields = ["stand_number", "location", "ward", "land_use", "size_sqm", "hectares", "valuation", "monthly_rates", "is_active"]
+        fields = ["stand_number", "area", "location", "ward", "land_use", "business_name", "business_type", "size_sqm", "hectares", "valuation",
+                  "monthly_rates", "is_active"]
+        labels = {"area": "Business centre / area"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .models import BusinessType
+
+        self.fields["business_type"].queryset = BusinessType.objects.alive().filter(is_active=True)
+        self.fields["area"].queryset = TradingArea.objects.alive().filter(is_active=True).order_by("name")
+        self.fields["area"].required = False
 
 
 class BillForm(BaseModelForm):
@@ -157,6 +167,14 @@ class CommentForm(BootstrapFormMixin, forms.Form):
 
 
 from .models import AccountClaim, Lease, TradingArea  # noqa: E402
+
+
+class BusinessTypeForm(BaseModelForm):
+    class Meta:
+        from .models import BusinessType as _BT
+
+        model = _BT
+        fields = ["name", "licence_fee", "monthly_rates", "description", "is_active"]
 
 
 class TradingAreaForm(BaseModelForm):

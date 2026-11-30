@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
+import zw.gov.chipingerdc.shared.ui.matching
 import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -221,11 +223,13 @@ fun PaymentScreen(ctx: CCtx, reference: String) {
 
 @Composable
 fun ReceiptsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.RECEIPTS, Receipt.serializer()).collectAsState(initial = emptyList())
     AppScreen("Payment history", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No payments yet.") }
-            items(list.filter { it.status != "VOIDED" }, key = { it.id }) { r ->
+            items(list.filter { it.status != "VOIDED" }.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.revenueHeadName, "${r.number} · ${prettyDate(r.createdAt)} · ${r.accountNumber ?: ""}", "${r.currency} ${money(r.amount)}") {
                     ctx.go(CScreen.Receipt(r.id))
                 }
@@ -257,6 +261,7 @@ fun ReceiptScreen(ctx: CCtx, id: String) {
 // ----------------------------------------------------------------- licences
 @Composable
 fun LicencesScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.LICENCES, Licence.serializer()).collectAsState(initial = emptyList())
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -264,9 +269,10 @@ fun LicencesScreen(ctx: CCtx) {
     AppScreen("My licences", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply / renew a licence", onClick = { ctx.go(CScreen.ApplyLicence) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             printError?.let { item { InfoBox(it, CrdcColors.Danger) } }
             if (list.isEmpty()) item { Empty("No licences yet.") }
-            items(list, key = { it.id }) { l ->
+            items(list.matching(listQuery), key = { it.id }) { l ->
                 SectionCard(l.businessName) {
                     Text("${l.number} · ${l.licenceTypeLabel} · ${l.premises}", fontSize = 12.sp, color = CrdcColors.Muted)
                     Row { StatusChip(l.statusLabel, l.status) }
@@ -351,12 +357,14 @@ fun ApplyLicenceScreen(ctx: CCtx) {
 // ------------------------------------------------------ problems & feedback
 @Composable
 fun ProblemsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.SERVICE_REQUESTS, ServiceRequest.serializer()).collectAsState(initial = emptyList())
     AppScreen("Problems I reported", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Report a problem", onClick = { ctx.go(CScreen.ReportProblem) }) }
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("Nothing reported yet.") }
-            items(list, key = { it.id }) { s ->
+            items(list.matching(listQuery), key = { it.id }) { s ->
                 RowCard(s.categoryLabel, "${s.reference} · ${s.location}\n${s.resolution}", null, s.statusLabel, s.status, s.localNote)
             }
         }
@@ -401,11 +409,13 @@ fun ReportProblemScreen(ctx: CCtx) {
 // --------------------------------------------------------------------- misc
 @Composable
 fun NotificationsScreen(ctx: CCtx) {
+    var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.NOTIFICATIONS, AppNotification.serializer()).collectAsState(initial = emptyList())
     AppScreen("Notifications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }
-            items(list.sortedByDescending { it.createdAt }, key = { it.id }) { n ->
+            items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { n ->
                 RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
                     if (!n.isRead) ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
                 }
