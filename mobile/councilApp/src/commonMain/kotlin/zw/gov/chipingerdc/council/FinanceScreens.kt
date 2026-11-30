@@ -396,9 +396,10 @@ fun VoucherDetailScreen(ctx: Ctx, id: String) {
             SectionCard(pv.number) {
                 KeyValue("Payee", pv.payeeName)
                 KeyValue("Category", pv.categoryLabel)
-                KeyValue("Description", pv.description)
+                KeyValue("Payment for", pv.description)
+                if (pv.purpose.isNotBlank()) KeyValue("Reason", pv.purpose)
                 KeyValue("Invoice", pv.invoiceNumber)
-                KeyValue("Budget vote", pv.vote)
+                KeyValue("Budget vote", listOf(pv.vote.orEmpty(), pv.voteName).filter { it.isNotBlank() }.joinToString(" "))
                 KeyValue("Amount", "${pv.currency} ${money(pv.amount)}")
                 KeyValue("USD equivalent", money(pv.baseAmount))
                 KeyValue("Method", pv.methodLabel)
@@ -407,6 +408,13 @@ fun VoucherDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Paid", pv.paidAt?.let { "${prettyDate(it)} · ${pv.paymentReference}" })
                 Row { StatusChip(pv.statusLabel, pv.status) }
                 if (pv.localNote != null) InfoBox(pv.localNote!!)
+            }
+            if (pv.lines.isNotEmpty()) SectionCard("Items being paid for") {
+                pv.lines.forEach { ln ->
+                    RowCard(ln.description, "${ln.quantity.removeSuffix(".00")} ${ln.unitLabel.lowercase()} × ${pv.currency} ${money(ln.unitPrice)}",
+                        "${pv.currency} ${money(ln.total)}")
+                }
+                KeyValue("Total", "${pv.currency} ${money(pv.amount)}")
             }
             voucherStage(ctx.me, pv)?.let { stage ->
                 DecisionPanel("Your decision: $stage") { ok, comment ->

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div id="content-main">
+<form method="post" novalidate>{% csrf_token %}
+  {% include "generic/_form_fields.html" %}
+  <div class="module mt-3"><h2>Items being paid for</h2>
+  {{ lines.management_form }}
+  {% if lines.non_form_errors %}<p class="errornote">{{ lines.non_form_errors|join:" " }}</p>{% endif %}
+  <div class="table-responsive"><table class="w-100" id="voucher-lines">
+    <thead><tr><th>Item / service</th><th style="width:110px">Quantity</th><th style="width:150px">Unit</th><th style="width:130px">Unit price</th><th class="text-end" style="width:120px">Total</th></tr></thead>
+    <tbody>{% for f in lines %}<tr>
+      <td>{{ f.description }}{{ f.description.errors }}</td><td>{{ f.quantity }}{{ f.quantity.errors }}</td><td>{{ f.unit }}</td>
+      <td>{{ f.unit_price }}{{ f.unit_price.errors }}</td><td class="text-end line-total">–</td></tr>{% endfor %}</tbody>
+    <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Amount of the voucher</td><td class="text-end" id="voucher-total">0.00</td></tr></tfoot>
+  </table></div></div>
+  <div class="submit-row"><input type="submit" value="Save and send for authorisation" class="default"><a href="javascript:history.back()" class="closelink">Cancel</a></div>
+</form></div>
+<script>
+(function () {
+  var t = document.getElementById("voucher-lines");
+  function num(el) { var v = parseFloat((el && el.value) || ""); return isNaN(v) ? 0 : v; }
+  function recalc() {
+    var sum = 0;
+    t.querySelectorAll("tbody tr").forEach(function (tr) {
+      var q = num(tr.querySelector("input[name$=quantity]")), p = num(tr.querySelector("input[name$=unit_price]"));
+      var cell = tr.querySelector(".line-total"); cell.textContent = q && p ? (q * p).toFixed(2) : "–"; sum += q * p;
+    });
+    document.getElementById("voucher-total").textContent = sum.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  t.addEventListener("input", recalc); recalc();
+})();
+</script>
+{% endblock %}

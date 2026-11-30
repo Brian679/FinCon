@@ -72,15 +72,18 @@
         <div class="ndh-crumbs">Menu{% if user.get_department_display %} – {{ user.get_department_display }}{% endif %}</div>
       </div>
       <input type="search" id="nav-filter" placeholder="Start typing to filter…" aria-label="Filter navigation items">
-      {% for section in nav_items %}
-      <div class="module{% for item in section.items %}{% if request.path == item.url %} current-app{% endif %}{% endfor %}">
+      {% for group in nav_groups %}
+      <div class="module{% for section in group.sections %}{% for item in section.items %}{% if request.path == item.url %} current-app{% endif %}{% endfor %}{% endfor %}">
         <table>
-          <caption><span class="section">{{ section.title }}</span></caption>
+          <caption><span class="section">{{ group.title }}</span></caption>
+          {% for section in group.sections %}
+          {% if section.sub %}<tr class="nav-sub"><td colspan="2">{{ section.sub }}</td></tr>{% endif %}
           {% for item in section.items %}
           <tr class="{% if request.path == item.url %}current-model{% endif %}">
             <th scope="row"><a href="{{ item.url }}"{% if request.path == item.url %} aria-current="page"{% endif %}>{{ item.label }}</a></th>
             <td>{% if item.add %}<a href="{{ item.add }}" class="addlink">Add</a>{% endif %}</td>
           </tr>
+          {% endfor %}
           {% endfor %}
         </table>
       </div>
@@ -101,6 +104,7 @@
 <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/offline.js' %}"></script>
 <script src="{% static 'js/table_search.js' %}"></script>
+<script src="{% static 'js/nav_accordion.js' %}"></script>
 {% block scripts %}{% endblock %}
 <script>
 document.addEventListener("click", function (e) {

@@ -67,6 +67,17 @@ val ADMIN_REGISTERS: List<RegisterSpec> = listOf(
         line = { it.v("employee_name") to "${it.v("reference")} · ${it.v("kind_label")}\nOpened ${prettyDate(it.v("opened_on"))}" +
             (if (it.v("hearing_date").isNotBlank()) " · hearing ${prettyDate(it.v("hearing_date"))}" else "") },
         tone = { when (it.v("status")) { "CLOSED" -> "CLOSED"; "HEARING" -> "IN_PROGRESS"; else -> "WAITING" } }),
+    RegisterSpec("appointments", "appointments", "CEO's Diary – Appointments", "appointment", listOf("diary.view", "diary.manage"), listOf("diary.manage"),
+        listOf(RField("date", "Date (YYYY-MM-DD)", "date", required = true), RField("start_time", "Start (HH:MM)", required = true),
+            RField("end_time", "End (HH:MM)"), RField("with_whom", "With", required = true), RField("organisation", "Organisation"),
+            RField("contact_phone", "Contact phone"), RField("purpose", "Purpose", required = true), RField("venue", "Venue"),
+            RField("status", "Status", "choice", listOf("SCHEDULED" to "Scheduled", "CONFIRMED" to "Confirmed", "POSTPONED" to "Postponed",
+                "CANCELLED" to "Cancelled", "HELD" to "Held")),
+            RField("notes", "Briefing notes / outcome", "multiline")),
+        line = { "${prettyDate(it.v("date"))} ${it.v("start_time").take(5)} – ${it.v("with_whom")}" to
+            "${it.v("purpose")} · ${it.v("venue")}" + (if (it.v("organisation").isNotBlank()) "\n${it.v("organisation")}" else "") },
+        tone = { when (it.v("status")) { "CONFIRMED", "HELD" -> "APPROVED"; "CANCELLED" -> "CANCELLED"; "POSTPONED" -> "WAITING"; else -> "PENDING" } },
+        sort = { "${it.v("date")} ${it.v("start_time")}" }),
     RegisterSpec("vehicles", "vehicles", "Fleet Register", "vehicle", listOf("fleet.view", "fleet.manage"), listOf("fleet.manage"),
         listOf(RField("reg_number", "Registration number", required = true), RField("make_model", "Make & model", required = true),
             RField("kind", "Type", "choice", listOf("LIGHT" to "Light vehicle", "TRUCK" to "Truck", "PLANT" to "Plant / earth-moving",

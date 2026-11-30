@@ -18,7 +18,7 @@ class Level:
 ROLES = {
     "SYSADMIN": ("ICT / System Administrator", D.ADMINISTRATION, Level.OFFICER),
     "CEO": ("Chief Executive Officer", D.EXECUTIVE, Level.EXECUTIVE),
-    "EXEC_ASSISTANT": ("Executive Assistant (Office of the CEO)", D.EXECUTIVE, Level.CLERK),
+    "EXEC_ASSISTANT": ("Personal Assistant to the CEO", D.EXECUTIVE, Level.CLERK),
     # Administration
     "ADMIN_OFFICER": ("Human Resources & Administration Officer (Head of Administration)", D.ADMINISTRATION, Level.HEAD),
     "HR_OFFICER": ("Human Resources Officer", D.ADMINISTRATION, Level.OFFICER),
@@ -329,3 +329,8 @@ for _role, _caps in {
 for _role, (_l, _d, _lvl) in ROLES.items():
     if _lvl in (Level.HEAD, Level.EXECUTIVE) and _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | {"contracts.issue"}
+
+
+# Office of the CEO: the Personal Assistant keeps the CEO's diary, screens correspondence and calls, and follows up what awaits the CEO.
+ROLE_CAPS["EXEC_ASSISTANT"] = set(ROLE_CAPS["EXEC_ASSISTANT"]) | {"diary.manage", "diary.view", "ceo.followup", "resolutions.update", "notices.view"}
+ROLE_CAPS["CEO"] = set(ROLE_CAPS["CEO"]) | {"diary.view", "ceo.followup"}

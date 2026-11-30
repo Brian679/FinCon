@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div class="module" id="changelist"><div class="results"><table id="result_list" data-search="Search">
+<thead><tr><th scope="col"><div class="text"><span>Document</span></div></th><th scope="col"><div class="text"><span>Reference</span></div></th>
+<th scope="col"><div class="text"><span>Details</span></div></th><th scope="col"><div class="text"><span>Decision required</span></div></th></tr></thead>
+<tbody>{% for i in items %}<tr><td>{{ i.kind }}</td><th class="field-first"><a href="{{ i.url }}">{{ i.ref }}</a></th><td>{{ i.text }}</td><td>{{ i.stage }}</td></tr>
+{% empty %}<tr><td colspan="4" class="quiet">Nothing is awaiting the CEO.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

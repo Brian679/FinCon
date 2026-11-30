@@ -146,6 +146,32 @@ def dashboard(request):
     return render(request, "core/dashboard.html", ctx)
 
 
+def ceo_awaiting_items():
+    """Everything waiting for the CEO's decision (for the CEO and the Personal Assistant's follow-up)."""
+    from accounts.models import User
+
+    ceo = User.objects.filter(role="CEO", is_active=True).first()
+    if ceo is None:
+        return []
+    items = pending_approvals(ceo)
+    from workflow.models import Correspondence
+
+    from django.db.models import Q
+
+    letters = Correspondence.objects.alive().filter(status__in=[Correspondence.Status.RECEIVED, Correspondence.Status.ASSIGNED]).filter(
+        Q(addressed_to=ceo) | Q(addressed_to__isnull=True, assigned_to=ceo))
+    for c in letters[:50]:
+        items.append({"kind": "Incoming letter", "ref": c.reference, "text": f"{c.sender} – {c.subject}", "stage": "In the CEO's in-tray",
+                      "url": f"/staff/correspondence/{c.pk}/view/"})
+    return items
+
+
+@cap_required("ceo.followup")
+def ceo_awaiting(request):
+    items = ceo_awaiting_items()
+    return render(request, "core/ceo_awaiting.html", {"title": "Awaiting the CEO", "items": items})
+
+
 @cap_required("reports.executive")
 def executive(request):
     """CEO's whole-council view, including Client Charter compliance."""

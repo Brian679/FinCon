@@ -14,4 +14,7 @@ def council(request):
         ctx["unread_notifications"] = user.notifications.filter(is_read=False, is_deleted=False).count()
         if hasattr(user, "nav_items"):
             ctx["nav_items"] = user.nav_items()
+            from accounts.navigation import grouped
+
+            ctx["nav_groups"] = grouped(ctx["nav_items"])
     return ctx

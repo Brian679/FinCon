@@ -699,9 +699,48 @@ def receive_goods(user, po, notes=""):
 
 # --------------------------------------------------------------- expenditure
 @transaction.atomic
-def prepare_voucher(user, **data):
+def _clean_lines(lines):
+    """[(description, quantity, unit, unit_price)] – every item named, counted and priced."""
+    from .models import VoucherLine
+
+    out = []
+    for ln in lines or []:
+        desc = str(ln.get("description") or "").strip()
+        if not desc and not ln.get("quantity") and not ln.get("unit_price"):
+            continue
+        try:
+            qty, price = Decimal(str(ln.get("quantity"))), Decimal(str(ln.get("unit_price")))
+        except Exception:
+            raise ValidationError(f"Enter the quantity and unit price for '{desc or 'the item'}'.")
+        unit = ln.get("unit") or VoucherLine.Unit.EACH
+        if not desc:
+            raise ValidationError("Every line needs the item or service being paid for.")
+        if qty <= 0 or price <= 0:
+            raise ValidationError(f"The quantity and unit price of '{desc}' must be more than zero.")
+        if unit not in VoucherLine.Unit.values:
+            raise ValidationError(f"'{unit}' is not a unit of measure.")
+        out.append((desc[:255], qty, unit, q2(price)))
+    return out
+
+
+def prepare_voucher(user, *, lines=None, **data):
+    """A payment voucher lists what is being paid for (item, quantity, unit, unit price); its amount is the total of the lines."""
+    from .models import VoucherLine
+
     _require(user, "voucher.prepare")
     po = data.get("purchase_order")
+    items = _clean_lines(lines)
+    if not items and po is not None:
+        po_items = [(i.description, i.quantity, VoucherLine.Unit.EACH, q2(i.unit_cost)) for i in po.requisition.items.all()]
+        po_total = q2(sum((q * p for _d, q, _u, p in po_items), Decimal(0)))
+        if not data.get("amount") or q2(data["amount"]) == po_total:
+            items = po_items          # a part payment of an order keeps the amount entered (one lump-sum line)
+    if items:
+        data["amount"] = q2(sum((q * p for _d, q, _u, p in items), Decimal(0)))
+    elif data.get("amount"):
+        items = [(str(data.get("description") or "Payment")[:255], Decimal(1), VoucherLine.Unit.LOT, q2(data["amount"]))]
+    else:
+        raise ValidationError("List what is being paid for: item, quantity, unit and unit price.")
     if po is not None:
         if po.status != PurchaseOrder.Status.DELIVERED:
             raise ValidationError("Goods/services must be received before payment.")
@@ -724,6 +763,7 @@ def prepare_voucher(user, **data):
     voucher = PaymentVoucher(prepared_by=user, created_by=user, **data)
     voucher.full_clean(exclude=["number", "exchange_rate", "base_amount", "prepared_by"])
     voucher.save()
+    VoucherLine.objects.bulk_create([VoucherLine(voucher=voucher, description=d, quantity=q, unit=u, unit_price=p) for d, q, u, p in items])
     _record(voucher, "Preparation", "PREPARED", user)
     notify(users_with_cap("voucher.authorise"), f"Payment voucher {voucher.number} needs CEO authorisation", f"{voucher.payee_name} {voucher.currency} {voucher.amount}")
     return voucher

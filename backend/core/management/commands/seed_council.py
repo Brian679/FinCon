@@ -114,6 +114,7 @@ DEMO_INTERN_DEPARTMENT = {"intern": "TECH", "social.intern": "SOCIAL", "admin.in
 DEMO_STAFF = [
     # username, first, last, role
     ("ceo", "Tendai", "Mutasa", "CEO"),
+    ("ceo.pa", "Vimbai", "Chidziva", "EXEC_ASSISTANT"),
     ("ict.admin", "Farai", "Moyo", "SYSADMIN"),
     ("treasurer", "Rudo", "Sithole", "TREASURER"),
     ("accountant", "Tatenda", "Ncube", "ACCOUNTANT"),
@@ -352,6 +353,57 @@ class Command(BaseCommand):
         self._demo_many_places(u)
         self._demo_sections_and_farms(u)
         self._demo_business_types()
+        self._demo_ceo_diary(u)
+        self._demo_vouchers(u)
+
+    def _demo_vouchers(self, u):
+        """Itemised payment vouchers at each approval stage (illustrative)."""
+        from finance import services as fin
+        from finance.models import BudgetLine, Supplier
+
+        def line(d, q, unit, price):
+            return {"description": d, "quantity": q, "unit": unit, "unit_price": price}
+
+        ex = u["exp.clerk"]
+        votes = {b.vote_code: b for b in BudgetLine.objects.all()}
+        vote = lambda *codes: next((votes[c] for c in codes if c in votes), None)  # noqa: E731
+        fuel = fin.prepare_voucher(ex, supplier=Supplier.objects.get(name="Manica Fuels"), category="SUPPLIER", method="EFT", department="TECH",
+                                   description="Fuel for the grader and tipper – November", invoice_number="MF-11873",
+                                   purpose="Regravelling of the Chipinge–Checheche road (Ward 22); the grader and tipper are on site for three weeks.",
+                                   budget_line=vote("E-600"),
+                                   lines=[line("Diesel", "400", "LITRE", "1.55"), line("Engine oil 15W-40, 5 litre can", "2", "EACH", "38"),
+                                          line("Hydraulic oil", "20", "LITRE", "4.20")])
+        paper = fin.prepare_voucher(ex, supplier=Supplier.objects.get(name="Chipinge Stationers"), category="SUPPLIER", method="EFT",
+                                    department="FINANCE", description="Stationery – revenue section", invoice_number="CS-2291",
+                                    purpose="Receipt books and paper for the counter and the field collectors for the last quarter.",
+                                    budget_line=vote("E-300"),
+                                    lines=[line("Receipt books (100 leaves, triplicate)", "30", "EACH", "6.50"), line("A4 paper", "15", "REAM", "6.00")])
+        fin.decide_voucher(u["ceo"], paper, True, "Authorised")
+        works = fin.prepare_voucher(ex, supplier=Supplier.objects.get(name="Eastern Highlands Construction"), category="SUPPLIER", method="EFT",
+                                    department="TECH", description="Culvert repairs – Chipinge–Checheche road, certificate 2", invoice_number="EHC-0417",
+                                    purpose="Second payment certificate, works certified by the District Engineer.",
+                                    budget_line=vote("C-700"),
+                                    lines=[line("Concrete culvert pipes 900 mm", "8", "EACH", "210"), line("Gravel", "40", "M3", "22"),
+                                           line("Labour – culvert installation", "12", "DAY", "45")])
+        fin.decide_voucher(u["ceo"], works, True, "Authorised – works certified by the District Engineer")
+        fin.decide_voucher(u["treasurer"], works, True, "Approved for payment")
+
+    def _demo_ceo_diary(self, u):
+        """The CEO's diary, kept by the Personal Assistant (illustrative)."""
+        from datetime import time, timedelta
+
+        from departments.models import Appointment
+
+        today = timezone.localdate()
+        for days, t, who, org, why, venue, status in (
+                (0, time(9, 0), "District Development Coordinator", "Office of the Provincial Development Coordinator", "Quarterly development review",
+                 "CEO's office", "CONFIRMED"),
+                (0, time(14, 30), "Heads of Department", "Chipinge RDC", "Management committee meeting", "Boardroom", "CONFIRMED"),
+                (1, time(10, 0), "Chief Musikavanhu", "Traditional leadership", "Stand allocations – Checheche", "CEO's office", "SCHEDULED"),
+                (2, time(11, 0), "Manica Fuels", "Supplier", "Fuel supply contract renewal", "Boardroom", "SCHEDULED"),
+                (-1, time(15, 0), "ZINWA Chipinge", "Zimbabwe National Water Authority", "Checheche water supply", "CEO's office", "HELD")):
+            Appointment.objects.create(date=today + timedelta(days=days), start_time=t, end_time=time(t.hour + 1, t.minute), with_whom=who,
+                                       organisation=org, purpose=why, venue=venue, status=status, created_by=u["ceo.pa"])
 
     BUSINESS_TYPES = [  # (name, licence fee a year, standard rates a month, words in the shop name)
         ("Grocery / general dealer", 60, 40, ["general dealer", "grocer", "tuck shop", "dealers"]),

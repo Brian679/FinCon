@@ -1,5 +1,8 @@
 package zw.gov.chipingerdc.council
 
+import androidx.compose.ui.Alignment
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.putJsonArray
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.background
@@ -120,7 +123,9 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
     var payee by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("SUPPLIER") }
     var description by remember(po) { mutableStateOf(po?.let { "${it.number}: ${it.requisitionPurpose}" } ?: "") }
-    var amount by remember(po) { mutableStateOf(po?.amount ?: "") }
+    var purpose by remember { mutableStateOf("") }
+    val lines = remember { androidx.compose.runtime.mutableStateListOf(VLine()) }
+    val amount = lines.sumOf { it.total }
     var currency by remember { mutableStateOf("USD") }
     var method by remember { mutableStateOf("EFT") }
     var invoice by remember { mutableStateOf("") }
@@ -132,25 +137,45 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
             ChoicePicker("Category", Choices.voucherCategories, category) { category = it }
             Picker("Supplier (blank for other payees)", suppliers.filter { it.status == "ACTIVE" }, supplier, { "${it.name} · ${it.category}" }, { supplier = it })
             if (supplier == null) Field("Payee name", payee, { payee = it })
-            Field("Description", description, { description = it }, singleLine = false, minLines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("Amount", amount, { amount = it }, Modifier.weight(1f), number = true)
-                Column(Modifier.weight(1f)) { ChoicePicker("Currency", Choices.currencies, currency) { currency = it } }
-            }
+            Field("Payment for", description, { description = it })
+            Field("Reason for the payment", purpose, { purpose = it }, singleLine = false, minLines = 2)
+            ChoicePicker("Currency", Choices.currencies, currency) { currency = it }
+            if (po == null) SectionCard("Items being paid for") {
+                lines.forEachIndexed { i, ln ->
+                    Field("Item / service", ln.description, { lines[i] = ln.copy(description = it) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Quantity", ln.quantity, { lines[i] = ln.copy(quantity = it) }, Modifier.weight(1f), number = true)
+                        Column(Modifier.weight(1.2f)) { ChoicePicker("Unit", Choices.voucherUnits, ln.unit) { u -> lines[i] = ln.copy(unit = u) } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                        Field("Unit price", ln.unitPrice, { lines[i] = ln.copy(unitPrice = it) }, Modifier.weight(1f), number = true)
+                        Text("= $currency ${money(ln.total.toString())}", Modifier.weight(1f).padding(bottom = 12.dp), fontWeight = FontWeight.SemiBold)
+                    }
+                    if (lines.size > 1) SecondaryButton("Remove this item", { lines.removeAt(i) })
+                }
+                SecondaryButton("+ Add another item", { lines.add(VLine()) })
+                Text("Amount of the voucher: $currency ${money(amount.toString())}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            } else KeyValue("Amount (from the purchase order)", "$currency ${money(po.amount)}")
             ChoicePicker("Payment method", Choices.voucherMethods, method) { method = it }
             Field("Supplier invoice no.", invoice, { invoice = it })
             Picker("Budget vote", budget.filter { it.kind != "INCOME" }, vote, { "${it.voteCode} ${it.description}" }, { vote = it })
-            val ok = description.isNotBlank() && (amount.toDoubleOrNull() ?: 0.0) > 0 && (supplier != null || payee.isNotBlank())
-            PrimaryButton("Save voucher – send for checking", enabled = ok, onClick = {
+            val linesOk = po != null || (lines.isNotEmpty() && lines.all { it.description.isNotBlank() && it.total > 0 })
+            val ok = description.isNotBlank() && linesOk && (supplier != null || payee.isNotBlank())
+            PrimaryButton("Save and send for authorisation", enabled = ok, onClick = {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("payee_name", supplier?.name ?: payee); put("description", description)
-                    put("amount", amount); put("currency", currency); put("status", "PREPARED"); put("status_label", "Pending synchronisation")
+                    put("amount", if (po != null) po.amount else amount.toString()); put("currency", currency); put("status", "PREPARED")
+                    put("status_label", "Pending synchronisation")
                     put("category_label", Choices.voucherCategories.first { it.first == category }.second); put("prepared_by", ctx.me.id)
                     put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
                 }
                 ctx.sdk.enqueue("voucher.prepare", "Voucher: ${supplier?.name ?: payee}", Entities.VOUCHERS, id, optimistic) {
-                    put("id", id); put("category", category); put("description", description); put("amount", amount); put("currency", currency)
+                    put("id", id); put("category", category); put("description", description); put("purpose", purpose); put("currency", currency)
+                    if (po == null) putJsonArray("lines") {
+                        lines.forEach { ln -> addJsonObject { put("description", ln.description); put("quantity", ln.quantity); put("unit", ln.unit)
+                            put("unit_price", ln.unitPrice) } }
+                    }
                     put("method", method); put("invoice_number", invoice); supplier?.let { put("supplier", it.id) }
                     if (supplier == null) put("payee_name", payee)
                     vote?.let { put("budget_line", it.id) }; po?.let { put("purchase_order", it.id) }
@@ -503,4 +528,10 @@ fun DataHubScreen(ctx: Ctx) {
             SectionCard(dep.str("department")) { dep.rows("rows").forEach { r -> KeyValue(r.str("label"), r.str("count")) } }
         }
     }
+}
+
+
+/** One item on a payment voucher being prepared. */
+data class VLine(val description: String = "", val quantity: String = "1", val unit: String = "EACH", val unitPrice: String = "") {
+    val total get() = (quantity.toDoubleOrNull() ?: 0.0) * (unitPrice.toDoubleOrNull() ?: 0.0)
 }

@@ -153,7 +153,12 @@ data class Voucher(
     val status: String = "", val statusLabel: String = "", val preparedBy: Long? = null, val preparedByName: String = "",
     val needsCeo: Boolean = false, val paymentReference: String = "",
     val paidAt: String? = null, val rejectionReason: String = "", val createdAt: String = "", val localNote: String? = null,
+    val purpose: String = "", val lines: List<VoucherItem> = emptyList(), val voteName: String = "",
 )
+
+@Serializable
+data class VoucherItem(val description: String = "", val quantity: String = "0", val unit: String = "EACH", val unitLabel: String = "",
+                       val unitPrice: String = "0", val total: String = "0")
 
 @Serializable
 data class BudgetLine(
@@ -480,6 +485,9 @@ object Choices {
     val fundsPayment = listOf("EFT" to "Bank transfer", "CASH" to "Cash", "MOBILE" to "Mobile money (EcoCash / OneMoney)", "CHEQUE" to "Cheque")
     val voucherCategories = listOf("SUPPLIER" to "Supplier / contractor", "ALLOW" to "Allowances & subsistence", "SALARIES" to "Salaries & wages",
         "STATUTORY" to "Statutory (ZIMRA, NSSA, pension)", "UTILITIES" to "Utilities", "REFUND" to "Refund to client", "OTHER" to "Other")
+    val voucherUnits = listOf("EACH" to "Each / unit", "LITRE" to "Litres", "KG" to "Kilograms", "TONNE" to "Tonnes", "BAG" to "Bags",
+        "BOX" to "Boxes / packets", "REAM" to "Reams", "METRE" to "Metres", "M3" to "Cubic metres", "HOUR" to "Hours", "DAY" to "Days",
+        "NIGHT" to "Nights", "KM" to "Kilometres", "TRIP" to "Trips", "MONTH" to "Months", "LOT" to "Lump sum")
     val voucherMethods = listOf("EFT" to "Bank transfer (RTGS / EFT)", "CHEQUE" to "Cheque", "CASH" to "Cash (petty cash)", "MOBILE" to "Mobile money")
     val correspondenceStatuses = listOf("RECEIVED" to "Received", "ASSIGNED" to "Assigned", "RESPONDED" to "Responded", "FILED" to "Filed (no response needed)")
     val memoKinds = listOf("MESSAGE" to "Message / memo", "ACTION" to "Request for action", "INFO" to "For information")

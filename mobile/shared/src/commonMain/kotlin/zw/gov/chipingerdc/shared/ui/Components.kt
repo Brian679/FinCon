@@ -456,8 +456,6 @@ fun DecisionPanel(title: String, approveText: String = "Approve", rejectText: St
             AdminButton(approveText, { onDecide(true, comment) }, CrdcColors.Action, true, false, Modifier.weight(1f))
             AdminButton(rejectText, { onDecide(false, comment) }, CrdcColors.Danger, true, false, Modifier.weight(1f))
         }
-        Text("Decisions are queued if you are offline and applied when the phone syncs. Segregation-of-duties rules are checked by the server.",
-            fontSize = 11.sp, color = CrdcColors.Muted)
     }
 }
 
@@ -469,14 +467,23 @@ fun SubmitRow(content: @Composable androidx.compose.foundation.layout.RowScope.(
 }
 
 /** Django admin index: a module whose rows are links with optional count and "+ Add" link. */
-data class IndexRow(val label: String, val count: Int = 0, val onOpen: () -> Unit, val onAdd: (() -> Unit)? = null)
+data class IndexRow(val label: String, val count: Int = 0, val onOpen: () -> Unit, val onAdd: (() -> Unit)? = null, val heading: Boolean = false)
 
 @Composable
-fun IndexModule(title: String, rows: List<IndexRow>) {
+fun IndexModule(title: String, rows: List<IndexRow>, expanded: Boolean = true, onToggle: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().border(1.dp, CrdcColors.Hairline, Square)) {
-        Caption(title)
-        rows.forEachIndexed { i, r ->
-            Row(
+        if (onToggle == null) Caption(title) else Row(
+            Modifier.fillMaxWidth().background(CrdcColors.Green).clickable { onToggle() }.padding(horizontal = 8.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title.uppercase(), color = Color.White, fontSize = 12.sp, letterSpacing = 0.5.sp, modifier = Modifier.weight(1f))
+            Text(if (expanded) "▾" else "▸", color = Color.White, fontSize = 14.sp)
+        }
+        if (expanded) rows.forEachIndexed { i, r ->
+            if (r.heading) {
+                Text(r.label.uppercase(), color = CrdcColors.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp,
+                    modifier = Modifier.fillMaxWidth().background(CrdcColors.Darkened).bottomRule().padding(horizontal = 10.dp, vertical = 6.dp))
+            } else Row(
                 Modifier.fillMaxWidth().background(if (i % 2 == 1) CrdcColors.Darkened else Color.White).bottomRule()
                     .padding(horizontal = 10.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,

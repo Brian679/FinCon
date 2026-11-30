@@ -284,3 +284,11 @@ body.login .submit-row { background: none; border: 0; padding: 0; margin-top: 12
 .show-sm { display: none; }
 @media (max-width: 767px) { .show-sm { display: block; } }
 table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px solid var(--hairline-color); font-weight: 700; padding: 8px; }
+
+/* Side menu as an accordion: one department open at a time */
+#nav-sidebar.nav-accordion .module caption { cursor: pointer; position: relative; padding-right: 28px; }
+#nav-sidebar.nav-accordion .module caption::after { content: "\25BE"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--header-link-color); font-size: 12px; transition: transform .15s; }
+#nav-sidebar.nav-accordion .module.collapsed caption::after { transform: translateY(-50%) rotate(-90deg); }
+#nav-sidebar.nav-accordion .module.collapsed tr { display: none; }
+#nav-sidebar.nav-accordion .module.collapsed { margin-bottom: 2px; }
+#nav-sidebar .nav-sub td { background: var(--darkened-bg, #f4f4f4); color: var(--body-quiet-color, #666); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; padding: 6px 10px 4px; font-weight: 600; }

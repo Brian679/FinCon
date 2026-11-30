@@ -350,6 +350,8 @@ def prepare_payment(user, req, *, method=None, budget_line=None):
         user, category=category, payee_name=req.payee_name or req.requested_by.get_full_name() or req.requested_by.username,
         department=req.department, description=f"{req.reference}: {req.get_request_type_display()} – {req.title}",
         currency=req.currency, amount=req.total, method=method or req.payment_method, budget_line=budget_line or req.budget_line,
+        purpose=req.purpose or req.title,
+        lines=[{"description": ln.description, "quantity": ln.quantity, "unit": "EACH", "unit_price": ln.unit_cost} for ln in req.lines.all()],
     )
     req.voucher = voucher
     _move_to(req, S.PAYMENT_PROCESSING, user)

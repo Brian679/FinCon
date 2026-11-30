@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django import forms
 from django.forms import inlineformset_factory
 
@@ -113,8 +114,10 @@ class PurchaseOrderForm(BootstrapFormMixin, forms.Form):
 class VoucherForm(BaseModelForm):
     class Meta:
         model = PaymentVoucher
-        fields = ["category", "purchase_order", "supplier", "payee_name", "department", "budget_line", "description",
-                  "invoice_number", "currency", "amount", "method"]
+        fields = ["category", "purchase_order", "supplier", "payee_name", "department", "budget_line", "description", "purpose",
+                  "invoice_number", "currency", "method"]
+        labels = {"description": "Payment for", "purpose": "Reason for the payment"}
+        widgets = {"description": forms.TextInput(), "purpose": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -254,3 +257,13 @@ class FineForm(BootstrapFormMixin, forms.Form):
     date = forms.DateField(initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     amount = forms.DecimalField(max_digits=12, decimal_places=2, required=False, help_text="Leave blank for the standard fine")
     notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class VoucherLineForm(BootstrapFormMixin, forms.Form):
+    description = forms.CharField(label="Item / service", max_length=255, required=False)
+    quantity = forms.DecimalField(min_value=Decimal("0.01"), required=False, decimal_places=2)
+    unit = forms.ChoiceField(choices=__import__("finance.models", fromlist=["VoucherLine"]).VoucherLine.Unit.choices, required=False)
+    unit_price = forms.DecimalField(label="Unit price", min_value=Decimal("0.01"), required=False, decimal_places=2)
+
+
+VoucherLineFormSet = forms.formset_factory(VoucherLineForm, extra=5, max_num=40)

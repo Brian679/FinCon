@@ -64,7 +64,7 @@ data class RegisterSpec(
     val fields: List<RField>, val line: (JsonObject) -> Pair<String, String>, val amount: (JsonObject) -> String? = { null },
     val tone: (JsonObject) -> String = { it.s("status") }, val extra: (JsonObject) -> List<Pair<String, String>> = { emptyList() },
     val actions: List<RAction> = emptyList(), val editable: (JsonObject) -> Boolean = { true }, val newScreen: Screen? = null,
-    val info: String? = null,
+    val info: String? = null, val sort: ((JsonObject) -> String)? = null,
 )
 
 private val species = listOf("ELEPHANT" to "Elephant", "BUFFALO" to "Buffalo", "LION" to "Lion", "LEOPARD" to "Leopard", "HIPPO" to "Hippopotamus",
@@ -322,7 +322,7 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
     val spec = REGISTERS.getValue(key)
     val all by ctx.sdk.observe(spec.entity, JsonObject.serializer()).collectAsState(initial = emptyList())
     var q by remember { mutableStateOf("") }
-    val list = all.filter { q.isBlank() || it.toString().contains(q, ignoreCase = true) }
+    val list = all.filter { q.isBlank() || it.toString().contains(q, ignoreCase = true) }.let { l -> spec.sort?.let { k -> l.sortedBy(k) } ?: l }
     AppScreen(spec.title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (canManage(ctx, spec)) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New ${spec.noun}", onClick = { ctx.go(spec.newScreen ?: Screen.RegisterForm(key, null)) }) }
         ListScreen {

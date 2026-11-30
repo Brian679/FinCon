@@ -407,6 +407,15 @@ class LetterLinkView(AuditActorMixin, APIView):
 
 
 
+class CeoAwaitingView(AuditActorMixin, APIView):
+    def get(self, request):
+        if not request.user.has_cap("ceo.followup"):
+            return Response({"detail": "Not permitted."}, status=403)
+        from core.views import ceo_awaiting_items
+
+        return Response({"items": ceo_awaiting_items()})
+
+
 class LicenceLinkView(AuditActorMixin, APIView):
     """POST: a one-hour link to the printable A4 licence (opened in the phone's browser)."""
 

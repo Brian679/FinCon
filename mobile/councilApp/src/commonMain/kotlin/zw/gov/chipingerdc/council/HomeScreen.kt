@@ -84,6 +84,13 @@ fun CouncilMenu(ctx: Ctx) {
     val work = buildList {
         add(Tile("Dashboard", Screen.Home))
         if (me.can("reports.executive")) add(Tile("Executive overview", Screen.Executive))
+        if (me.can("ceo.followup")) add(Tile("Awaiting the CEO", Screen.CeoAwaiting))
+        if (me.can("diary.view", "diary.manage")) add(Tile("CEO's Diary – Appointments", Screen.Register("appointments"),
+            add = if (me.can("diary.manage")) Screen.RegisterForm("appointments", null) else null))
+        if (me.department == "EXEC" && !me.isCeo && me.can("meetings.view")) {
+            add(Tile("Council Meetings", Screen.Meetings)); add(Tile("Council Resolutions", Screen.Resolutions))
+            if (me.can("policies.view")) add(Tile("Policies & By-laws", Screen.Policies))
+        }
         if (me.can("dept.overview", "dept.overview_all")) add(Tile("Department overview", Screen.Department()))
         val full = !me.isContractor
         if (full || me.can("correspondence.manage")) add(Tile("Incoming Correspondence", Screen.InTray, mail, if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
@@ -242,8 +249,18 @@ fun CouncilMenu(ctx: Ctx) {
         val shown = sections.map { (title, tiles) -> title to tiles.filter { find.isBlank() || it.label.contains(find.trim(), ignoreCase = true) } }
             .filter { it.second.isNotEmpty() }
         if (shown.isEmpty()) Text("Nothing called \"$find\" in your menu.", color = CrdcColors.Muted, fontSize = 13.sp)
-        shown.forEach { (title, tiles) ->
-            IndexModule(title, tiles.map { t -> IndexRow(t.label, t.badge, { ctx.go(t.screen) }, t.add?.let { a -> { ctx.go(a) } }) })
+        // headings are departments (a department's units are sub-headings); one department open at a time; searching opens every match
+        val groupOf = { t: String -> if (t.startsWith("Administration – ") || t == "Assets") "Administration" else t }
+        val groups = shown.groupBy { groupOf(it.first) }.toList()
+        var openTitle by remember { mutableStateOf(sections.firstOrNull()?.first?.let(groupOf)) }
+        groups.forEach { (title, parts) ->
+            val accordion = groups.size > 1 && find.isBlank()
+            val rows = parts.flatMap { (sub, tiles) ->
+                (if (parts.size > 1) listOf(IndexRow(sub.substringAfter(" – "), onOpen = {}, heading = true)) else emptyList()) +
+                    tiles.map { t -> IndexRow(t.label, t.badge, { ctx.go(t.screen) }, t.add?.let { a -> { ctx.go(a) } }) }
+            }
+            IndexModule(title, rows, expanded = !accordion || title == openTitle,
+                onToggle = if (accordion) ({ openTitle = if (openTitle == title) null else title }) else null)
         }
     }
 }

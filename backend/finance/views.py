@@ -645,13 +645,20 @@ def voucher_new(request):
         if po:
             initial = {"purchase_order": po.pk, "supplier": po.supplier_id, "amount": po.amount, "budget_line": po.requisition.budget_line_id,
                        "department": po.requisition.department, "description": po.requisition.purpose}
+    line_initial = []
+    if request.GET.get("po") and initial:
+        line_initial = [{"description": i.description, "quantity": i.quantity, "unit": "EACH", "unit_price": i.unit_cost}
+                        for i in po.requisition.items.all()]
+        initial.pop("amount", None)
     form = forms.VoucherForm(request.POST or None, initial=initial)
-    if request.method == "POST" and form.is_valid():
+    lines = forms.VoucherLineFormSet(request.POST or None, initial=line_initial, prefix="lines")
+    if request.method == "POST" and form.is_valid() and lines.is_valid():
         data = {k: v for k, v in form.cleaned_data.items() if v not in (None, "")}
-        voucher = run_action(request, services.prepare_voucher, success="Payment voucher prepared and sent for checking.", **data)
+        data["lines"] = [ln for ln in lines.cleaned_data if ln]
+        voucher = run_action(request, services.prepare_voucher, success="Payment voucher prepared and sent for authorisation.", **data)
         if voucher:
             return redirect("finance:voucher", pk=voucher.pk)
-    return render(request, "generic/form.html", {"form": form, "title": "Prepare payment voucher"})
+    return render(request, "finance/voucher_form.html", {"form": form, "lines": lines, "title": "Prepare payment voucher"})
 
 
 class VoucherDetail(GenericDetailView):
@@ -659,7 +666,8 @@ class VoucherDetail(GenericDetailView):
     required_caps = ("voucher.prepare", "voucher.check", "voucher.approve", "voucher.authorise", "finance.view_all", "voucher.pay")
     template_name = "finance/voucher_detail.html"
     fields = [("Payee", "payee_name"), ("Category", "category"), ("Supplier", "supplier"), ("Purchase order", "purchase_order"),
-              ("Department", "department"), ("Budget vote", "budget_line"), ("Description", "description"), ("Supplier invoice", "invoice_number"),
+              ("Department", "department"), ("Budget vote", "budget_line"), ("Payment for", "description"), ("Reason for the payment", "purpose"),
+              ("Supplier invoice", "invoice_number"),
               ("Amount", lambda v: f"{v.currency} {v.amount:,.2f}"), ("USD equivalent", "base_amount"), ("Method", "method"),
               ("Needs CEO authorisation", "needs_ceo"), ("Prepared by", "prepared_by"), ("Paid from", "bank_account"),
               ("Payment reference", "payment_reference"), ("Paid at", "paid_at"), ("Rejection reason", "rejection_reason")]

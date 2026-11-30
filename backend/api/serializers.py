@@ -188,12 +188,18 @@ class RequisitionSerializer(SyncSerializer):
 
 class VoucherSerializer(SyncSerializer):
     prepared_by_name = serializers.CharField(source="prepared_by.get_full_name", read_only=True)
+    lines = serializers.SerializerMethodField()
+
+    def get_lines(self, obj):
+        return [{"description": ln.description, "quantity": str(ln.quantity), "unit": ln.unit, "unit_label": ln.get_unit_display(),
+                 "unit_price": str(ln.unit_price), "total": str(ln.total)} for ln in obj.lines.all()]
     vote = serializers.CharField(source="budget_line.vote_code", read_only=True, default="")
+    vote_name = serializers.CharField(source="budget_line.description", read_only=True, default="")
     needs_ceo = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = PaymentVoucher
-        fields = _sync_fields(PaymentVoucher, ["number", "category", "payee_name", "department", "vote", "description", "invoice_number",
+        fields = _sync_fields(PaymentVoucher, ["number", "category", "payee_name", "department", "vote", "vote_name", "description", "purpose", "lines", "invoice_number",
                                                "currency", "amount", "base_amount", "method", "status", "prepared_by", "prepared_by_name", "needs_ceo",
                                                "payment_reference", "paid_at", "rejection_reason"])
 
@@ -928,6 +934,8 @@ class PhoneMessageSerializer(SyncSerializer):
 
 StaffRecordSerializer = _reg_serializer(dm.StaffRecord, ["employee", "employment_type", "grade", "date_joined", "probation_end", "contract_end",
                                                          "qualifications", "next_of_kin_name", "next_of_kin_phone", "notes"])
+AppointmentSerializer = _reg_serializer(dm.Appointment, ["date", "start_time", "end_time", "with_whom", "organisation", "contact_phone", "purpose",
+                                                         "venue", "status", "notes"])
 VehicleSerializer = _reg_serializer(dm.Vehicle, ["reg_number", "make_model", "kind", "department", "driver", "odometer", "status", "next_service_km",
                                                  "next_service_date", "licence_expiry", "insurance_expiry", "notes"])
 TripSerializer = _reg_serializer(dm.VehicleTrip, ["vehicle", "driver", "date", "purpose", "destination", "odometer_out", "odometer_in", "notes"])

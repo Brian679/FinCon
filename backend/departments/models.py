@@ -1309,3 +1309,44 @@ class DisciplinaryCase(SyncModel):
         if self.status == self.Status.CLOSED and not self.closed_on:
             self.closed_on = timezone.localdate()
         super().save(*args, **kwargs)
+
+
+class Appointment(SyncModel):
+    """The CEO's diary, kept by the Personal Assistant to the CEO."""
+
+    class Status(models.TextChoices):
+        SCHEDULED = "SCHEDULED", "Scheduled"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        POSTPONED = "POSTPONED", "Postponed"
+        CANCELLED = "CANCELLED", "Cancelled"
+        HELD = "HELD", "Held"
+
+    date = models.DateField(db_index=True)
+    start_time = models.TimeField()
+    end_time = models.TimeField(null=True, blank=True)
+    with_whom = models.CharField("With", max_length=150)
+    organisation = models.CharField(max_length=150, blank=True)
+    purpose = models.CharField(max_length=255)
+    venue = models.CharField(max_length=150, default="CEO's office")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED, db_index=True)
+    contact_phone = models.CharField(max_length=30, blank=True)
+    notes = models.TextField(blank=True, help_text="Briefing notes, documents to prepare, outcome")
+
+    class Meta:
+        ordering = ["date", "start_time"]
+
+    def __str__(self):
+        return f"{self.date:%d %b %Y} {self.start_time:%H:%M} – {self.with_whom}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.end_time and self.start_time and self.end_time <= self.start_time:
+            raise ValidationError({"end_time": "The appointment must end after it starts."})
+        if self.date and self.start_time and self.status in (self.Status.SCHEDULED, self.Status.CONFIRMED):
+            clash = Appointment.objects.alive().filter(date=self.date, status__in=[self.Status.SCHEDULED, self.Status.CONFIRMED]).exclude(pk=self.pk)
+            for a in clash:
+                a_end = a.end_time or a.start_time
+                mine_end = self.end_time or self.start_time
+                if a.start_time <= mine_end and self.start_time <= a_end:
+                    raise ValidationError({"start_time": f"The CEO already has an appointment at that time: {a.with_whom} ({a.start_time:%H:%M})."})

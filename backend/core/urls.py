@@ -6,6 +6,7 @@ app_name = "core"
 urlpatterns = [
     path("staff/", views.dashboard, name="dashboard"),
     path("staff/executive/", views.executive, name="executive"),
+    path("staff/awaiting-ceo/", views.ceo_awaiting, name="ceo_awaiting"),
     path("staff/notifications/", views.notifications, name="notifications"),
     path("notifications/<uuid:pk>/", views.notification_open, name="notification_open"),
     path("staff/audit-trail/", views.audit_trail, name="audit_trail"),

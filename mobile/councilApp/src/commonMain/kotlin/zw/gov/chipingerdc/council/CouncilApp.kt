@@ -147,6 +147,7 @@ sealed interface Screen {
     data object NewLicence : Screen
     data class Register(val key: String) : Screen
     data object Farms : Screen
+    data object CeoAwaiting : Screen
     data class FarmScheme(val id: String) : Screen
     data class RegisterItem(val key: String, val id: String) : Screen
     data class RegisterForm(val key: String, val id: String?) : Screen
@@ -352,6 +353,7 @@ private fun CouncilScreens(ctx: Ctx) {
         Screen.NewLicence -> NewLicenceScreen(ctx)
         is Screen.Register -> RegisterListScreen(ctx, s.key)
         Screen.Farms -> FarmsScreen(ctx)
+        Screen.CeoAwaiting -> CeoAwaitingScreen(ctx)
         is Screen.FarmScheme -> FarmSchemeScreen(ctx, s.id)
         is Screen.RegisterItem -> RegisterItemScreen(ctx, s.key, s.id)
         is Screen.RegisterForm -> RegisterFormScreen(ctx, s.key, s.id)

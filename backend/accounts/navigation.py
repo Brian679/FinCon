@@ -7,6 +7,7 @@ from core.models import Department
 # Django-admin style "Add" links next to sidebar entries (list url name -> add url name)
 ADD_LINKS = {
     "accounts:contracts": ("accounts:contract_new", "contracts.issue"),
+    "registers:diary_list": ("registers:diary_new", "diary.manage"),
     "finance:business_types": ("finance:business_type_new", ("licence.approve", "billing.run")),
     "finance:receipts": ("finance:receipt_new", "receipt.create"), "finance:accounts": ("finance:account_new", "accounts.manage"),
     "finance:licences": ("finance:licence_new", "licence.manage"), "finance:vouchers": ("finance:voucher_new", "voucher.prepare"),
@@ -89,6 +90,10 @@ def build_nav(user):
     general = [_item("Dashboard", "core:dashboard")]
     if user.is_ceo or c("reports.executive"):
         general.append(_item("Executive overview", "core:executive"))
+    if c("ceo.followup"):
+        general.append(_item("Awaiting the CEO", "core:ceo_awaiting"))
+    if c("diary.view", "diary.manage"):
+        general.append(_item("CEO's Diary – Appointments", "registers:diary_list"))
     if c("dept.overview", "dept.overview_all"):
         general.append(_item("Department overview", "departments:overview"))
     full = user.role != "CONTRACTOR"      # contracted personnel see only the features they were given
@@ -359,4 +364,31 @@ def build_nav(user):
                 kept.append(it)
         sec["items"] = kept
     sections = [sec for sec in sections if sec["items"]]
-    return [sec for sec in sections if sec["items"]]
+    # Menu headings are departments; a department's units (e.g. Administration – Fleet Management) are sub-headings inside it.
+    for sec in sections:
+        t = sec["title"]
+        if t.startswith("Administration – ") or t == "Assets":
+            sec["group"], sec["sub"] = "Administration", t.split(" – ", 1)[-1]
+        elif t in SOCIAL_UNITS:
+            sec["group"], sec["sub"] = "Social Services", t
+        else:
+            sec["group"], sec["sub"] = t, ""
+    return sections
+
+
+SOCIAL_UNITS = ("Community services", "Public health & WASH", "Environment & natural resources", "Agriculture")
+
+
+def grouped(sections):
+    """[{title, sections}] – consecutive sections of the same department under one heading."""
+    out = []
+    for sec in sections:
+        g = sec.get("group", sec["title"])
+        if out and out[-1]["title"] == g:
+            out[-1]["sections"].append(sec)
+        else:
+            out.append({"title": g, "sections": [sec]})
+    for g in out:
+        if len(g["sections"]) == 1:
+            g["sections"][0]["sub"] = ""
+    return out

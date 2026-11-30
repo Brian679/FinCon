@@ -178,6 +178,7 @@ def staff_entities(user):
         "land_parcels": (s.dm.LandParcel.objects.all(), s.LandParcelSerializer) if c("land.view", "land.manage") else None,
         "staff_records": (s.dm.StaffRecord.objects.select_related("employee"), s.StaffRecordSerializer) if c("hr.view", "hr.manage") else None,
         "vehicles": (s.dm.Vehicle.objects.select_related("driver"), s.VehicleSerializer) if c("fleet.view", "fleet.manage") else None,
+        "appointments": (s.dm.Appointment.objects.all(), s.AppointmentSerializer) if c("diary.view", "diary.manage") else None,
         "vehicle_trips": (s.dm.VehicleTrip.objects.select_related("vehicle", "driver"), s.TripSerializer) if c("fleet.view", "fleet.manage") else None,
         "fuel_issues": (s.dm.FuelIssue.objects.select_related("vehicle", "issued_to"), s.FuelSerializer) if c("fleet.view", "fleet.manage") else None,
         "quotations": (s.dm.SupplierQuotation.objects.select_related("supplier", "requisition", "funds_request"), s.QuotationSerializer)
@@ -701,9 +702,11 @@ def op_memo_reply(user, p):
 
 # --------------------------------------------- vouchers, cash-ups, orders, correspondence
 def op_voucher_prepare(user, p):
-    data = {"category": p.get("category", "SUPPLIER"), "description": p["description"],
-            "amount": Decimal(str(p["amount"])), "currency": p.get("currency", "USD"), "method": p.get("method", "EFT"),
+    data = {"category": p.get("category", "SUPPLIER"), "description": p["description"], "purpose": p.get("purpose", ""),
+            "currency": p.get("currency", "USD"), "method": p.get("method", "EFT"), "lines": p.get("lines") or [],
             "invoice_number": p.get("invoice_number", ""), "department": p.get("department") or user.department}
+    if not data["lines"] and p.get("amount"):
+        data["amount"] = Decimal(str(p["amount"]))
     if p.get("payee_name"):
         data["payee_name"] = p["payee_name"]
     if p.get("supplier"):
@@ -871,6 +874,7 @@ def op_register_save(user, p):
         "audit_engagements": (_regs.form_for("audits"), s.dm.AuditEngagement, "auditplan.manage", s.AuditEngagementSerializer, None),
         "staff_records": (_regs.form_for("staff_records"), s.dm.StaffRecord, "hr.manage", s.StaffRecordSerializer, None),
         "vehicles": (_regs.form_for("vehicles"), s.dm.Vehicle, "fleet.manage", s.VehicleSerializer, None),
+        "appointments": (_regs.form_for("diary"), s.dm.Appointment, "diary.manage", s.AppointmentSerializer, None),
         "vehicle_trips": (_regs.form_for("trips"), s.dm.VehicleTrip, "fleet.manage", s.TripSerializer, None),
         "fuel_issues": (_regs.form_for("fuel"), s.dm.FuelIssue, "fleet.manage", s.FuelSerializer, None),
         "quotations": (_regs.form_for("quotations"), s.dm.SupplierQuotation, "quotations.manage", s.QuotationSerializer, None),

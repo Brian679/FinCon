@@ -738,6 +738,7 @@ class PaymentVoucher(SyncModel):
     budget_line = models.ForeignKey(BudgetLine, null=True, blank=True, on_delete=models.PROTECT, related_name="vouchers")
     department = models.CharField(max_length=10, choices=Department.choices, default=Department.FINANCE)
     description = models.TextField()
+    purpose = models.TextField("Reason for the payment", blank=True, help_text="Why the council is paying: what it is for and who needs it")
     invoice_number = models.CharField("Supplier invoice no.", max_length=60, blank=True)
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.USD)
     amount = models.DecimalField(**MONEY, validators=POSITIVE)
@@ -1098,3 +1099,41 @@ class StandBeneficiary(SyncModel):
 
     def __str__(self):
         return f"{self.full_name} ({self.get_relationship_display()}) – {self.property}"
+
+
+class VoucherLine(models.Model):
+    """What is being paid for, item by item: e.g. "Diesel – 400 litres × $1.55"."""
+
+    class Unit(models.TextChoices):
+        EACH = "EACH", "Each / unit"
+        LITRE = "LITRE", "Litres"
+        KG = "KG", "Kilograms"
+        TONNE = "TONNE", "Tonnes"
+        BAG = "BAG", "Bags"
+        BOX = "BOX", "Boxes / packets"
+        REAM = "REAM", "Reams"
+        METRE = "METRE", "Metres"
+        M3 = "M3", "Cubic metres"
+        HOUR = "HOUR", "Hours"
+        DAY = "DAY", "Days"
+        NIGHT = "NIGHT", "Nights"
+        KM = "KM", "Kilometres"
+        TRIP = "TRIP", "Trips"
+        MONTH = "MONTH", "Months"
+        LOT = "LOT", "Lump sum"
+
+    voucher = models.ForeignKey(PaymentVoucher, on_delete=models.CASCADE, related_name="lines")
+    description = models.CharField("Item / service", max_length=255)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2, validators=POSITIVE)
+    unit = models.CharField(max_length=6, choices=Unit.choices, default=Unit.EACH)
+    unit_price = models.DecimalField("Unit price", **MONEY, validators=POSITIVE)
+
+    class Meta:
+        ordering = ["id"]
+
+    @builtins.property
+    def total(self):
+        return q2(self.quantity * self.unit_price)
+
+    def __str__(self):
+        return f"{self.description} – {self.quantity:g} {self.get_unit_display().lower()} × {self.unit_price}"

@@ -1,4 +1,11 @@
 {% extends "generic/detail.html" %}{% load humanize %}
+{% block below_details %}
+<div class="module"><h2>Items being paid for</h2><table class="w-100">
+<thead><tr><th>Item / service</th><th class="text-end">Quantity</th><th>Unit</th><th class="text-end">Unit price</th><th class="text-end">Total</th></tr></thead>
+{% for ln in object.lines.all %}<tr><td>{{ ln.description }}</td><td class="text-end">{{ ln.quantity|floatformat:"-2" }}</td><td>{{ ln.get_unit_display }}</td>
+<td class="text-end">{{ ln.unit_price|floatformat:2 }}</td><td class="text-end">{{ ln.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="5" class="quiet">No items listed.</td></tr>{% endfor %}
+<tr class="fw-bold"><td colspan="4" class="text-end">Total ({{ object.currency }})</td><td class="text-end">{{ object.amount|floatformat:2 }}</td></tr></table></div>
+{% endblock %}
 {% block actions %}
 
 {% if next_action %}

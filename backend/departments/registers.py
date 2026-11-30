@@ -20,7 +20,7 @@ from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
 from .models import (Applicant, AuditEngagement, AvailableStand, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
-                     RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
+                     Appointment, RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
 DATE = {"type": "date"}
@@ -149,6 +149,11 @@ SPECS.update({
                    ["reference", "employee__first_name", "employee__last_name"]),
 })
 
+SPECS["diary"] = (Appointment, "ceo/diary", "CEO's Diary – Appointments", ("diary.view", "diary.manage"), ("diary.manage",),
+                  [("Date", "date"), ("Time", "start_time"), ("With", "with_whom"), ("Organisation", "organisation"), ("Purpose", "purpose"),
+                   ("Venue", "venue"), ("Status", "status")],
+                  ["date", "start_time", "end_time", "with_whom", "organisation", "contact_phone", "purpose", "venue", "status", "notes"], ("date",),
+                  "status", ["with_whom", "organisation", "purpose", "venue"])
 FORMS = {k: _form(v[0], v[6], v[7]) for k, v in SPECS.items()}
 
 
