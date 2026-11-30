@@ -783,10 +783,14 @@ def reports(request):
         "expense_total": (vouchers.aggregate(t=Sum("base_amount"))["t"] or 0) + salary_total,
         "salary_total": salary_total,
         "by_head": receipts.values("revenue_head__code", "revenue_head__name").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
-        "by_method": receipts.values("method", "currency").annotate(t=Sum("amount"), n=Count("id")).order_by("method"),
-        "by_channel": receipts.values("channel").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
+        "by_method": [{**r, "method": dict(Receipt.Method.choices).get(r["method"], r["method"])}
+                      for r in receipts.values("method", "currency").annotate(t=Sum("amount"), n=Count("id")).order_by("method")],
+        "by_channel": [{**r, "channel": RECEIPT_CHANNELS.get(r["channel"], r["channel"])}
+                       for r in receipts.values("channel").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t")],
         "by_ward": receipts.filter(account__isnull=False).values("account__ward").annotate(t=Sum("base_amount")).order_by("account__ward"),
-        "by_cashier": receipts.values("received_by__username").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
+        "by_cashier": [{**r, "name": " ".join(x for x in (r["received_by__first_name"], r["received_by__last_name"]) if x) or "Online payments"}
+                       for r in receipts.values("received_by__first_name", "received_by__last_name").annotate(t=Sum("base_amount"), n=Count("id"))
+                       .order_by("-t")],
         "by_vote": vouchers.values("budget_line__vote_code", "budget_line__description").annotate(t=Sum("base_amount"), n=Count("id")).order_by("-t"),
         "by_category": list(vouchers.values("category").annotate(t=Sum("base_amount")).order_by("-t"))
         + ([{"category": "Salaries & wages (payroll)", "t": salary_total}] if salary_total else []),
