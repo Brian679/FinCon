@@ -84,13 +84,13 @@ REVENUE_HEADS = [
     ("DEV-LEVY", "Development levy", "LEVY", 5, "ANNUAL", "I-110"),
     ("UNIT-TAX", "Unit tax", "LEVY", 2, "ANNUAL", "I-110"),
     ("FARM-LEVY", "Farm levy (per hectare)", "LEVY", 5, "ANNUAL", "I-110"),
-    ("LIC-SHOP", "Shop licence", "LICENCE", 60, "ANNUAL", "I-120"),
-    ("LIC-HAWKER", "Hawker / vendor licence", "LICENCE", 20, "ANNUAL", "I-120"),
-    ("LIC-BUSINESS", "General business licence", "LICENCE", 80, "ANNUAL", "I-120"),
-    ("LIC-LIQUOR", "Liquor licence recommendation", "LICENCE", 100, "ANNUAL", "I-120"),
-    ("LIC-HEALTH", "Health / food handler certificate", "LICENCE", 15, "ANNUAL", "I-120"),
-    ("LIC-TRANSPORT", "Public transport rank permit", "LICENCE", 30, "ANNUAL", "I-120"),
-    ("LIC-ADVERT", "Advertising / billboard permit", "LICENCE", 50, "ANNUAL", "I-120"),
+    ("LIC-SHOP", "Shop licence", "LICENCE", 60, "HALF", "I-120"),
+    ("LIC-HAWKER", "Hawker / vendor licence", "LICENCE", 20, "HALF", "I-120"),
+    ("LIC-BUSINESS", "General business licence", "LICENCE", 80, "HALF", "I-120"),
+    ("LIC-LIQUOR", "Liquor licence recommendation", "LICENCE", 100, "HALF", "I-120"),
+    ("LIC-HEALTH", "Health / food handler certificate", "LICENCE", 15, "HALF", "I-120"),
+    ("LIC-TRANSPORT", "Public transport rank permit", "LICENCE", 30, "HALF", "I-120"),
+    ("LIC-ADVERT", "Advertising / billboard permit", "LICENCE", 50, "HALF", "I-120"),
     ("MARKET", "Market stall fees", "FEES", 1, "ONCE", "I-130"),
     ("RENT", "Council property rentals", "RENT", 0, "MONTHLY", "I-130"),
     ("BUILD-PLAN", "Building plan approval fees", "FEES", 50, "ONCE", "I-130"),
@@ -765,7 +765,7 @@ class Command(BaseCommand):
         """More growth points / business centres with shops at every stage of payment,
         so the areas overview shows a realistic picture (demo only)."""
         import random
-        from datetime import date
+        from datetime import date, timedelta
 
         from finance import services as fin
         from finance.models import Bill, Licence, Property, RevenueHead, TradingArea
@@ -796,18 +796,19 @@ class Command(BaseCommand):
                 if roll < 0.5:  # fully paid with a valid licence
                     fin.issue_receipt(cashier, revenue_head=levy, amount=Decimal("45"), account=acc, bill=bill, channel="FIELD")
                     Licence.objects.create(account=acc, property=prop, business_name=biz, premises=f"Stand {prop.stand_number}, {name}",
-                                           status=Licence.Status.ISSUED, fee=Decimal("60"), revenue_head=shop_lic, issue_date=today.replace(month=1, day=15),
-                                           expiry_date=date(today.year, 12, 31))
+                                           status=Licence.Status.ISSUED, fee=Decimal("60"), revenue_head=shop_lic,
+                                           issue_date=fin.licence_period(today)[0] + timedelta(days=14), expiry_date=fin.licence_period(today)[1])
                 elif roll < 0.7:  # part paid
                     fin.issue_receipt(cashier, revenue_head=levy, amount=Decimal(rnd.choice(["15", "20", "30"])), account=acc, bill=bill, channel="FIELD")
                     Licence.objects.create(account=acc, property=prop, business_name=biz, premises=f"Stand {prop.stand_number}, {name}",
-                                           status=Licence.Status.ISSUED, fee=Decimal("60"), revenue_head=shop_lic, issue_date=today.replace(month=2, day=1),
-                                           expiry_date=date(today.year, 12, 31))
+                                           status=Licence.Status.ISSUED, fee=Decimal("60"), revenue_head=shop_lic,
+                                           issue_date=fin.licence_period(today)[0] + timedelta(days=31), expiry_date=fin.licence_period(today)[1])
                 elif roll < 0.85:  # levy paid but licence expired last year
                     fin.issue_receipt(cashier, revenue_head=levy, amount=Decimal("45"), account=acc, bill=bill, channel="FIELD")
                     Licence.objects.create(account=acc, property=prop, business_name=biz, premises=f"Stand {prop.stand_number}, {name}",
                                            status=Licence.Status.EXPIRED, fee=Decimal("60"), revenue_head=shop_lic,
-                                           issue_date=date(today.year - 1, 1, 10), expiry_date=date(today.year - 1, 12, 31))
+                                           issue_date=fin.licence_period(fin.licence_period(today)[0] - timedelta(days=1))[0] + timedelta(days=9),
+                                           expiry_date=fin.licence_period(today)[0] - timedelta(days=1))
                 # else: nothing paid, no licence
 
     def _demo_farms_and_intern(self, u):

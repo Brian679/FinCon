@@ -313,7 +313,8 @@ class BusinessType(SyncModel):
     Each kind has its own annual licence fee and standard monthly rates."""
 
     name = models.CharField(max_length=80, unique=True)
-    licence_fee = models.DecimalField("Annual licence fee (USD)", **MONEY, default=ZERO)
+    licence_fee = models.DecimalField("Licence fee per half-year (USD)", **MONEY, default=ZERO,
+                                      help_text="Licences run January–June or July–December and are renewed every six months")
     monthly_rates = models.DecimalField("Standard monthly rates (USD)", **MONEY, default=ZERO,
                                         help_text="Used for a new stand of this kind when no rate is entered")
     description = models.CharField(max_length=200, blank=True)

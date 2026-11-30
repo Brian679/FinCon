@@ -940,7 +940,7 @@ class BusinessTypeList(GenericListView):
 
     required_caps = ("areas.view", "accounts.manage", "licence.view")
     title = "Business Types & Licence Fees"
-    columns = [("Business type", "name"), ("Licence fee (USD a year)", "licence_fee"), ("Standard rates (USD a month)", "monthly_rates"),
+    columns = [("Business type", "name"), ("Licence fee (USD per half-year)", "licence_fee"), ("Standard rates (USD a month)", "monthly_rates"),
                ("Stands", lambda t: t.properties.alive().count()), ("Active", "is_active")]
     search_fields = ["name", "description"]
     detail_url_name = "finance:business_type_edit"

@@ -280,6 +280,7 @@ def run_property_billing(user, year: int, half: int = 1):
         created, skipped = created + c2, skipped + s2
     audit.log(AuditLog.Action.OTHER, user=user, model_label="finance.Bill",
               message=f"Billing run {year} {label}: {created} bills raised, {skipped} already billed")
+    run_licence_renewals(user, year, half)
     return created, skipped
 
 
@@ -348,6 +349,36 @@ def verify_cashup(user, cashup, ok: bool, notes=""):
 
 
 # -------------------------------------------------------------------- licences
+def licence_period(day=None):
+    """Business licences run for six months: January–June or July–December, renewed every half-year."""
+    day = day or timezone.localdate()
+    return (date(day.year, 1, 1), date(day.year, 6, 30)) if day.month <= 6 else (date(day.year, 7, 1), date(day.year, 12, 31))
+
+
+def run_licence_renewals(user, year: int, half: int):
+    """Start of each half-year: every business whose licence ran out at the end of the last half gets its renewal licence and
+    fee bill for the new half (idempotent). It is issued by itself as soon as the fee (and, for a shop, rent and levy) is paid."""
+    start = date(year, 1, 1) if half == 1 else date(year, 7, 1)
+    created = 0
+    latest = {}
+    for lic in Licence.objects.alive().filter(licence_type__in=AUTO_ISSUE_LICENCES, status__in=[Licence.Status.ISSUED, Licence.Status.EXPIRED],
+                                              expiry_date__lt=start).select_related("account", "property").order_by("expiry_date"):
+        latest[(lic.account_id, lic.property_id, lic.licence_type, lic.business_name)] = lic
+    for lic in latest.values():
+        if lic.account.status == ClientAccount.Status.CLOSED or (lic.property_id and not lic.property.is_active):
+            continue
+        newer = Licence.objects.alive().filter(account=lic.account, property=lic.property, licence_type=lic.licence_type,
+                                               business_name=lic.business_name).exclude(pk=lic.pk).filter(
+            models.Q(expiry_date__gte=start) | models.Q(status__in=[Licence.Status.APPLIED, Licence.Status.INSPECTION, Licence.Status.INSPECTED,
+                                                                    Licence.Status.APPROVED]))
+        if Licence.objects.alive().filter(renewal_of=lic).exists() or newer.exists():
+            continue
+        apply_licence(user, account=lic.account, licence_type=lic.licence_type, business_name=lic.business_name, premises=lic.premises,
+                      business_activity=lic.business_activity, ward=lic.ward, renewal_of=lic, property=lic.property)
+        created += 1
+    return created
+
+
 @transaction.atomic
 def apply_licence(user, *, account, licence_type, business_name, premises, business_activity="", ward=None, renewal_of=None, licence_id=None,
                   property=None):
@@ -486,7 +517,7 @@ def _maybe_issue_licences(account):
             today = timezone.localdate()
             lic.status = Licence.Status.ISSUED
             lic.issue_date = today
-            lic.expiry_date = date(today.year, 12, 31)
+            lic.expiry_date = licence_period(today)[1]
             lic.save()
             audit.log(AuditLog.Action.APPROVE, lic, message="Licence issued on payment of fee")
             notify(client_people(account, lic.applicant), f"Licence issued: {lic.number}", f"{lic.business_name} - valid until {lic.expiry_date}")

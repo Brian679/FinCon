@@ -20,7 +20,7 @@
 {% if section %}<tr><td colspan="6"><a href="?">Show every section</a></td></tr>{% endif %}</table></div></div>{% endif %}
 <form method="get" class="row g-2 mb-2 no-print">{% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}{% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
   <div class="col-12 col-md-6"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search stand, shop, owner, account or phone" aria-label="Search"></div>
-  <div class="col-8 col-md-4"><select class="form-select" name="type" aria-label="Business type"><option value="">Every type of business</option>{% for t in types %}<option value="{{ t.pk }}"{% if btype == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} – licence ${{ t.licence_fee|floatformat:0 }}</option>{% endfor %}</select></div>
+  <div class="col-8 col-md-4"><select class="form-select" name="type" aria-label="Business type"><option value="">Every type of business</option>{% for t in types %}<option value="{{ t.pk }}"{% if btype == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} – licence ${{ t.licence_fee|floatformat:0 }} a half-year</option>{% endfor %}</select></div>
   <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Search</button></div>
 </form>
 <div class="btn-group mb-3 no-print">

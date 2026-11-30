@@ -155,3 +155,25 @@ class BusinessTypeTests(CouncilTestCase):
         by_type = t.get(f"/staff/finance/areas/{centre.pk}/", {"type": grocery.pk})
         self.assertContains(by_type, "Sabi Surgery")
         self.assertContains(t.get("/staff/finance/business-types/"), "Private clinic / surgery")
+
+
+class HalfYearLicenceTests(CouncilTestCase):
+    def test_licences_run_six_months_and_are_renewed_each_half_year(self):
+        from datetime import date
+
+        self.assertEqual(fs.licence_period(date(2026, 3, 4)), (date(2026, 1, 1), date(2026, 6, 30)))
+        self.assertEqual(fs.licence_period(date(2026, 11, 30)), (date(2026, 7, 1), date(2026, 12, 31)))
+        lic = fs.apply_licence(self.user("cashier"), account=self.acc, licence_type="HAWKER", business_name="Mhlanga Veg", premises="Market bay 9")
+        fs.issue_receipt(self.user("cashier"), revenue_head=lic.bill.revenue_head, amount=lic.bill.amount, account=self.acc, bill=lic.bill)
+        lic.refresh_from_db()
+        self.assertEqual(lic.status, Licence.Status.ISSUED)
+        self.assertEqual(lic.expiry_date, fs.licence_period()[1])                   # valid to the end of this half-year only
+        # next half-year: the renewal licence and its fee are raised by the billing run, once
+        Licence.objects.filter(pk=lic.pk).update(expiry_date=date(2026, 6, 30), issue_date=date(2026, 1, 5))
+        self.assertGreaterEqual(fs.run_licence_renewals(self.user("treasurer"), 2026, 2), 1)
+        renewal = Licence.objects.get(renewal_of=lic)
+        self.assertEqual(renewal.status, Licence.Status.APPROVED)
+        self.assertEqual(renewal.bill.amount, lic.fee)
+        fs.run_licence_renewals(self.user("treasurer"), 2026, 2)
+        self.assertEqual(Licence.objects.filter(renewal_of=lic).count(), 1)
+        self.assertEqual(RevenueHead.objects.get(code="LIC-SHOP").frequency, "HALF")
