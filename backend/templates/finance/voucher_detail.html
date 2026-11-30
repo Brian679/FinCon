@@ -5,6 +5,6 @@
 <div class="card shadow-sm mb-3 border-warning"><div class="card-header">Your decision: {{ next_action }}</div><div class="card-body"><form method="post" action="{% url 'finance:voucher_action' object.pk %}">{% csrf_token %}<textarea class="form-control mb-2" name="comment" placeholder="Comment"></textarea><button class="btn btn-success" name="action" value="approve">Approve</button> <button class="btn btn-outline-danger" name="action" value="reject">Reject</button></form></div></div>
 {% endif %}
 {% if can_pay %}
-<div class="card shadow-sm mb-3 border-success"><div class="card-header">Release payment</div><div class="card-body"><form method="post" action="{% url 'finance:voucher_action' object.pk %}">{% csrf_token %}{% with form=pay_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-success mt-2" name="action" value="pay">Mark as paid</button></form></div></div>
+<div class="card shadow-sm mb-3 border-success"><div class="card-header">Release payment</div><div class="card-body"><form method="post" action="{% url 'finance:voucher_action' object.pk %}">{% csrf_token %}{% for f in pay_form %}<div class="mb-2"><label class="form-label fw-semibold" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{{ f.errors }}</div>{% endfor %}<button class="btn btn-success mt-2" name="action" value="pay">Mark as paid</button></form></div></div>
 {% endif %}
 {% endblock %}

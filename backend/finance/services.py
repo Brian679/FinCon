@@ -52,8 +52,12 @@ def _record(obj, stage, decision, user, comment=""):
         content_type=ContentType.objects.get_for_model(obj), object_id=str(obj.pk),
         stage=stage, decision=decision, user=user, comment=comment,
     )
-    action = AuditLog.Action.REJECT if decision.upper().startswith("REJECT") else AuditLog.Action.APPROVE
-    audit.log(action, obj, user=user, message=f"{stage}: {decision}. {comment}".strip())
+    d = decision.upper()
+    action = (AuditLog.Action.REJECT if d.startswith("REJECT") else AuditLog.Action.APPROVE if d in ("APPROVED", "VERIFIED")
+              else AuditLog.Action.PAYMENT if d == "PAID" else AuditLog.Action.UPDATE)
+    label = {"PREPARED": "prepared", "APPROVED": "approved", "REJECTED": "rejected", "REQUESTED": "requested", "VERIFIED": "verified",
+             "QUERIED": "queried", "PAID": "paid"}.get(d, decision.lower())
+    audit.log(action, obj, user=user, message=f"{stage}: {label}. {comment}".strip())
 
 
 def notify(users, title, body="", link=""):

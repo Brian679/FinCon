@@ -755,7 +755,7 @@ class PaymentVoucher(SyncModel):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.number} {self.payee_name} {self.currency} {self.amount}"
+        return f"{self.number} {self.payee_name} {self.currency} {self.amount:,.2f}"
 
     def save(self, *args, **kwargs):
         if not self.number:
@@ -788,6 +788,13 @@ class ApprovalRecord(models.Model):
     comment = models.TextField(blank=True)
     timestamp = models.DateTimeField(default=timezone.now)
 
+
+    @property
+    def decision_label(self):
+        """Professional wording for the decision (PREPARED -> Prepared, APPROVED -> Approved …)."""
+        return {"PREPARED": "Prepared", "APPROVED": "Approved", "REJECTED": "Rejected", "REQUESTED": "Requested", "VERIFIED": "Verified",
+                "QUERIED": "Queried", "PAID": "Paid", "RETURNED": "Returned for amendment", "SUBMITTED": "Submitted",
+                "CANCELLED": "Cancelled"}.get((self.decision or "").upper(), (self.decision or "").replace("_", " ").capitalize())
     class Meta:
         ordering = ["timestamp", "id"]
 

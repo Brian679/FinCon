@@ -16,7 +16,7 @@
 <tr class="fw-bold"><td colspan="3">Total ({{ object.currency }})</td><td class="text-end">{{ object.total }}</td></tr></table>
 {% if object.attachment %}<p class="mt-2"><a href="{{ object.attachment.url }}">Supporting document</a></p>{% endif %}</div>{% endif %}
 {% if tab == "files" %}{% include "workflow/_files.html" %}{% endif %}
-{% if tab == "history" %}<div class="module"><h2>History</h2><table class="w-100">{% for a in log %}<tr><td><strong>{{ a.stage }}</strong> – {{ a.decision|lower|capfirst }}<br><span class="quiet">{{ a.user }} · {{ a.timestamp }}</span>{% if a.comment %}<br><em>{{ a.comment }}</em>{% endif %}</td></tr>{% empty %}<tr><td class="quiet">Not submitted yet.</td></tr>{% endfor %}</table></div>{% endif %}
+{% if tab == "history" %}<div class="module"><h2>History</h2><table class="w-100">{% for a in log %}<tr><td><strong>{{ a.stage }}</strong> – {{ a.decision_label }}<br><span class="quiet">{{ a.user }} · {{ a.timestamp }}</span>{% if a.comment %}<br><em>{{ a.comment }}</em>{% endif %}</td></tr>{% empty %}<tr><td class="quiet">Not submitted yet.</td></tr>{% endfor %}</table></div>{% endif %}
 {% endblock %}
 {% block actions %}
 {% if can_edit %}
