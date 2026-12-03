@@ -100,8 +100,7 @@ fun AppScreen(
                     repeat(3) { Box(Modifier.width(22.dp).height(2.dp).background(Color.White)) }
                 }
             }
-            Text(LocalSiteName.current, color = CrdcColors.Gold, fontSize = 19.sp, fontWeight = FontWeight.Light, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            HeaderBrand(Modifier.weight(1f), logoSize = 34.dp)
             actions()
             LocalProfile.current?.let { ProfileButton(it) }
         }
@@ -123,10 +122,8 @@ fun AppScreen(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalWidthClass provides widthClass(maxWidth)) {
                 Column(Modifier.align(Alignment.TopCenter).widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth().fillMaxHeight()) {
-                    if (sync?.online == false || sync?.needsLogin == true) {
-                        val text = if (sync.needsLogin) "Session expired – log in again to sync your work."
-                        else "You are offline. Showing data saved on this phone" + if (pending > 0) "; $pending change(s) will be sent when you reconnect." else "."
-                        Message(text, MessageKind.WARNING, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
+                    if (sync?.needsLogin == true) {
+                        Message("Your session has expired. Please log in again.", MessageKind.WARNING, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
                     }
                     // h1 (light, quiet)
                     Text(title, fontSize = 20.sp, fontWeight = FontWeight.Light, color = CrdcColors.Muted,
@@ -181,7 +178,6 @@ fun drawerWidth(screenWidth: Dp): Dp = minOf(320.dp, screenWidth * 0.85f)
 private fun SyncStatus(state: SyncState, pending: Long, onSync: (() -> Unit)?) {
     val text = when {
         state.running -> "Syncing…"
-        state.online == false -> "Offline" + if (pending > 0) " · $pending waiting" else ""
         pending > 0 -> "$pending waiting · Sync"
         state.lastSync != null -> "Synced ${prettyDate(state.lastSync).takeLast(5)}"
         else -> "Sync"

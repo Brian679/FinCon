@@ -120,7 +120,7 @@ fun RegisterStandScreen(ctx: CCtx) {
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("stand_number", stand); put("area_name", area?.name ?: location)
                     put("business_name", business); put("status", "PENDING"); put("status_label", "Waiting to send"); put("updated_at", ctx.sdk.nowIso())
-                    put("local_note", "Saved on your phone – it will be sent when you are online")
+                    put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("claim.create", "Stand registration: $stand", Entities.CLAIMS, id, opt) {
                     put("id", id); put("claim_type", type); put("stand_number", stand); area?.let { put("area", it.id) }; put("location", location)

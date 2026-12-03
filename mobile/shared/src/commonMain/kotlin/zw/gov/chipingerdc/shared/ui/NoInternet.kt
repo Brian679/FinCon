@@ -55,12 +55,30 @@ fun NoInternetMessage(modifier: Modifier = Modifier) {
     }
 }
 
+/** The device is connected, but the council system could not be reached. */
+const val SYSTEM_UNREACHABLE = "Unable to connect to the council system. Please try again later."
+
 /**
- * What to tell the user when a request fails: the server's own message (e.g. "Not enough funds"),
- * or simply "No internet connection." – never technical details or the server address.
+ * What to tell the user when a request fails – plain, professional wording, never codes or technical terms:
+ *  - the council system's own answer (e.g. "Insufficient funds in Main revenue account: balance 1,200.00."),
+ *  - "No internet connection." when the device has no Wi-Fi or mobile data,
+ *  - "Unable to connect to the council system…" when the device is online but the system cannot be reached.
  */
 fun userError(e: Throwable): String = when (e) {
-    is zw.gov.chipingerdc.shared.api.ApiException, is zw.gov.chipingerdc.shared.api.AuthExpiredException -> e.message ?: NO_INTERNET
-    else -> NO_INTERNET
+    is zw.gov.chipingerdc.shared.api.ApiException -> e.message ?: zw.gov.chipingerdc.shared.api.TRY_AGAIN
+    is zw.gov.chipingerdc.shared.api.AuthExpiredException -> e.message ?: zw.gov.chipingerdc.shared.api.TRY_AGAIN
+    else -> connectionError(e)
 }
 
+/** Decide between "no internet" and "council system unreachable" for a request that got no answer. */
+fun connectionError(e: Throwable): String {
+    when (zw.gov.chipingerdc.shared.deviceHasNetwork()) {
+        false -> return NO_INTERNET
+        true -> return SYSTEM_UNREACHABLE
+        null -> {}
+    }
+    // Platform cannot tell (iOS): a name lookup that fails or a connection that is "not connected" means no internet.
+    val chain = generateSequence(e) { it.cause }.take(5).joinToString(" ") { (it::class.simpleName ?: "") + " " + (it.message ?: "") }
+    val offlineHints = listOf("UnknownHost", "UnresolvedAddress", "NotConnectedToInternet", "offline", "-1009", "Network is unreachable")
+    return if (offlineHints.any { chain.contains(it, ignoreCase = true) }) NO_INTERNET else SYSTEM_UNREACHABLE
+}

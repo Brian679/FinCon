@@ -315,3 +315,25 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 }
 .location-card > summary { cursor: pointer; }
 .gps-field { display: block; flex: 1 1 auto; max-width: 100%; }
+
+/* ---- header brand: council logo, then the name on one line; the font follows the space available ---- */
+#branding { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; align-items: center; container-type: inline-size; }
+#site-name { flex: 1; min-width: 0; }
+#site-name { margin: 0 !important; }
+#site-name a.brand, .ndh-top .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; min-width: 0; text-decoration: none; }
+.brand-logo { height: 40px; width: auto; flex: none; background: #fff; border-radius: 4px; padding: 2px; box-sizing: border-box; }
+.brand-text { color: var(--crdc-gold); font-weight: 300; white-space: nowrap; overflow: hidden;
+    font-size: clamp(11px, 4vw, 26px);                                  /* older browsers */
+    font-size: clamp(11px, calc((100cqi - 44px) / 15.5), 26px); }
+.brand-suffix { display: none; }
+@container (min-width: 640px) {
+    .brand-suffix { display: inline; }
+    .brand-text { font-size: clamp(11px, calc((100cqi - 52px) / 23), 26px); }
+}
+.ndh-top { container-type: inline-size; }
+.ndh-top .brand { flex: 1; }
+.ndh-top .brand-logo { height: 34px; }
+.ndh-top .brand-text { font-size: clamp(11px, calc((100cqi - 100px) / 15.5), 22px); }
+@media (max-width: 767px) { .brand-logo { height: 32px; } #site-name a.brand { gap: 7px; } }
+@media (max-width: 480px) { .hide-sm { display: none; } }
+@media (max-width: 480px) { body.login #container { width: auto !important; min-width: 0 !important; margin: 16px 8px !important; } }

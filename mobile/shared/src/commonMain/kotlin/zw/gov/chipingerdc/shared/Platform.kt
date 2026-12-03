@@ -14,6 +14,9 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 expect val platformName: String
 
+/** Whether the device has a working network (Wi-Fi or mobile data); null when the platform cannot tell. */
+expect fun deviceHasNetwork(): Boolean?
+
 /** A file the user picked (e.g. a building plan PDF or photo). */
 class PickedFile(val name: String, val bytes: ByteArray, val mime: String)
 

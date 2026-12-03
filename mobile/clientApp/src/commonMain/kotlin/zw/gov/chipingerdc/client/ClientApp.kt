@@ -89,7 +89,7 @@ class CCtx(val sdk: CouncilSdk, val nav: Navigator<CScreen>, val me: Me, val syn
 
 @Composable
 fun ClientApp(sdk: CouncilSdk) {
-    CouncilTheme(siteName = "Chipinge RDC online services") {
+    CouncilTheme(siteName = "Chipinge Rural District Council", siteSuffix = "") {
         val me by sdk.user.collectAsState()
         val user = me
         var registering by remember { mutableStateOf(false) }

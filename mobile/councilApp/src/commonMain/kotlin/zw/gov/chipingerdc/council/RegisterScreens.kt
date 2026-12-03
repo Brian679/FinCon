@@ -129,8 +129,8 @@ fun NewIncidentScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId(); val now = ctx.sdk.nowIso()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("title", title); put("incident_type", type); put("location", location)
-                    put("occurred_at", now); put("status", "REPORTED"); put("status_label", "Pending synchronisation"); put("updated_at", now)
-                    put("households_affected", households.toIntOrNull() ?: 0); put("local_note", "Saved offline – pending synchronisation")
+                    put("occurred_at", now); put("status", "REPORTED"); put("status_label", "Processing"); put("updated_at", now)
+                    put("households_affected", households.toIntOrNull() ?: 0); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("incident.create", "Incident: $title", Entities.INCIDENTS, id, opt) {
                     put("id", id); put("incident_type", type); put("title", title); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }
@@ -163,7 +163,7 @@ fun IncidentDetailScreen(ctx: Ctx, id: String) {
                 ActionPanel("Response update", listOf(FieldSpec("response", "Action taken / relief given", "multiline"),
                     FieldSpec("households_affected", "Households affected", "number", initial = i.householdsAffected.toString()),
                     FieldSpec("status", "Status", "choice", statuses, i.status)), listOf("update" to "Save update")) { _, v ->
-                    ctx.sdk.markPending(Entities.INCIDENTS, i.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.INCIDENTS, i.id, "Processing")
                     ctx.sdk.enqueue("incident.update", "Incident ${i.reference} update", Entities.INCIDENTS, i.id) {
                         put("incident", i.id); put("response", v["response"] ?: ""); put("status", v["status"] ?: "")
                         v["households_affected"]?.toIntOrNull()?.let { put("households_affected", it) }
@@ -211,7 +211,7 @@ fun NewActivityScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("title", title); put("activity_type", type); put("date", date)
-                    put("department", ctx.me.department); put("status", if (report.isBlank()) "PLANNED" else "DONE"); put("status_label", "Pending synchronisation")
+                    put("department", ctx.me.department); put("status", if (report.isBlank()) "PLANNED" else "DONE"); put("status_label", "Processing")
                     put("officer_id", ctx.me.id); put("officer_name", ctx.me.fullName); put("updated_at", ctx.sdk.nowIso())
                 }
                 ctx.sdk.enqueue("activity.create", "Activity: $title", Entities.ACTIVITIES, id, opt) {
@@ -240,7 +240,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
             if (a.localNote == null && a.status in listOf("PLANNED", "DONE") && ctx.me.can("activities.manage") && a.officerId == ctx.me.id) {
                 ActionPanel("Submit activity report (stage 1: officer)", listOf(FieldSpec("participants", "Participants", "number", initial = a.participants.toString()),
                     FieldSpec("report", "Report", "multiline", initial = a.report)), listOf("report" to "Submit to Head of Department")) { _, v ->
-                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Processing")
                     ctx.sdk.enqueue("activity.report", "Activity report ${a.reference}", Entities.ACTIVITIES, a.id) {
                         put("activity", a.id); put("report", v["report"] ?: ""); put("participants", v["participants"]?.toIntOrNull() ?: 0)
                     }
@@ -249,7 +249,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
             if (a.localNote == null && a.status == "DONE" && isHeadOf(ctx, a.department) && a.officerId != ctx.me.id) {
                 ActionPanel("Verification (stage 2: Head of Department)", listOf(FieldSpec("note", "Comment")),
                     listOf("verify" to "Verify report", "return" to "Return to officer")) { action, v ->
-                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.ACTIVITIES, a.id, "Processing")
                     ctx.sdk.enqueue("activity.verify", "Verify ${a.reference}", Entities.ACTIVITIES, a.id) {
                         put("activity", a.id); put("approve", action == "verify"); put("note", v["note"] ?: "")
                     }
@@ -327,7 +327,7 @@ fun PlanDetailScreen(ctx: Ctx, id: String) {
                     else -> null to emptyList()
                 }
                 if (title != null) ActionPanel(title, listOf(FieldSpec("note", "Notes / findings", "multiline")), buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.BUILDING_PLANS, p.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.BUILDING_PLANS, p.id, "Processing")
                     ctx.sdk.enqueue("plan.action", "Plan ${p.reference}: $action", Entities.BUILDING_PLANS, p.id) {
                         put("plan", p.id); put("action", action); put("note", v["note"] ?: "")
                     }
@@ -376,7 +376,7 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
             if (ctx.me.can("assets.manage", "assets.condition")) {
                 ActionPanel("Field condition report / repair", listOf(FieldSpec("condition", "Condition now", "choice", Choices.assetConditions, a.condition),
                     FieldSpec("note", "Observation / work done", "multiline"), FieldSpec("cost", "Repair cost (USD)", "number")), listOf("save" to "Save")) { _, v ->
-                    ctx.sdk.markPending(Entities.ASSETS, a.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.ASSETS, a.id, "Processing")
                     ctx.sdk.enqueue("asset.condition", "Asset ${a.assetNumber} condition", Entities.ASSETS, a.id) {
                         put("asset", a.id); put("condition", v["condition"] ?: a.condition); put("note", v["note"] ?: ""); put("cost", v["cost"]?.ifBlank { "0" } ?: "0")
                     }
@@ -496,7 +496,7 @@ fun ResolutionDetailScreen(ctx: Ctx, id: String) {
             if (r.localNote == null && (r.responsibleId == ctx.me.id || ctx.me.can("meetings.manage") || isHeadOf(ctx, r.department))) {
                 ActionPanel("Report implementation", listOf(FieldSpec("status", "Status", "choice", Choices.resolutionStatuses, r.status),
                     FieldSpec("note", "Progress note", "multiline")), listOf("save" to "Save")) { _, v ->
-                    ctx.sdk.markPending(Entities.RESOLUTIONS, r.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.RESOLUTIONS, r.id, "Processing")
                     ctx.sdk.enqueue("resolution.update", "Resolution ${r.number}", Entities.RESOLUTIONS, r.id) {
                         put("resolution", r.id); put("status", v["status"] ?: r.status); put("note", v["note"] ?: "")
                     }
@@ -539,7 +539,7 @@ fun NewTicketScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("subject", subject); put("raised_by_id", ctx.me.id); put("raised_by_name", ctx.me.fullName)
-                    put("status", "OPEN"); put("status_label", "Pending synchronisation"); put("updated_at", ctx.sdk.nowIso())
+                    put("status", "OPEN"); put("status_label", "Processing"); put("updated_at", ctx.sdk.nowIso())
                 }
                 ctx.sdk.enqueue("ict.create", "ICT: $subject", Entities.ICT_TICKETS, id, opt) {
                     put("id", id); put("category", category); put("subject", subject); put("description", description); put("priority", priority)
@@ -567,7 +567,7 @@ fun TicketDetailScreen(ctx: Ctx, id: String) {
                     if (t.status == "RESOLVED" && (t.raisedById == ctx.me.id || ctx.me.can("ict.manage"))) add("close" to "Confirm fixed – close")
                 }
                 if (buttons.isNotEmpty()) ActionPanel("Action", listOf(FieldSpec("note", "Notes", "multiline")), buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.ICT_TICKETS, t.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.ICT_TICKETS, t.id, "Processing")
                     ctx.sdk.enqueue("ict.action", "Ticket ${t.reference}: $action", Entities.ICT_TICKETS, t.id) {
                         put("ticket", t.id); put("action", action); put("note", v["note"] ?: "")
                     }

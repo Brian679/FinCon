@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import zw.gov.chipingerdc.db.Outbox
 import zw.gov.chipingerdc.shared.api.ApiClient
+import zw.gov.chipingerdc.shared.api.ApiException
 import zw.gov.chipingerdc.shared.data.LocalStore
 import zw.gov.chipingerdc.shared.data.Session
 import zw.gov.chipingerdc.shared.model.AppKind
@@ -40,8 +41,18 @@ class CouncilSdk(driverFactory: DatabaseDriverFactory, val app: AppKind, default
     // ------------------------------------------------------------ session
     suspend fun login(baseUrl: String, username: String, password: String): Me {
         session.baseUrl = baseUrl
-        val resp = api.login(username, password)
+        val resp = try {
+            api.login(username, password)
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // No connection, or the server is down: the last user of this phone can still sign in with the same password.
+            val serverUnavailable = e !is ApiException || e.status >= 500
+            if (serverUnavailable) session.offlineLogin(username, password)?.let { me -> scope.launch { sync.sync() }; return me }
+            throw e
+        }
+        session.offlinePassword = null
         session.saveLogin(resp.access, resp.refresh, resp.user)
+        session.rememberOffline(username, password, resp.user)
         scope.launch { sync.sync() }
         return resp.user
     }
@@ -99,7 +110,10 @@ class CouncilSdk(driverFactory: DatabaseDriverFactory, val app: AppKind, default
 
     // ---------------------------------------------------- online-only calls
     /** Needs a connection: the new password is checked against the council's password rules. */
-    suspend fun changePassword(old: String, new: String) = api.changePassword(old, new)
+    suspend fun changePassword(old: String, new: String) {
+        api.changePassword(old, new)
+        session.user.value?.let { session.rememberOffline(it.username, new, it) }
+    }
 
     suspend fun postJson(path: String, body: JsonObject) = api.postJson(path, body)
 

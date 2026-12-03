@@ -27,6 +27,16 @@ BADGES = {
 }
 
 
+def form_errors_text(form):
+    """Form errors as plain sentences with the field's label: "Stand number: This field is required." """
+    parts = []
+    for name, errs in form.errors.items():
+        label = form.fields[name].label if name in form.fields and form.fields[name].label else name.replace("_", " ").capitalize()
+        text = " ".join(str(e) for e in errs)
+        parts.append(text if name == "__all__" else f"{label}: {text}")
+    return " ".join(parts)
+
+
 def _pending_text(text):
     """'Awaiting payment', 'Issued – unpaid', 'Hunted – awaiting payment': still waiting for something, never green."""
     t = str(text).lower()

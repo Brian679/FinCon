@@ -128,18 +128,18 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                 val now = sdk.nowIso()
                 val payerName = account?.name ?: payer
                 val optimistic = buildJsonObject {
-                    put("id", id); put("number", "(pending sync)"); put("payer_name", payerName); put("account", account?.id)
+                    put("id", id); put("number", "(processing)"); put("payer_name", payerName); put("account", account?.id)
                     put("account_number", account?.accountNumber); put("revenue_head", head!!.id); put("revenue_head_name", head!!.name)
                     put("currency", currency); put("amount", amount); put("method", method); put("reference", reference)
-                    put("status", "VALID"); put("status_label", "Pending synchronisation"); put("created_at", now); put("updated_at", now)
-                    put("received_by", ctx.me.id); put("local_note", "Saved offline – pending synchronisation")
+                    put("status", "VALID"); put("status_label", "Processing"); put("created_at", now); put("updated_at", now)
+                    put("received_by", ctx.me.id); put("local_note", "Processing")
                 }
                 sdk.enqueue("receipt.create", "Receipt $currency $amount – $payerName", Entities.RECEIPTS, id, optimistic) {
                     put("id", id); put("account", account?.id); put("bill", bill?.id); put("payer_name", payerName)
                     put("revenue_head", head!!.id); put("amount", amount); put("currency", currency); put("method", method)
                     put("reference", reference); put("description", description); put("captured_at", now); put("device_id", sdk.session.deviceId)
                 }
-                done = "Receipt for $currency $amount saved${if (ctx.sync.online == false) " offline" else ""}. Official number is issued when the phone syncs."
+                done = "Receipt for $currency $amount recorded."
                 amount = ""; reference = ""; description = ""; payer = ""; account = null; bill = null
             })
         }
@@ -186,7 +186,7 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
                 SectionCard("Request cancellation") {
                     Field("Reason", reason, { reason = it })
                     PrimaryButton("Request cancellation", enabled = reason.isNotBlank(), color = CrdcColors.Danger, onClick = {
-                        ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Pending synchronisation")
+                        ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Processing")
                         ctx.sdk.enqueue("receipt.void_request", "Cancellation request ${rc.number}", Entities.RECEIPTS, rc.id) { put("receipt", rc.id); put("reason", reason) }
                     })
                 }
@@ -194,7 +194,7 @@ fun ReceiptDetailScreen(ctx: Ctx, id: String) {
             if (rc.status == "VOID_REQ" && rc.localNote == null && ctx.me.can("receipt.void_approve") && rc.voidRequestedBy != ctx.me.id && rc.receivedBy != ctx.me.id) {
                 InfoBox("Cancellation requested: ${rc.voidReason}", CrdcColors.Warning)
                 DecisionPanel("Void decision", "Approve cancellation") { ok, comment ->
-                    ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.RECEIPTS, rc.id, "Processing")
                     ctx.sdk.enqueue("receipt.void_decide", "Cancellation decision ${rc.number}", Entities.RECEIPTS, rc.id) {
                         put("receipt", rc.id); put("approve", ok); put("comment", comment)
                     }
@@ -340,7 +340,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
                 "Approval" -> {
                     Field("Licence fee (USD) – leave blank for default ${lic.fee}", fee, { fee = it }, number = true)
                     DecisionPanel("Licence decision") { ok, comment ->
-                        ctx.sdk.markPending(Entities.LICENCES, lic.id, "Pending synchronisation")
+                        ctx.sdk.markPending(Entities.LICENCES, lic.id, "Processing")
                         ctx.sdk.enqueue("licence.decide", "Licence ${lic.number} decision", Entities.LICENCES, lic.id) {
                             put("licence", lic.id); put("approve", ok); put("comment", comment); if (fee.isNotBlank()) put("fee", fee)
                         }
@@ -353,7 +353,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
 }
 
 private fun inspect(ctx: Ctx, lic: Licence, passed: Boolean, notes: String) {
-    ctx.sdk.markPending(Entities.LICENCES, lic.id, "Pending synchronisation")
+    ctx.sdk.markPending(Entities.LICENCES, lic.id, "Processing")
     ctx.sdk.enqueue("licence.inspect", "Inspection ${lic.number}", Entities.LICENCES, lic.id) {
         put("licence", lic.id); put("passed", passed); put("notes", notes)
     }
@@ -370,7 +370,7 @@ fun ApprovalsScreen(ctx: Ctx) {
             items(approvals, key = { it.kind + it.ref + it.text }) { a ->
                 if (a.leave != null && leaveOpen == a.leave.id) {
                     DecisionPanel("Leave: ${a.leave.employeeName} – ${a.text}") { ok, comment ->
-                        ctx.sdk.markPending(Entities.LEAVE, a.leave.id, "Pending synchronisation")
+                        ctx.sdk.markPending(Entities.LEAVE, a.leave.id, "Processing")
                         ctx.sdk.enqueue("leave.decide", "Leave decision ${a.leave.employeeName}", Entities.LEAVE, a.leave.id) {
                             put("leave", a.leave.id); put("approve", ok); put("comment", comment)
                         }
@@ -418,7 +418,7 @@ fun VoucherDetailScreen(ctx: Ctx, id: String) {
             }
             voucherStage(ctx.me, pv)?.let { stage ->
                 DecisionPanel("Your decision: $stage") { ok, comment ->
-                    ctx.sdk.markPending(Entities.VOUCHERS, pv.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.VOUCHERS, pv.id, "Processing")
                     ctx.sdk.enqueue("voucher.decide", "Voucher ${pv.number}: ${if (ok) "approve" else "reject"}", Entities.VOUCHERS, pv.id) {
                         put("voucher", pv.id); put("approve", ok); put("comment", comment)
                     }
@@ -434,7 +434,7 @@ fun BudgetScreen(ctx: Ctx) {
     val lines by ctx.sdk.observe(Entities.BUDGET_LINES, BudgetLine.serializer()).collectAsState(initial = emptyList())
     AppScreen("Budget vs actual", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            if (lines.isEmpty()) item { Empty("No budget lines synced.") }
+            if (lines.isEmpty()) item { Empty("No budget lines available.") }
             items(lines.sortedBy { it.voteCode }, key = { it.id }) { b ->
                 val budget = (b.revisedAmount ?: b.approvedAmount).toDoubleOrNull() ?: 0.0
                 val used = (b.actual.toDoubleOrNull() ?: 0.0) + (b.committed.toDoubleOrNull() ?: 0.0)

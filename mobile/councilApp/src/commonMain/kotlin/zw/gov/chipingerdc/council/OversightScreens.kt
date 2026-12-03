@@ -159,7 +159,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
             }
             SectionCard("Budget ${budget.firstOrNull()?.financialYear ?: ""}") {
                 val lines = budget.filter { it.department == dept }
-                if (lines.isEmpty()) Text("No budget votes synced for this department.", color = CrdcColors.Muted)
+                if (lines.isEmpty()) Text("No budget votes for this department.", color = CrdcColors.Muted)
                 lines.forEach { b ->
                     val total = (b.revisedAmount ?: b.approvedAmount).toDoubleOrNull() ?: 0.0
                     val used = (b.actual.toDoubleOrNull() ?: 0.0) + (b.committed.toDoubleOrNull() ?: 0.0)
@@ -262,8 +262,8 @@ fun NewRequisitionScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("department", ctx.me.department); put("department_label", ctx.me.departmentLabel)
                     put("requested_by", ctx.me.id); put("requested_by_name", ctx.me.fullName); put("purpose", purpose); put("total", total.toString())
-                    put("status", "SUBMITTED"); put("status_label", "Pending synchronisation"); put("updated_at", ctx.sdk.nowIso())
-                    put("local_note", "Saved offline – pending synchronisation")
+                    put("status", "SUBMITTED"); put("status_label", "Processing"); put("updated_at", ctx.sdk.nowIso())
+                    put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("requisition.create", "Requisition: $purpose", Entities.REQUISITIONS, id, optimistic) {
                     put("id", id); put("purpose", purpose); line?.let { put("budget_line", it.id) }; put("submit", true)

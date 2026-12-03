@@ -73,7 +73,7 @@ fun CertificateDetailScreen(ctx: Ctx, id: String) {
             if (c.status == "PROCESSING" && ctx.me.can("certificates.issue")) {
                 ActionPanel("Issue or reject", listOf(FieldSpec("note", "Note (required to reject)", "multiline")),
                     listOf("issue" to "Issue", "reject" to "Reject")) { action, v ->
-                    ctx.sdk.markPending(Entities.CERTIFICATES, c.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.CERTIFICATES, c.id, "Processing")
                     ctx.sdk.enqueue("certificate.action", "${c.reference}: $action", Entities.CERTIFICATES, c.id) {
                         put("certificate", c.id); put("action", action); put("note", v["note"] ?: "")
                     }

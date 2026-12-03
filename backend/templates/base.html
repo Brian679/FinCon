@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#417690">
-<title>{% block title %}{{ title|default:"Home" }}{% endblock %} | {% if SITE_KIND == 'staff' %}Chipinge RDC staff{% else %}Chipinge RDC online services{% endif %}</title>
+<title>{% block title %}{{ title|default:"Home" }}{% endblock %} | Chipinge Rural District Council{% if SITE_KIND == 'staff' %} – Administration{% endif %}</title>
 <link rel="manifest" href="{% url 'core:manifest' %}">
 <link rel="icon" type="image/png" href="{% static 'img/icon-32.png' %}">
 <link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
@@ -20,13 +20,13 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <a href="#content-start" class="skip-to-content-link">Skip to main content</a>
-<div id="offline-banner" class="offline-banner d-none">You are offline – showing saved pages. Forms marked “offline ready” are sent automatically when you reconnect. <span id="queue-count"></span></div>
+<div id="offline-banner" class="offline-banner d-none">No internet connection.</div>
 <div id="container">
   <header id="header" class="no-print">
     {% if user.is_authenticated and nav_items %}<button type="button" class="menu-btn no-print" aria-label="Menu" aria-controls="nav-sidebar"
       onclick="document.body.classList.toggle('nav-open')"><span></span><span></span><span></span></button>{% endif %}
     <div id="branding">
-      <div id="site-name"><a href="{% if user.is_authenticated %}{% url 'accounts:home' %}{% else %}/{% endif %}">{% if SITE_KIND == 'staff' %}Chipinge RDC administration{% else %}Chipinge RDC online services{% endif %}</a></div>
+      <div id="site-name"><a class="brand" href="{% if user.is_authenticated %}{% url 'accounts:home' %}{% else %}/{% endif %}"><img class="brand-logo" src="{% static 'img/logo.png' %}" alt="Council logo"><span class="brand-text">Chipinge Rural District Council{% if SITE_KIND == 'staff' %}<span class="brand-suffix"> – Administration</span>{% endif %}</span></a></div>
     </div>
     {% block usertools %}<div id="user-tools">
       {% if user.is_authenticated %}
@@ -53,7 +53,7 @@
       {% elif SITE_KIND == 'staff' %}
         <a href="{% url 'accounts:login' %}">Staff log in</a>
       {% else %}
-        <a href="{% url 'portal:register' %}">Create account</a> / <a href="{% url 'portal:login' %}">Log in</a>
+        <span class="hide-sm"><a href="{% url 'portal:register' %}">Create account</a> / </span><a href="{% url 'portal:login' %}">Log in</a>
       {% endif %}
     </div>{% endblock %}
   </header>
@@ -68,7 +68,7 @@
     <nav class="sticky no-print" id="nav-sidebar" aria-label="Sidebar">
       {# phones: the menu panel has the same header as the page, so the green bar, gold rule and menu bar line up #}
       <div class="nav-drawer-head" aria-hidden="true">
-        <div class="ndh-top"><span>{% if SITE_KIND == 'staff' %}Chipinge RDC administration{% else %}Chipinge RDC online services{% endif %}</span>
+        <div class="ndh-top"><span class="brand"><img class="brand-logo" src="{% static 'img/logo.png' %}" alt=""><span class="brand-text">Chipinge Rural District Council</span></span>
           <button type="button" class="ndh-close" onclick="document.body.classList.remove('nav-open')" aria-label="Close menu">&times;</button></div>
         <div class="ndh-crumbs">Menu{% if user.get_department_display %} – {{ user.get_department_display }}{% endif %}</div>
       </div>

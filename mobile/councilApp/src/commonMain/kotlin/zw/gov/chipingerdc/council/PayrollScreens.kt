@@ -205,7 +205,7 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
                     FieldSpec("bank", "Paid from", "choice", listOf("" to "—") + banks.filter { it.currency == s.currency }.map { it.id to it.name }),
                     FieldSpec("ref", "Bank / transaction reference"),
                 ), listOf("pay" to "Record payment")) { _, v ->
-                    ctx.sdk.markPending(Entities.PAYSLIPS, s.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.PAYSLIPS, s.id, "Processing")
                     ctx.sdk.enqueue("payslip.pay", "Salary ${s.employeeName} ${s.period}", Entities.PAYSLIPS, s.id) {
                         put("payslip", s.id); put("amount", v["amount"] ?: "0"); put("method", v["method"] ?: "EFT"); put("reference", v["ref"] ?: "")
                         v["bank"]?.takeIf { it.isNotBlank() }?.let { put("bank_account", it) }

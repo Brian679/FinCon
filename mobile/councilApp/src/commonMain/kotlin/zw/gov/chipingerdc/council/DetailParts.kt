@@ -85,7 +85,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
             if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
             if (mine && r.status in listOf("RETURNED", "DRAFT")) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
-                enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Pending synchronisation") })
+                enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Processing") })
             SectionCard("Open") {
                 if (r.isOpen && r.status != "P_CONF") OpenRow("Track request") { ctx.go(Screen.FundsPart(r.id, "track")) }
                 OpenRow("Details & items", "${r.lines.size} item(s)") { ctx.go(Screen.FundsPart(r.id, "details")) }
@@ -95,7 +95,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             if (r.isOpen && r.status != "P_CONF" && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department)))
                 SecondaryButton("Send reminder", { ctx.go(Screen.FundsPart(r.id, "remind")) })
             if (mine && r.status in listOf("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED"))
-                SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Pending synchronisation") })
+                SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Processing") })
         }
     }
 }
@@ -147,12 +147,12 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                 "decide" -> fundsStage(me, r)?.let { stage ->
                     ActionPanel(stage, listOf(FieldSpec("comment", "Comment", "multiline")),
                         listOf("approve" to "Approve", "return" to "Return for amendment", "reject" to "Decline")) { a, v ->
-                        funds(ctx, r, a, v["comment"] ?: "", "Pending synchronisation"); ctx.back()
+                        funds(ctx, r, a, v["comment"] ?: "", "Processing"); ctx.back()
                     }
                 } ?: Empty("No items pending your action.")
                 "pay" -> if (canPreparePayment(me, r)) ActionPanel("Payment voucher",
                     listOf(FieldSpec("method", "Payment method", "choice", Choices.fundsPayment, r.paymentMethod)), listOf("pay" to "Prepare payment voucher")) { _, v ->
-                    ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Processing")
                     ctx.sdk.enqueue("funds.action", "${r.reference}: prepare payment", Entities.FUNDS_REQUESTS, r.id) {
                         put("id", r.id); put("action", "pay"); put("method", v["method"] ?: r.paymentMethod)
                     }
@@ -161,10 +161,10 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                 "confirm" -> if (canConfirm(me, r)) {
                     FilesCard(ctx.sdk, "funds", r.id, r.attachments, true, "INVOICE")
                     ActionPanel("Confirm the purchase", listOf(FieldSpec("comment", "Note (e.g. 400 litres delivered to the depot)")),
-                        listOf("confirm" to "Confirm purchase")) { _, v -> funds(ctx, r, "confirm", v["comment"] ?: "", "Pending synchronisation"); ctx.back() }
+                        listOf("confirm" to "Confirm purchase")) { _, v -> funds(ctx, r, "confirm", v["comment"] ?: "", "Processing"); ctx.back() }
                 } else Empty("No action required.")
                 "remind" -> ActionPanel("Reminder", listOf(FieldSpec("comment", "Message (optional)")), listOf("remind" to "Send reminder")) { _, v ->
-                    funds(ctx, r, "remind", v["comment"] ?: "", "Pending synchronisation"); ctx.back()
+                    funds(ctx, r, "remind", v["comment"] ?: "", "Processing"); ctx.back()
                 }
             }
         }
@@ -213,7 +213,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
                 }
                 "decide" -> requisitionStage(ctx.me, req)?.let { stage ->
                     DecisionPanel(stage, rejectText = "Decline") { ok, comment ->
-                        ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Pending synchronisation")
+                        ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Processing")
                         ctx.sdk.enqueue("requisition.decide", "Requisition ${req.number}: ${if (ok) "approve" else "reject"}", Entities.REQUISITIONS, req.id) {
                             put("requisition", req.id); put("approve", ok); put("comment", comment)
                         }

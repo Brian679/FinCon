@@ -150,7 +150,7 @@ def pay(request):
                                                method=d["method"], phone=d["phone"])
             return redirect("portal:payment", ref=payment.reference)
         except (ValidationError, PermissionDenied, RuntimeError) as exc:
-            form.add_error(None, str(exc))
+            form.add_error(None, " ".join(getattr(exc, "messages", [str(exc)])))
     return render(request, "portal/pay.html", {"form": form, "title": "Pay online", "bill": bill})
 
 

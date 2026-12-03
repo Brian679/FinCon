@@ -242,7 +242,7 @@ fun ReceiptsScreen(ctx: CCtx) {
 fun ReceiptScreen(ctx: CCtx, id: String) {
     val r by ctx.sdk.observeOne(Entities.RECEIPTS, id, Receipt.serializer()).collectAsState(initial = null)
     AppScreen("Receipt", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        val rc = r ?: return@AppScreen Empty("The receipt will appear after the next sync.")
+        val rc = r ?: return@AppScreen Empty("The receipt will appear shortly.")
         ScrollColumn {
             SectionCard("CHIPINGE RURAL DISTRICT COUNCIL – OFFICIAL RECEIPT") {
                 KeyValue("Receipt no.", rc.number)
@@ -342,7 +342,7 @@ fun ApplyLicenceScreen(ctx: CCtx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("licence_type", type); put("licence_type_label", label); put("account", account!!.id)
                     put("business_name", name); put("premises", premises); put("status", "APPLIED"); put("status_label", "Waiting to send")
-                    put("updated_at", now); put("local_note", "Saved on your phone – it will be sent when you are online")
+                    put("updated_at", now); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("licence.apply", "Licence application: $name", Entities.LICENCES, id, optimistic) {
                     put("id", id); put("account", account!!.id); stand?.let { put("property", it.id) }; put("licence_type", type); put("business_name", name)
@@ -390,7 +390,7 @@ fun ReportProblemScreen(ctx: CCtx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("category", category); put("category_label", label); put("location", location)
                     put("status", "REPORTED"); put("status_label", "Waiting to send"); put("updated_at", now)
-                    put("local_note", "Saved on your phone – it will be sent when you are online")
+                    put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("service_request.create", "Report: $label", Entities.SERVICE_REQUESTS, id, optimistic) {
                     put("id", id); put("category", category); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }

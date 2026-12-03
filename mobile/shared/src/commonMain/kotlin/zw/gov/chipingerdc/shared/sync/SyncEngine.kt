@@ -53,6 +53,7 @@ class SyncEngine(
         if (!session.isLoggedIn) return _state.value
         _state.update { it.copy(running = true, lastError = null) }
         try {
+            signInIfNeeded()
             val pushed = pushAll()
             val pulled = pullAll()
             val now = Clock.System.now().toString()
@@ -67,9 +68,25 @@ class SyncEngine(
             _state.update { it.copy(running = false, online = true, lastError = e.message) }
         } catch (e: Throwable) {
             // Most likely no connectivity - stay offline and keep the queue.
-            _state.update { it.copy(running = false, online = false, lastError = "Offline – changes are saved on this phone and will sync automatically.") }
+            _state.update { it.copy(running = false, online = false, lastError = zw.gov.chipingerdc.shared.ui.connectionError(e)) }
         }
         _state.value
+    }
+
+    /** After a sign-in without connection: sign in to the server with the same details as soon as it can be reached. */
+    private suspend fun signInIfNeeded() {
+        val password = session.offlinePassword ?: return
+        if (session.refreshToken != null) { session.offlinePassword = null; return }
+        val username = session.user.value?.username ?: return
+        val resp = try {
+            api.login(username, password)
+        } catch (e: ApiException) {
+            if (e.status in 400..499) { session.forgetOffline(); throw AuthExpiredException() }
+            throw e
+        }
+        session.saveLogin(resp.access, resp.refresh, resp.user)
+        session.rememberOffline(username, password, resp.user)
+        session.offlinePassword = null
     }
 
     private suspend fun pushAll(): Int {

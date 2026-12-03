@@ -88,7 +88,7 @@ fun TaskDetailScreen(ctx: Ctx, id: String) {
             task.letter?.let { l -> SecondaryButton("Open the letter", { ctx.go(Screen.CorrespondenceDetail(l)) }) }
             if (task.assignedTo == ctx.me.id && task.status in listOf("OPEN", "IN_PROGRESS") && task.localNote == null)
                 ActionPanel("Done?", listOf(FieldSpec("comment", "What was done", "multiline")), listOf("done" to "Mark as done")) { _, v ->
-                    ctx.sdk.markPending(Entities.TASKS, task.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.TASKS, task.id, "Processing")
                     ctx.sdk.enqueue("task.update", "Task ${task.reference} done", Entities.TASKS, task.id) {
                         put("task", task.id); put("progress", 100); put("status", "DONE"); put("comment", v["comment"] ?: "")
                     }
@@ -104,7 +104,7 @@ fun TaskDetailScreen(ctx: Ctx, id: String) {
                 ChoicePicker("Status", listOf("" to "(no change)") + Choices.taskStatuses, status) { status = it }
                 Field("Comment", comment, { comment = it }, singleLine = false, minLines = 3)
                 PrimaryButton("Save update", onClick = {
-                    ctx.sdk.markPending(Entities.TASKS, task.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.TASKS, task.id, "Processing")
                     ctx.sdk.enqueue("task.update", "Task ${task.reference} update", Entities.TASKS, task.id) {
                         put("task", task.id); put("progress", progress.toInt()); if (status.isNotBlank()) put("status", status); put("comment", comment)
                     }
@@ -142,7 +142,7 @@ fun ComplaintDetailScreen(ctx: Ctx, id: String) {
     AppScreen("Complaint", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         val cp = c ?: return@AppScreen Empty("Record not found.")
         fun act(action: String) {
-            ctx.sdk.markPending(Entities.COMPLAINTS, cp.id, "Pending synchronisation")
+            ctx.sdk.markPending(Entities.COMPLAINTS, cp.id, "Processing")
             ctx.sdk.enqueue("complaint.action", "Complaint ${cp.reference}: $action", Entities.COMPLAINTS, cp.id) {
                 put("complaint", cp.id); put("action", action); put("note", note)
             }
@@ -198,8 +198,8 @@ fun ComplaintFormScreen(ctx: Ctx) {
                 val now = ctx.sdk.nowIso()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("kind", kind); put("subject", subject); put("details", details)
-                    put("name", name); put("department", dept); put("status", "RECEIVED"); put("status_label", "Pending synchronisation")
-                    put("created_at", now); put("updated_at", now); put("local_note", "Saved offline – pending synchronisation")
+                    put("name", name); put("department", dept); put("status", "RECEIVED"); put("status_label", "Processing")
+                    put("created_at", now); put("updated_at", now); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("complaint.create", "Complaint: $subject", Entities.COMPLAINTS, id, optimistic) {
                     put("id", id); put("kind", kind); put("channel", channel); put("department", dept); put("name", name); put("phone", phone)
@@ -237,7 +237,7 @@ fun RequestDetailScreen(ctx: Ctx, id: String) {
     AppScreen("Service request", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         val sr = s ?: return@AppScreen Empty("Record not found.")
         fun act(action: String) {
-            ctx.sdk.markPending(Entities.SERVICE_REQUESTS, sr.id, "Pending synchronisation")
+            ctx.sdk.markPending(Entities.SERVICE_REQUESTS, sr.id, "Processing")
             ctx.sdk.enqueue("service_request.action", "${sr.reference}: $action", Entities.SERVICE_REQUESTS, sr.id) {
                 put("service_request", sr.id); put("action", action); put("note", note)
             }
@@ -288,8 +288,8 @@ fun RequestFormScreen(ctx: Ctx) {
                 val label = Choices.serviceCategories.first { it.first == category }.second
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("category", category); put("category_label", label); put("location", location)
-                    put("description", description); put("status", "REPORTED"); put("status_label", "Pending synchronisation"); put("created_at", now)
-                    put("updated_at", now); put("local_note", "Saved offline – pending synchronisation")
+                    put("description", description); put("status", "REPORTED"); put("status_label", "Processing"); put("created_at", now)
+                    put("updated_at", now); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("service_request.create", "Fault: $label at $location", Entities.SERVICE_REQUESTS, id, optimistic) {
                     put("id", id); put("category", category); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }

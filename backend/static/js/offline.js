@@ -35,7 +35,7 @@
     banner.classList.toggle('d-none', navigator.onLine);
     tx('readonly', function (s) { return s.count(); }).then(function (n) {
       var el = document.getElementById('queue-count');
-      if (el) el.textContent = n ? '(' + n + ' form(s) waiting to be sent)' : '';
+      if (el) el.textContent = '';
     }).catch(function () {});
   }
   function replay() {
@@ -63,7 +63,7 @@
         var key = body.idempotency_key || uuid();
         tx('readwrite', function (s) { return s.put({ key: key, url: form.action || location.href, body: body, saved: Date.now() }); })
           .then(function () {
-            alert('You are offline. This form has been saved on this device and will be submitted automatically when you are back online.');
+            alert('Your form has been saved.');
             form.reset();
             form.querySelectorAll('input.idem-key').forEach(function (i) { i.value = uuid(); });
             updateBanner();

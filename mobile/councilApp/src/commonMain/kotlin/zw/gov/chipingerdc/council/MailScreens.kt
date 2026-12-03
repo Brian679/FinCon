@@ -206,7 +206,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
             FilesCard(ctx.sdk, "correspondence", c.id, c.attachments, c.localNote == null && me.can("correspondence.manage"), "SCAN", "Scanned letter", "Add a page")
             if (c.taskAssignedTo == me.id && c.taskStatus in listOf("OPEN", "IN_PROGRESS") && c.localNote == null && c.task != null)
                 ActionPanel("Your task ${c.taskReference ?: ""}", listOf(FieldSpec("comment", "What was done", "multiline")), listOf("done" to "Mark as done")) { _, v ->
-                    ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Processing")
                     ctx.sdk.enqueue("task.update", "Task ${c.taskReference} done", Entities.TASKS, c.task!!) {
                         put("task", c.task!!); put("progress", 100); put("status", "DONE"); put("comment", v["comment"] ?: "")
                     }
@@ -245,8 +245,8 @@ fun IncomingLetterScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("sender", sender); put("subject", subject)
                     put("department", target?.department ?: "EXEC"); put("addressed_to_name", target?.fullName ?: "")
-                    put("status", "RECEIVED"); put("status_label", "Pending synchronisation"); put("date_received", ctx.sdk.nowIso().take(10))
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
+                    put("status", "RECEIVED"); put("status_label", "Processing"); put("date_received", ctx.sdk.nowIso().take(10))
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("correspondence.create", "Letter from $sender", Entities.CORRESPONDENCE, id, optimistic) {
                     put("id", id); put("sender", sender); put("sender_contact", contact); put("subject", subject)
@@ -287,7 +287,7 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                     m.localNote?.let { InfoBox(it) }
                     if (m.status == "NEW" && m.localNote == null && (m.forUser == ctx.me.id || !ctx.me.can("calls.log")))
                         SecondaryButton("Done – called back", {
-                            ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Pending synchronisation")
+                            ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Processing")
                             ctx.sdk.enqueue("phone_message.done", "Phone message ${m.callerName}", Entities.PHONE_MESSAGES, m.id) { put("id", m.id); put("note", "Called back") }
                         })
                 }
@@ -322,8 +322,8 @@ fun NewPhoneMessageScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("caller_name", caller); put("caller_phone", phone); put("message", message); put("call_back", callBack)
                     put("for_user_name", target?.fullName ?: ""); put("for_department_label", Choices.departments.firstOrNull { it.first == forDept }?.second ?: "")
-                    put("taken_by_name", ctx.me.fullName); put("status", "NEW"); put("status_label", "Pending synchronisation"); put("created_at", ctx.sdk.nowIso())
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
+                    put("taken_by_name", ctx.me.fullName); put("status", "NEW"); put("status_label", "Processing"); put("created_at", ctx.sdk.nowIso())
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("phone_message.create", "Phone message from $caller", Entities.PHONE_MESSAGES, id, optimistic) {
                     put("id", id); put("caller_name", caller); put("caller_phone", phone); put("message", message); put("call_back", callBack)
@@ -358,7 +358,7 @@ fun LetterActionScreen(ctx: Ctx, id: String, @Suppress("UNUSED_PARAMETER") actio
             Field("Due date (YYYY-MM-DD)", due, { due = it })
             Field("Instructions", note, { note = it }, singleLine = false, minLines = 3)
             PrimaryButton("Give task", enabled = toUser.isNotBlank(), onClick = {
-                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Pending synchronisation")
+                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Processing")
                 ctx.sdk.enqueue("letter.route", "Letter ${c.reference}: task", Entities.CORRESPONDENCE, c.id) {
                     put("id", c.id); put("action", "task"); put("to_user", toUser); put("title", what); put("note", note)
                     if (due.isNotBlank()) put("due_date", due)

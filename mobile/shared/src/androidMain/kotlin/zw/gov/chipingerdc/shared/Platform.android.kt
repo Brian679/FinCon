@@ -7,7 +7,10 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import zw.gov.chipingerdc.db.CouncilDatabase
 
+private var appContext: Context? = null
+
 actual class DatabaseDriverFactory(private val context: Context) {
+    init { appContext = context.applicationContext }
     actual fun createDriver(name: String): SqlDriver = AndroidSqliteDriver(CouncilDatabase.Schema, context, name)
 }
 
@@ -15,6 +18,14 @@ actual class DatabaseDriverFactory(private val context: Context) {
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
 
 actual val platformName: String = "Android ${android.os.Build.VERSION.RELEASE}"
+
+actual fun deviceHasNetwork(): Boolean? {
+    val cm = appContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return null
+    return runCatching {
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrNull()
+}
 
 
 @Composable

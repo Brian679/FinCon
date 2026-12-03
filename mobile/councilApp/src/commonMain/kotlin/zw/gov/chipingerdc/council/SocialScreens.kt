@@ -372,7 +372,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
             spec.info?.let { InfoBox(it) }
             spec.actions.filter { ctx.me.can(*it.caps.toTypedArray()) && it.visible(o, ctx) }.forEach { a ->
                 ActionPanel(a.title, a.fields, a.buttons) { action, values ->
-                    ctx.sdk.markPending(spec.entity, id, "Pending synchronisation")
+                    ctx.sdk.markPending(spec.entity, id, "Processing")
                     ctx.sdk.enqueue(a.op, "${spec.title}: ${o.s("reference")} $action", spec.entity, id) {
                         put(a.idKey, id); put("action", action)
                         values.forEach { (k, v) -> if (v.isNotBlank()) put(k, v) }
@@ -467,7 +467,7 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                         if (f.kind == "choice") put(f.key + "_label", f.choices.firstOrNull { it.first == values[f.key] }?.second ?: "")
                         if (f.kind in listOf("account", "staff", "area", "employee", "pick")) put(f.key + "_name", values[f.key + "_name"] ?: "")
                     }
-                    put("local_note", "Saved offline – pending synchronisation")
+                    put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("register.save", "${spec.title}: ${values[spec.fields.first().key]}", spec.entity, rid, optimistic) {
                     put("register", key); put("id", rid)
@@ -515,7 +515,7 @@ fun NewHuntScreen(ctx: Ctx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("species_label", q.s("species_label")); put("client_name", client)
                     put("operator_name", operatorName); put("trophy_fee", fee); put("ward", q.s("ward")); put("hunt_date", date); put("professional_hunter", ph)
-                    put("status", "BOOKED"); put("status_label", "Booked"); put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
+                    put("status", "BOOKED"); put("status_label", "Booked"); put("updated_at", ctx.sdk.nowIso()); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("hunt.book", "Trophy hunt: ${q.s("species_label")} – $client", Entities.TROPHY_HUNTS, id, optimistic) {
                     put("id", id); put("quota", q.s("id")); put("operator", operatorId); put("client_name", client); put("client_nationality", nationality)
@@ -554,7 +554,7 @@ fun NewFineScreen(ctx: Ctx) {
                     put("id", id); put("reference", "(pending)"); put("offender_name", name); put("offence_name", o.s("name")); put("location", place)
                     put("amount", amount); put("date", ctx.sdk.nowIso().take(10)); put("issued_by", ctx.me.id.toString()); put("issued_by_name", ctx.me.fullName)
                     put("status", "ISSUED"); put("status_label", "Issued – unpaid"); put("updated_at", ctx.sdk.nowIso())
-                    put("local_note", "Saved offline – pending synchronisation")
+                    put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("fine.issue", "Fine: $name – ${o.s("name")}", Entities.FINES, id, optimistic) {
                     put("id", id); put("offence", o.s("id")); put("offender_name", name); put("national_id", nid); put("phone", phone)

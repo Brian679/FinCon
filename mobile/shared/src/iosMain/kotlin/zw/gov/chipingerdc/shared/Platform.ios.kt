@@ -141,3 +141,6 @@ actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> 
     delegate.onResult = onResult
     return { delegate.start() }
 }
+
+/** iOS: decided from the kind of failure instead (see userError). */
+actual fun deviceHasNetwork(): Boolean? = null

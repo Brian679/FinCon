@@ -44,12 +44,15 @@ object CrdcColors {
     val Background = Color.White
 }
 
-/** Site name shown in the header, e.g. "Chipinge RDC administration". */
-val LocalSiteName = staticCompositionLocalOf { "Chipinge RDC" }
+/** Council name shown beside the logo in the header. */
+val LocalSiteName = staticCompositionLocalOf { "Chipinge Rural District Council" }
+
+/** Extra word after the name on wide screens ("Administration" in the council app; none in the client app). */
+val LocalSiteSuffix = staticCompositionLocalOf { "" }
 
 @Composable
-fun CouncilTheme(siteName: String = "Chipinge RDC administration", content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalSiteName provides siteName) {
+fun CouncilTheme(siteName: String = "Chipinge Rural District Council", siteSuffix: String = "Administration", content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSiteName provides siteName, LocalSiteSuffix provides siteSuffix) {
         MaterialTheme(
             colorScheme = lightColorScheme(
                 primary = CrdcColors.Green,

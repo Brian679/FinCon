@@ -40,8 +40,8 @@ import zw.gov.chipingerdc.shared.model.RegisterRequest
 /** The server rejected the credentials / the session has expired: the user must log in again. */
 class AuthExpiredException(message: String = "Your session has expired. Please log in again.") : Exception(message)
 
-const val SERVER_DOWN = "The council server is not responding. Try again later."
-const val TRY_AGAIN = "Something went wrong. Please try again."
+const val SERVER_DOWN = "The council system is temporarily unavailable. Please try again later."
+const val TRY_AGAIN = "The request could not be completed. Please try again."
 
 /** The server answered with an error the user should see (validation, permission ...). */
 class ApiException(message: String, val status: Int) : Exception(message)
@@ -64,15 +64,24 @@ class ApiClient(private val session: Session, private val app: AppKind) {
     }
 
     private suspend fun errorMessage(resp: HttpResponse): String {
-        // Server faults (5xx) never show technical details to users.
-        if (resp.status.value >= 500) return SERVER_DOWN
+        val status = resp.status.value
+        // Faults on the council system, throttling and missing records get fixed, plain wording – never codes or raw text.
+        if (status >= 500) return SERVER_DOWN
+        if (status == 429) return "Too many attempts. Please wait a moment and try again."
+        if (status == 404) return "The requested record could not be found."
         val text = runCatching { resp.bodyAsText() }.getOrDefault("")
         val obj = runCatching { AppJson.parseToJsonElement(text) as JsonObject }.getOrNull()
-        val detail = obj?.get("detail")
-        return when {
-            detail != null -> runCatching { detail.jsonPrimitive.content }.getOrElse { detail.toString().trim('[', ']', '"') }
-            obj != null -> plainMessages(obj["errors"] ?: obj).ifBlank { TRY_AGAIN }
-            else -> TRY_AGAIN
+        val message = when {
+            obj == null -> ""
+            obj["detail"] != null -> plainMessages(obj["detail"]!!)
+            else -> plainMessages(obj["errors"] ?: obj)
+        }
+        return message.ifBlank {
+            when (status) {
+                403 -> "You do not have permission to perform this action."
+                409 -> "This record has already been processed."
+                else -> "The information provided is not valid. Please check and try again."
+            }
         }
     }
 
@@ -110,7 +119,7 @@ class ApiClient(private val session: Session, private val app: AppKind) {
         val resp = http.post(url("auth/login/")) { common(); setBody(LoginRequest(username.trim(), password, app.apiName)) }
         if (!resp.status.isSuccess()) {
             val msg = errorMessage(resp)
-            throw ApiException(if (resp.status.value == 401) "Incorrect username or password, or the access code is not valid." else msg, resp.status.value)
+            throw ApiException(if (resp.status.value == 401) (if (app == AppKind.COUNCIL) "Incorrect username, password or access code." else "Incorrect username or password.") else msg, resp.status.value)
         }
         return resp.body()
     }

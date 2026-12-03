@@ -50,8 +50,8 @@ fun NewLicenceScreen(ctx: Ctx) {
                 val label = Choices.licenceTypes.first { it.first == type }.second
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("licence_type", type); put("licence_type_label", label); put("account", account!!.id)
-                    put("business_name", name); put("premises", premises); put("status", "APPLIED"); put("status_label", "Pending synchronisation")
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
+                    put("business_name", name); put("premises", premises); put("status", "APPLIED"); put("status_label", "Processing")
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("licence.apply", "Licence application: $name", Entities.LICENCES, id, optimistic) {
                     put("id", id); put("account", account!!.id); stand?.let { put("property", it.id) }; put("licence_type", type)

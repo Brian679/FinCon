@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import cap_required, staff_required
 from core.crud import (
+    form_errors_text,
     SafeCsvWriter, GenericCreateView, GenericDetailView, GenericListView, GenericUpdateView, log_export, run_action,
 )
 from core import audit
@@ -239,7 +240,7 @@ def property_add(request, pk):
                             f"/staff/finance/accounts/{account.pk}/")
         messages.success(request, f"{prop} added.")
     else:
-        messages.error(request, f"Property not saved: {form.errors.as_text()}")
+        messages.error(request, f"Property not saved: {form_errors_text(form)}")
     return redirect("finance:account", pk=pk)
 
 
@@ -253,7 +254,7 @@ def bill_add(request, pk):
         run_action(request, services.create_bill, account=account, revenue_head=d["revenue_head"], amount=d["amount"],
                    description=d["description"], due_date=d["due_date"], property=d["property"], success="Bill raised.")
     else:
-        messages.error(request, f"Bill not saved: {form.errors.as_text()}")
+        messages.error(request, f"Bill not saved: {form_errors_text(form)}")
     return redirect("finance:account", pk=pk)
 
 
@@ -592,7 +593,7 @@ def requisition_action(request, pk):
             if po:
                 return redirect("finance:order", pk=po.pk)
         else:
-            messages.error(request, form.errors.as_text())
+            messages.error(request, form_errors_text(form))
     return redirect("finance:requisition", pk=pk)
 
 
@@ -697,7 +698,7 @@ def voucher_action(request, pk):
             run_action(request, services.pay_voucher, v, bank_account=form.cleaned_data["bank_account"],
                        payment_reference=form.cleaned_data["payment_reference"], success="Payment recorded.")
         else:
-            messages.error(request, form.errors.as_text())
+            messages.error(request, form_errors_text(form))
     return redirect("finance:voucher", pk=pk)
 
 

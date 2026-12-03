@@ -107,7 +107,7 @@ fun VoucherPayPanel(ctx: Ctx, v: Voucher) {
         FieldSpec("bank", "Pay from", "choice", usable.map { it.id to "${it.name} · balance ${it.currency} ${money(it.balance)}" }),
         FieldSpec("ref", "Cheque / RTGS / transaction reference"),
     ), listOf("pay" to "Record payment")) { _, vals ->
-        ctx.sdk.markPending(Entities.VOUCHERS, v.id, "Pending synchronisation")
+        ctx.sdk.markPending(Entities.VOUCHERS, v.id, "Processing")
         ctx.sdk.enqueue("voucher.pay", "Pay ${v.number}", Entities.VOUCHERS, v.id) {
             put("voucher", v.id); put("bank_account", vals["bank"] ?: ""); put("payment_reference", vals["ref"] ?: "")
         }
@@ -167,9 +167,9 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("number", "(pending)"); put("payee_name", supplier?.name ?: payee); put("description", description)
                     put("amount", if (po != null) po.amount else amount.toString()); put("currency", currency); put("status", "PREPARED")
-                    put("status_label", "Pending synchronisation")
+                    put("status_label", "Processing")
                     put("category_label", Choices.voucherCategories.first { it.first == category }.second); put("prepared_by", ctx.me.id)
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("voucher.prepare", "Voucher: ${supplier?.name ?: payee}", Entities.VOUCHERS, id, optimistic) {
                     put("id", id); put("category", category); put("description", description); put("purpose", purpose); put("currency", currency)
@@ -222,7 +222,7 @@ fun CashUpsScreen(ctx: Ctx) {
                 if (c.status == "SUBMITTED" && ctx.me.can("cashup.verify") && c.cashierId != ctx.me.id && c.localNote == null) {
                     ActionPanel("Verify cash-up of ${c.cashierName}", listOf(FieldSpec("notes", "Notes")), listOf("ok" to "Verify – cash agrees",
                         "reject" to "Query the variance")) { a, vals ->
-                        ctx.sdk.markPending(Entities.CASHUPS, c.id, "Pending synchronisation")
+                        ctx.sdk.markPending(Entities.CASHUPS, c.id, "Processing")
                         ctx.sdk.enqueue("cashup.verify", "Cash-up ${c.cashierName}", Entities.CASHUPS, c.id) {
                             put("cashup", c.id); put("ok", a == "ok"); put("notes", vals["notes"] ?: "")
                         }
@@ -278,7 +278,7 @@ fun OrderDetailScreen(ctx: Ctx, id: String) {
             if (o.status == "ISSUED" && ctx.me.can("procurement.order", "voucher.prepare") && o.localNote == null) {
                 ActionPanel("Goods / services received", listOf(FieldSpec("notes", "What was delivered (GRV notes)", "multiline")),
                     listOf("receive" to "Confirm received")) { _, v ->
-                    ctx.sdk.markPending(Entities.PURCHASE_ORDERS, o.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.PURCHASE_ORDERS, o.id, "Processing")
                     ctx.sdk.enqueue("po.receive", "Goods received ${o.number}", Entities.PURCHASE_ORDERS, o.id) { put("po", o.id); put("notes", v["notes"] ?: "") }
                 }
             }
@@ -297,7 +297,7 @@ fun IssueOrderPanel(ctx: Ctx, r: Requisition) {
         FieldSpec("amount", "Order amount (blank = approved total ${money(r.total)})", "number"),
         FieldSpec("delivery", "Expected delivery (YYYY-MM-DD)"), FieldSpec("notes", "Notes", "multiline"),
     ), listOf("order" to "Issue order")) { _, v ->
-        ctx.sdk.markPending(Entities.REQUISITIONS, r.id, "Pending synchronisation")
+        ctx.sdk.markPending(Entities.REQUISITIONS, r.id, "Processing")
         ctx.sdk.enqueue("po.create", "Order for ${r.number}", Entities.PURCHASE_ORDERS) {
             put("requisition", r.id); put("supplier", v["supplier"] ?: ""); v["amount"]?.takeIf { it.isNotBlank() }?.let { put("amount", it) }
             v["delivery"]?.takeIf { it.isNotBlank() }?.let { put("expected_delivery", it) }; put("notes", v["notes"] ?: "")
@@ -346,7 +346,7 @@ fun CorrespondenceDetailScreen(ctx: Ctx, id: String) {
             }
             if (c.localNote == null) ActionPanel("Update", listOf(FieldSpec("status", "Status", "choice", Choices.correspondenceStatuses, c.status),
                 FieldSpec("summary", "Response summary", "multiline", initial = c.responseSummary)), listOf("save" to "Save")) { _, v ->
-                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Pending synchronisation")
+                ctx.sdk.markPending(Entities.CORRESPONDENCE, c.id, "Processing")
                 ctx.sdk.enqueue("correspondence.update", "Letter ${c.reference}", Entities.CORRESPONDENCE, c.id) {
                     put("id", c.id); put("status", v["status"] ?: ""); put("response_summary", v["summary"] ?: "")
                 }
@@ -373,8 +373,8 @@ fun NewCorrespondenceScreen(ctx: Ctx) {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("sender", sender); put("subject", subject); put("department", dept)
-                    put("department_label", Choices.departments.first { it.first == dept }.second); put("status", "RECEIVED"); put("status_label", "Pending synchronisation")
-                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Saved offline – pending synchronisation")
+                    put("department_label", Choices.departments.first { it.first == dept }.second); put("status", "RECEIVED"); put("status_label", "Processing")
+                    put("updated_at", ctx.sdk.nowIso()); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("correspondence.create", "Letter from $sender", Entities.CORRESPONDENCE, id, optimistic) {
                     put("id", id); put("sender", sender); put("sender_contact", contact); put("subject", subject); put("department", dept); put("file_reference", fileRef)

@@ -7,10 +7,17 @@
                HTTP "initiate transaction" API so no extra package is needed.
 """
 import hashlib
+import logging
 import urllib.parse
 import urllib.request
 
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+# Shown to the payer; the provider's own reason goes to the server log only.
+PAYMENT_NOT_STARTED = ("The payment could not be started. Check the phone number and that the wallet is active, "
+                       "then try again or choose another payment method.")
 
 
 class SimulatedGateway:
@@ -48,12 +55,17 @@ class PaynowGateway:
         }
         fields["hash"] = self._hash(fields.values())
         data = urllib.parse.urlencode(fields).encode()
-        with urllib.request.urlopen(self.MOBILE_URL, data=data, timeout=30) as resp:  # noqa: S310
-            reply = dict(urllib.parse.parse_qsl(resp.read().decode()))
+        try:
+            with urllib.request.urlopen(self.MOBILE_URL, data=data, timeout=30) as resp:  # noqa: S310
+                reply = dict(urllib.parse.parse_qsl(resp.read().decode()))
+        except OSError as exc:
+            logger.warning("Paynow could not be reached for %s: %s", payment.reference, exc)
+            reply = {"status": "error", "error": str(exc)}
         if reply.get("status", "").lower() != "ok":
             payment.status = payment.Status.FAILED
             payment.save(update_fields=["status", "updated_at"])
-            raise RuntimeError(reply.get("error", "Payment could not be initiated"))
+            logger.warning("Paynow refused %s: %s", payment.reference, reply.get("error", ""))
+            raise RuntimeError(PAYMENT_NOT_STARTED)
         payment.poll_url = reply.get("pollurl", "")
         payment.provider_reference = reply.get("paynowreference", "")
         payment.save(update_fields=["poll_url", "provider_reference", "updated_at"])

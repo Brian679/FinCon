@@ -22,7 +22,35 @@ class Session(private val store: LocalStore, defaultBaseUrl: String) {
 
     val accessToken: String? get() = store.value(KEY_ACCESS)
     val refreshToken: String? get() = store.value(KEY_REFRESH)
-    val isLoggedIn: Boolean get() = _user.value != null && refreshToken != null
+    /** Password typed at a sign-in without connection; kept in memory only, to sign in to the server once it is reachable. */
+    internal var offlinePassword: String? = null
+
+    val isLoggedIn: Boolean get() = _user.value != null && (refreshToken != null || offlinePassword != null)
+
+    @kotlinx.serialization.Serializable
+    private data class OfflineLogin(val username: String, val salt: String, val hash: String, val user: Me)
+
+    private fun offlineRecord(): OfflineLogin? =
+        store.value(KEY_OFFLINE)?.let { runCatching { AppJson.decodeFromString(OfflineLogin.serializer(), it) }.getOrNull() }
+
+    /** After a successful sign-in with the server: remember this user's password (salted hash only) for sign-in without connection. */
+    fun rememberOffline(username: String, password: String, me: Me) {
+        val salt = Uuid.random().toString()
+        store.setValue(KEY_OFFLINE, AppJson.encodeToString(OfflineLogin.serializer(),
+            OfflineLogin(username.trim().lowercase(), salt, PasswordHash.hash(password, salt), me)))
+    }
+
+    /** The server no longer accepts the saved password (changed elsewhere): stop accepting it on this phone. */
+    fun forgetOffline() { store.setValue(KEY_OFFLINE, null); offlinePassword = null }
+
+    /** Sign in on this phone when the server cannot be reached: same user and password as the last successful sign-in. */
+    fun offlineLogin(username: String, password: String): Me? {
+        val rec = offlineRecord() ?: return null
+        if (rec.username != username.trim().lowercase() || !PasswordHash.matches(password, rec.salt, rec.hash)) return null
+        offlinePassword = password
+        _user.value = rec.user
+        return rec.user
+    }
 
     val deviceId: String = store.value(KEY_DEVICE) ?: Uuid.random().toString().also { store.setValue(KEY_DEVICE, it) }
 
@@ -47,6 +75,7 @@ class Session(private val store: LocalStore, defaultBaseUrl: String) {
     fun updateUser(me: Me) {
         store.setValue(KEY_USER, AppJson.encodeToString(Me.serializer(), me))
         _user.value = me
+        offlineRecord()?.let { store.setValue(KEY_OFFLINE, AppJson.encodeToString(OfflineLogin.serializer(), it.copy(user = me))) }
     }
 
     /** Sign out but keep unsynced work on the phone; it is uploaded at next login by the same user. */
@@ -54,6 +83,7 @@ class Session(private val store: LocalStore, defaultBaseUrl: String) {
         store.setValue(KEY_ACCESS, null)
         store.setValue(KEY_REFRESH, null)
         store.setValue(KEY_USER, null)
+        offlinePassword = null
         _user.value = null
     }
 
@@ -70,5 +100,6 @@ class Session(private val store: LocalStore, defaultBaseUrl: String) {
         private const val KEY_LAST_USER = "last_user"
         private const val KEY_DEVICE = "device_id"
         private const val KEY_LAST_SYNC = "last_sync"
+        private const val KEY_OFFLINE = "offline_login"
     }
 }

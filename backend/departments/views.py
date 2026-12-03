@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import cap_required, staff_required
 from core import audit
-from core.crud import GenericCreateView, GenericDetailView, GenericListView, GenericUpdateView
+from core.crud import form_errors_text, GenericCreateView, GenericDetailView, GenericListView, GenericUpdateView
 from core.models import AuditLog
 from finance.services import notify
 
@@ -646,7 +646,7 @@ def resolution_add(request, pk):
                "/staff/resolutions/")
         messages.success(request, f"Resolution {r.number} recorded.")
     else:
-        messages.error(request, form.errors.as_text())
+        messages.error(request, form_errors_text(form))
     return redirect("departments:meeting", pk=pk)
 
 

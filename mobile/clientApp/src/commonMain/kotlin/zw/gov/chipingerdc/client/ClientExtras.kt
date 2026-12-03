@@ -179,7 +179,7 @@ fun ApplyPermitScreen(ctx: CCtx) {
                     put("id", id); put("reference", "(sending)"); put("permit_type", type); put("permit_type_label", t.second); put("location", location)
                     put("quantity_allowed", qty); put("unit_label", t.third.first); put("fee", estimate.toString()); put("status", "APPLIED")
                     put("status_label", "Waiting to send"); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
-                    put("local_note", "Saved on your phone – sent to the council as soon as you are online")
+                    put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("permit.apply", "Permit: ${t.second} at $location", Entities.RESOURCE_PERMITS, id, optimistic) {
                     put("id", id); put("permit_type", type); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }

@@ -64,3 +64,7 @@ actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> 
     val callback by rememberUpdatedState(onResult)
     return { callback(null, "This computer cannot give a GPS position. Type it, or record it on the phone app.") }
 }
+
+actual fun deviceHasNetwork(): Boolean? = runCatching {
+    java.net.NetworkInterface.getNetworkInterfaces().toList().any { it.isUp && !it.isLoopback && !it.isVirtual && it.inetAddresses.hasMoreElements() }
+}.getOrNull()

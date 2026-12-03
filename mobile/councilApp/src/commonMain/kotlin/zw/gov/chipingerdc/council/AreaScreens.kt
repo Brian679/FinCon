@@ -238,7 +238,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                             if (selected.isEmpty()) put("area", areaId) else putJsonArray("properties") { selected.forEach { add(it) } }
                             put("extra", extra); put("campaign", "Reminder – ${area?.name ?: ""} (mobile)")
                         }
-                        sentNote = "Queued – the council server sends the SMS and notifications on the next sync. Owners not on the app are invited to register."
+                        sentNote = "Reminders sent. Owners not on the app are invited to register."
                         selected.clear()
                     })
                 }
@@ -290,7 +290,7 @@ fun ClaimDetailScreen(ctx: Ctx, id: String) {
                 }
                 ActionPanel("Verify & decide", listOf(FieldSpec("monthly_rates", "Monthly rates for a new stand (USD)", "number"),
                     FieldSpec("note", "Note to client", "multiline")), buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.CLAIMS, cl.id, "Pending synchronisation")
+                    ctx.sdk.markPending(Entities.CLAIMS, cl.id, "Processing")
                     ctx.sdk.enqueue("claim.decide", "Stand claim ${cl.reference}", Entities.CLAIMS, cl.id) {
                         put("claim", cl.id); put("approve", action != "reject"); put("create_account", action == "create")
                         put("note", v["note"] ?: ""); v["monthly_rates"]?.takeIf { it.isNotBlank() }?.let { put("monthly_rates", it) }
