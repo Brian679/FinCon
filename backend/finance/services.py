@@ -1714,7 +1714,7 @@ def licence_context(lic, request):
     centre = (f"{area.parent.name} – {area.name}" if area.parent_id else area.name) if area else ""
     ward = lic.ward or (lic.property.ward if lic.property_id else None)
     return {"lic": lic, "valid": valid, "status_word": word, "receipts": receipts, "centre": centre, "ward": ward,
-            "logo": request.build_absolute_uri(static("img/logo.svg")), "COUNCIL": settings.COUNCIL,
+            "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
             "verify_url": request.build_absolute_uri(reverse("licence_verify")) + f"?number={lic.number}"}
 
 
@@ -1722,7 +1722,7 @@ def letter_context(c, request):
     from django.templatetags.static import static
 
     title, noun = LETTER_TITLES[c.kind]
-    return {"c": c, "title": title, "noun": noun, "logo": request.build_absolute_uri(static("img/logo.svg")), "COUNCIL": settings.COUNCIL}
+    return {"c": c, "title": title, "noun": noun, "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL}
 
 
 # ------------------------------------------------------- requisition tracker

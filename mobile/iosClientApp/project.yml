@@ -22,6 +22,7 @@ targets:
         NSCameraUsageDescription: "Photograph letters, invoices and delivery notes to attach them."
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: zw.gov.chipingerdc.client
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../clientApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework ClientApp -lsqlite3"

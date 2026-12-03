@@ -3,6 +3,9 @@ package zw.gov.chipingerdc.client
 import androidx.compose.foundation.Canvas
 import org.jetbrains.compose.resources.Font
 import zw.gov.chipingerdc.client.resources.Res
+import zw.gov.chipingerdc.client.resources.council_logo
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.Image
 import zw.gov.chipingerdc.client.resources.liberation_serif_bold
 import zw.gov.chipingerdc.client.resources.liberation_serif_regular
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,29 +72,10 @@ private val Ink = Color(0xFF111111)
 private val Grey = Color(0xFF555555)
 private val Serif = TextStyle(fontFamily = FontFamily.Serif, color = Ink, fontSize = 14.sp, lineHeight = 21.sp)
 
-/** The council crest (same drawing as the website logo). */
+/** The council crest (same image as the website logo). */
 @Composable
 fun CouncilCrest(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val k = size.minDimension / 64f
-        scale(k, k, pivot = Offset.Zero) {
-            val shield = Path().apply {
-                moveTo(8f, 6f); lineTo(56f, 6f); lineTo(56f, 36f)
-                cubicTo(56f, 50f, 45f, 57f, 32f, 62f)
-                cubicTo(19f, 57f, 8f, 50f, 8f, 36f); close()
-            }
-            drawPath(shield, Color.White)
-            drawPath(shield, Color(0xFF2A6DB0), style = Stroke(width = 3f))
-            drawCircle(Color(0xFFF2C230), radius = 7f, center = Offset(32f, 18f))
-            val tree = Path().apply {
-                moveTo(32f, 20f); cubicTo(26f, 20f, 22f, 26f, 22f, 31f); lineTo(42f, 31f); cubicTo(42f, 26f, 38f, 20f, 32f, 20f); close()
-            }
-            drawPath(tree, Color(0xFF1F7A3A))
-            drawRect(Color(0xFF7A3B2E), topLeft = Offset(30f, 29f), size = Size(4f, 9f))
-            drawRect(Color(0xFFC0573E), topLeft = Offset(14f, 42f), size = Size(36f, 8f))
-            drawLine(Color.White, Offset(14f, 46f), Offset(50f, 46f), strokeWidth = 1f)
-        }
-    }
+    Image(painterResource(Res.drawable.council_logo), contentDescription = "Chipinge Rural District Council logo", modifier = modifier)
 }
 
 private fun months(d: String?): String {
@@ -190,7 +174,7 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier) {
                 .padding(start = px(68f), end = px(68f), top = px(68f), bottom = px(45f))) {
                 // letterhead
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CouncilCrest(Modifier.size(px(72f)))
+                    CouncilCrest(Modifier.height(px(72f)))
                     Spacer(Modifier.width(px(14f)))
                     Column {
                         Text("CHIPINGE RURAL DISTRICT COUNCIL", style = base.copy(fontSize = fs(22.7f), lineHeight = fs(30f), fontWeight = FontWeight.Bold,

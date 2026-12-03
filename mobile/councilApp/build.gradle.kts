@@ -78,7 +78,9 @@ compose.desktop {
             packageVersion = "1.0.0"
             description = "Chipinge RDC – Council"
             vendor = "Chipinge Rural District Council"
-            windows { menuGroup = "Chipinge RDC"; shortcut = true; perUserInstall = true }
+            macOS { iconFile.set(project.file("icons/icon.icns")) }
+            linux { iconFile.set(project.file("icons/icon.png")) }
+            windows { iconFile.set(project.file("icons/icon.ico")); menuGroup = "Chipinge RDC"; shortcut = true; perUserInstall = true }
         }
     }
 }

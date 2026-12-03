@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#417690">
 <title>{% block title %}{{ title|default:"Home" }}{% endblock %} | {% if SITE_KIND == 'staff' %}Chipinge RDC staff{% else %}Chipinge RDC online services{% endif %}</title>
 <link rel="manifest" href="{% url 'core:manifest' %}">
-<link rel="icon" href="{% static 'img/logo.svg' %}">
+<link rel="icon" type="image/png" href="{% static 'img/icon-32.png' %}">
+<link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
 <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
 <link rel="stylesheet" href="{% static 'admin/css/base.css' %}">
 <link rel="stylesheet" href="{% static 'admin/css/nav_sidebar.css' %}">

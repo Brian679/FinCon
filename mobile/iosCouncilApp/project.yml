@@ -23,6 +23,7 @@ targets:
         NSLocationWhenInUseUsageDescription: "Record the GPS position of stands, boreholes, roads and other council places."
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: zw.gov.chipingerdc.council
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../councilApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework CouncilApp -lsqlite3"
