@@ -50,7 +50,8 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
             Box(Modifier.fillMaxWidth().height(3.dp).background(CrdcColors.Gold))
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (subtitle.isNotBlank()) Text(subtitle, color = CrdcColors.Muted, fontSize = 13.sp)
-                if (error != null) Message(error!!, MessageKind.ERROR)
+                if (error == NO_INTERNET) NoInternetMessage()
+                else if (error != null) Message(error!!, MessageKind.ERROR)
                 Field("Username", username, { username = it })
                 Field("Password", password, { password = it }, password = true)
                 if (showServer) Field("Server address", server, { server = it })
@@ -77,5 +78,5 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
 internal fun loginError(e: Throwable): String = when {
     e is zw.gov.chipingerdc.shared.api.ApiException && e.status in 400..499 -> "Invalid credentials."
     e is zw.gov.chipingerdc.shared.api.ApiException -> "The council server is not responding. Try again later."
-    else -> "No internet connection."
+    else -> NO_INTERNET
 }
