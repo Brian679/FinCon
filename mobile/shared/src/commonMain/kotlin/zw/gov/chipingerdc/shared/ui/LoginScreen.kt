@@ -73,7 +73,7 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
     }
 }
 
-/** Plain answers: wrong details, server trouble, or the server could not be reached (naming the address the app is using). */
+/** Plain answers: wrong details, server trouble, an unreadable reply, or the server could not be reached (no internet connection). */
 internal fun loginError(e: Throwable, server: String = ""): String {
     val host = server.substringAfter("://").substringBefore('/')
     return when {
@@ -82,7 +82,6 @@ internal fun loginError(e: Throwable, server: String = ""): String {
         e is kotlinx.serialization.SerializationException || e is io.ktor.serialization.ContentConvertException ||
             e is io.ktor.client.call.NoTransformationFoundException ->
             "The server at $host sent a reply the app does not understand. Check that the server is set up correctly."
-        else -> "Cannot reach the council server ($host). Check your internet connection." +
-            (e.message?.takeIf { it.isNotBlank() }?.let { "\nDetails: ${it.take(160)}" } ?: "")
+        else -> "No internet connection."
     }
 }
