@@ -81,7 +81,7 @@ fun MyStandsScreen(ctx: CCtx) {
             if (leases.isNotEmpty()) {
                 item { Text("Leases", fontSize = 13.sp, color = CrdcColors.Muted) }
                 items(leases, key = { it.id }) { l ->
-                    RowCard(l.premisesName, "${l.number} · ${l.purpose}\nUntil ${prettyDate(l.endDate)}", "$${money(l.monthlyRent)}/m", l.statusLabel, l.status)
+                    RowCard(l.premisesName, "${l.number} · ${l.purpose}\nUntil ${prettyDate(l.endDate)}", "USD ${money(l.monthlyRent)}/m", l.statusLabel, l.status)
                 }
             }
             item { Text("My registration requests", fontSize = 13.sp, color = CrdcColors.Muted) }

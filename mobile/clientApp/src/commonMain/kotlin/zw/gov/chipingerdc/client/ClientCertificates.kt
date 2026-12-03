@@ -62,7 +62,7 @@ fun CertificatesScreen(ctx: CCtx) {
                     Row { StatusChip(c.statusLabel.ifBlank { "Waiting to send" }, c.status) }
                     when (c.status) {
                         "FEE_DUE" -> if (c.feeBill != null && bills.firstOrNull { it.id == c.feeBill }?.status != "PAID")
-                            PrimaryButton("Pay $${money(c.fee ?: "0")} fee", onClick = { ctx.go(CScreen.PayBills(listOf(c.feeBill))) })
+                            PrimaryButton("Pay USD ${money(c.fee ?: "0")} fee", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(c.feeBill))) })
                         "ISSUED" -> {
                             KeyValue("Number", c.number)
                             c.validUntil?.let { KeyValue("Valid until", prettyDate(it)) }

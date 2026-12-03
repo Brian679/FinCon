@@ -20,7 +20,7 @@ class PayForm(BootstrapFormMixin, forms.Form):
 
     def __init__(self, *args, accounts=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["account"].choices = [(str(a.pk), f"{a.account_number} – {a.name} (owes ${a.balance})") for a in accounts]
+        self.fields["account"].choices = [(str(a.pk), f"{a.account_number} – {a.name} (owes USD {a.balance:,.2f})") for a in accounts]
 
 
 class ClientLicenceForm(BaseModelForm):

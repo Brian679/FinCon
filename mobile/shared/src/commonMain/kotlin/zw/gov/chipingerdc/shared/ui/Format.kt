@@ -32,3 +32,10 @@ fun prettyDate(iso: String?): String {
 }
 
 fun isPast(iso: String?): Boolean = runCatching { Instant.parse(iso!!) < kotlinx.datetime.Clock.System.now() }.getOrDefault(false)
+
+/** Totals kept apart per currency: "USD 1,200.00 + ZWG 26,800.00" (USD first; "USD 0.00" when empty). */
+fun <T> moneyTotals(items: Iterable<T>, currency: (T) -> String, amount: (T) -> Double): String {
+    val sums = items.groupBy({ currency(it).ifBlank { "USD" } }, amount).mapValues { it.value.sum() }
+    if (sums.isEmpty()) return "USD 0.00"
+    return sums.entries.sortedBy { if (it.key == "USD") 0 else 1 }.joinToString(" + ") { "${it.key} ${money(it.value.toString())}" }
+}

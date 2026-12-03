@@ -4,7 +4,7 @@
 <div class="alert alert-info small">Own a house or shop on a council stand, or lease council premises? Register it here. If your details match the council register it is linked immediately; otherwise a revenue officer verifies it (you may be asked to bring your ID and agreement of sale / lease to the office). Once linked, your bills, licences and payments appear here and in the Chipinge RDC app.</div>
 <div class="row g-3">
 <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header">Linked accounts</div><ul class="list-group list-group-flush">
-{% for a in accounts %}<li class="list-group-item"><a href="{% url 'portal:account' a.pk %}">{{ a.account_number }} – {{ a.name }}</a> <span class="float-end">${{ a.balance|floatformat:2|intcomma }}</span>
+{% for a in accounts %}<li class="list-group-item"><a href="{% url 'portal:account' a.pk %}">{{ a.account_number }} – {{ a.name }}</a> <span class="float-end">USD {{ a.balance|floatformat:2|intcomma }}</span>
 <div class="small text-muted">{% for p in a.properties.all %}{{ p }}{% if p.business_name %} ({{ p.business_name }}){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div></li>
 {% empty %}<li class="list-group-item text-muted">None yet.</li>{% endfor %}</ul></div></div>
 <div class="col-lg-6"><div class="card shadow-sm"><div class="card-header">My requests</div><ul class="list-group list-group-flush">

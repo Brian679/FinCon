@@ -10,10 +10,10 @@
 <form method="get" class="mb-2"><label>Month: <input type="month" name="period" value="{{ period }}" class="form-control d-inline-block" style="width:auto"></label> <button class="btn btn-sm btn-outline-primary">Show</button></form>
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg-2"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Payslips</div><div class="value">{{ sum.count }}</div><div class="small">{{ sum.drafts }} draft</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Gross</div><div class="value">${{ sum.gross|floatformat:2|intcomma }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Net pay</div><div class="value">${{ sum.net|floatformat:2|intcomma }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid</div><div class="value text-success">${{ sum.paid|floatformat:2|intcomma }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Still owed</div><div class="value">${{ sum.owed|floatformat:2|intcomma }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Gross</div><div class="value">{{ sum.text.gross }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Net pay</div><div class="value">{{ sum.text.net }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid</div><div class="value text-success">{{ sum.text.paid }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Still owed</div><div class="value">{{ sum.text.owed }}</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi warn shadow-sm"><div class="card-body"><div class="small text-muted">PAYE / NSSA / pension</div><div class="value" style="font-size:1rem">{{ sum.paye|floatformat:2 }} / {{ sum.nssa|floatformat:2 }} / {{ sum.pension|floatformat:2 }}</div></div></div></div>
 </div>
 <form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="period" value="{{ period }}">

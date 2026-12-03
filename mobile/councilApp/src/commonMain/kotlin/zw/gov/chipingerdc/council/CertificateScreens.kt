@@ -58,18 +58,18 @@ fun CertificateDetailScreen(ctx: Ctx, id: String) {
                 if (c.subjectName.isNotBlank()) KeyValue("Letter is for", "${c.subjectName} · ${c.subjectId} · ${c.subjectRelationship} · ${c.subjectPhone}")
                 if (c.propertyLabel.isNotBlank()) KeyValue("Stand", c.propertyLabel)
                 if (c.address.isNotBlank()) KeyValue("Address", c.address)
-                KeyValue("Account", "${c.accountNumber} · balance $${money(c.accountBalance)}")
+                KeyValue("Account", "${c.accountNumber} · balance USD ${money(c.accountBalance)}")
                 if (c.purpose.isNotBlank()) KeyValue("Purpose", c.purpose)
                 if (c.otherPartyName.isNotBlank()) KeyValue(if (c.kind == "BURIAL") "Deceased" else "New owner", "${c.otherPartyName} ${c.otherPartyId}".trim())
                 c.eventDate?.let { KeyValue(if (c.kind == "BURIAL") "Date of death" else "Date of sale", prettyDate(it)) }
                 if (c.place.isNotBlank()) KeyValue("Cemetery", c.place)
-                c.fee?.let { KeyValue("Fee", "$${money(it)}" + if (c.feePaid) " – paid" else " – not paid") }
+                c.fee?.let { KeyValue("Fee", "USD ${money(it)}" + if (c.feePaid) " – paid" else " – not paid") }
                 if (c.number.isNotBlank()) KeyValue("Number", c.number)
                 c.validUntil?.let { KeyValue("Valid until", prettyDate(it)) }
                 if (c.decisionNote.isNotBlank()) KeyValue("Note", c.decisionNote)
                 Row { StatusChip(c.statusLabel, c.status) }
             }
-            if (c.kind == "CLEARANCE" && (c.accountBalance.toDoubleOrNull() ?: 0.0) > 0) InfoBox("Account owes $${money(c.accountBalance)}", CrdcColors.Danger)
+            if (c.kind == "CLEARANCE" && (c.accountBalance.toDoubleOrNull() ?: 0.0) > 0) InfoBox("Account owes USD ${money(c.accountBalance)}", CrdcColors.Danger)
             if (c.status == "PROCESSING" && ctx.me.can("certificates.issue")) {
                 ActionPanel("Issue or reject", listOf(FieldSpec("note", "Note (required to reject)", "multiline")),
                     listOf("issue" to "Issue", "reject" to "Reject")) { action, v ->

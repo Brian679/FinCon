@@ -86,11 +86,11 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                 if (account == null) {
                     Field("Search account no., name, phone or stand", search, { search = it })
                     if (search.length >= 2) found.take(6).forEach { a ->
-                        RowCard(a.name, "${a.accountNumber} · Ward ${a.ward ?: "-"}", "$${money(a.balance)}") { account = a; search = "" }
+                        RowCard(a.name, "${a.accountNumber} · Ward ${a.ward ?: "-"}", "USD ${money(a.balance)}") { account = a; search = "" }
                     }
                     Field("…or walk-in payer name", payer, { payer = it })
                 } else {
-                    RowCard(account!!.name, account!!.accountNumber + (bill?.let { " · Bill ${it.number}" } ?: ""), "owes $${money(account!!.balance)}")
+                    RowCard(account!!.name, account!!.accountNumber + (bill?.let { " · Bill ${it.number}" } ?: ""), "owes USD ${money(account!!.balance)}")
                     SecondaryButton("Change payer", { account = null; bill = null })
                 }
             }
@@ -98,7 +98,7 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
                 openBills.forEach { b ->
                     val name = heads.firstOrNull { it.id == b.revenueHead }?.name ?: b.description
                     RowCard((if (b.id == bill?.id) "Selected: " else "") + name, "${b.number} · ${b.description} · due ${prettyDate(b.dueDate)}",
-                        "$${money(b.outstanding)}") {
+                        "USD ${money(b.outstanding)}") {
                         bill = b; head = heads.firstOrNull { it.id == b.revenueHead } ?: head; amount = b.outstanding
                     }
                 }
@@ -221,7 +221,7 @@ fun AccountsScreen(ctx: Ctx) {
         ListScreen {
             if (list.isEmpty()) item { Empty("No accounts found.") }
             items(list, key = { it.id }) { a ->
-                RowCard(a.name, "${a.accountNumber} · ${a.accountTypeLabel} · Ward ${a.ward ?: "-"} · ${a.phone}", "$${money(a.balance)}",
+                RowCard(a.name, "${a.accountNumber} · ${a.accountTypeLabel} · Ward ${a.ward ?: "-"} · ${a.phone}", "USD ${money(a.balance)}",
                     a.statusLabel, a.status) { ctx.go(Screen.AccountDetail(a.id)) }
             }
         }
@@ -250,7 +250,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
             SectionCard("Properties / stands") {
                 props.filter { it.account == acc.id }.forEach {
                     RowCard(if (it.hectares != null) "Farm ${it.standNumber}" else "Stand ${it.standNumber}",
-                        if (it.hectares != null) "${it.location} · ${it.hectares} ha" else "${it.location} · ${it.landUseLabel} · $${money(it.monthlyRates)}/month",
+                        if (it.hectares != null) "${it.location} · ${it.hectares} ha" else "${it.location} · ${it.landUseLabel} · USD ${money(it.monthlyRates)}/month",
                         null, null, null) { ctx.go(Screen.StandRecord(it.id)) }
                 }
             }
@@ -258,7 +258,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
                 val mine = bills.filter { it.account == acc.id }
                 if (mine.isEmpty()) Text("No bills", color = CrdcColors.Muted)
                 mine.forEach { b ->
-                    RowCard(b.description, "${b.number} · due ${prettyDate(b.dueDate)}", "$${money(b.outstanding)}", b.statusLabel, b.status,
+                    RowCard(b.description, "${b.number} · due ${prettyDate(b.dueDate)}", "USD ${money(b.outstanding)}", b.statusLabel, b.status,
                         onClick = if (ctx.me.can("receipt.create") && b.status in listOf("UNPAID", "PART")) ({ ctx.go(Screen.NewReceiptFor(acc.id, b.id)) }) else null)
                 }
             }
@@ -283,7 +283,7 @@ fun LicencesScreen(ctx: Ctx) {
         ListScreen {
             if (list.isEmpty()) item { Empty("No licences.") }
             items(list, key = { it.id }) { l ->
-                RowCard(l.businessName, "${l.number} · ${l.licenceTypeLabel}\n${l.premises}", "$${money(l.fee)}", l.statusLabel, l.status, l.localNote) {
+                RowCard(l.businessName, "${l.number} · ${l.licenceTypeLabel}\n${l.premises}", "USD ${money(l.fee)}", l.statusLabel, l.status, l.localNote) {
                     ctx.go(Screen.LicenceDetail(l.id))
                 }
             }
@@ -441,9 +441,9 @@ fun BudgetScreen(ctx: Ctx) {
                 val pct = if (budget > 0) (used / budget * 100).toInt() else 0
                 SectionCard("${b.voteCode} ${b.description}") {
                     Text("${b.kindLabel} · ${b.department}", fontSize = 12.sp, color = CrdcColors.Muted)
-                    KeyValue("Budget", "$${money(budget.toString())}")
-                    KeyValue(if (b.kind == "INCOME") "Collected" else "Spent", "$${money(b.actual)}")
-                    if (b.kind != "INCOME") KeyValue("Committed", "$${money(b.committed)}")
+                    KeyValue("Budget", "USD ${money(budget.toString())}")
+                    KeyValue(if (b.kind == "INCOME") "Collected" else "Spent", "USD ${money(b.actual)}")
+                    if (b.kind != "INCOME") KeyValue("Committed", "USD ${money(b.committed)}")
                     Progress(pct)
                     Text("$pct% used", fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold,
                         color = if (pct > 100) CrdcColors.Danger else CrdcColors.Muted, modifier = Modifier.fillMaxWidth())

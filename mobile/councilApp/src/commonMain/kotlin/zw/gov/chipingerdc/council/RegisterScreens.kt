@@ -62,8 +62,8 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("National ID", s.nationalId); KeyValue("Phone", s.phone); KeyValue("Stand type", s.standTypeLabel)
                 KeyValue("Area", "${s.areaName.ifBlank { s.preferredLocation }} · Ward ${s.ward ?: "-"}"); KeyValue("Stand", s.allocatedStand)
                 s.waitingPosition?.let { KeyValue("Waiting-list number", it.toString()) }
-                s.fee?.let { KeyValue("Waiting-list fee", "$${money(it)}" + if (s.status == "FEE_DUE") " – not paid yet" else " – paid") }
-                s.deposit?.let { KeyValue("Stand price", "$${money(it)}" + if (s.depositPaid) " – paid" else " – not paid yet") }
+                s.fee?.let { KeyValue("Waiting-list fee", "USD ${money(it)}" + if (s.status == "FEE_DUE") " – not paid yet" else " – paid") }
+                s.deposit?.let { KeyValue("Stand price", "USD ${money(it)}" + if (s.depositPaid) " – paid" else " – not paid yet") }
                 Row { StatusChip(s.statusLabel, s.status) }
             }
             if (s.status in listOf("RECEIVED", "SHORTLISTED") && ctx.me.can("stands.manage")) {
@@ -75,7 +75,7 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                 val free = avail.filter { it.status == "AVAILABLE" && (s.area == null || it.area == s.area) }
                 ActionPanel("Process application", listOf(
                     FieldSpec("allocated_stand", "Stand", "choice", listOf("" to "First free stand in the area") +
-                        free.map { it.standNumber to "${it.standNumber} – ${it.areaName} · $${money(it.price)}" }),
+                        free.map { it.standNumber to "${it.standNumber} – ${it.areaName} · USD ${money(it.price)}" }),
                     FieldSpec("price", "Price (USD) – blank uses the stand's price", "number"), FieldSpec("note", "Note", "multiline")),
                     buttons) { action, v ->
                     ctx.sdk.enqueue("stand.action", "Stand ${s.reference}: $action", Entities.STANDS, s.id) {
@@ -268,7 +268,7 @@ fun ProjectDetailScreen(ctx: Ctx, id: String) {
         ScrollColumn {
             SectionCard("${p.code} – ${p.name}") {
                 KeyValue("Category", p.categoryLabel); KeyValue("Where", "${p.location} · ward ${p.ward ?: "-"}")
-                KeyValue("Budget", "$${money(p.budget)} · ${p.funder.ifBlank { "Council" }}"); KeyValue("Dates", "${prettyDate(p.startDate)} – ${prettyDate(p.endDate)}")
+                KeyValue("Budget", "USD ${money(p.budget)} · ${p.funder.ifBlank { "Council" }}"); KeyValue("Dates", "${prettyDate(p.startDate)} – ${prettyDate(p.endDate)}")
                 Progress(p.progress); Text("${p.progress}% complete · ${p.statusLabel}", fontSize = 12.sp)
             }
             if (ctx.me.can("projects.manage")) {
@@ -309,7 +309,7 @@ fun PlanDetailScreen(ctx: Ctx, id: String) {
         ScrollColumn {
             SectionCard("${p.reference} – ${p.applicantName}") {
                 KeyValue("Stand", "${p.standNumber}, ${p.location}"); KeyValue("Development", p.developmentTypeLabel); KeyValue("Floor area", "${p.floorArea} m²")
-                KeyValue("Description", p.description); KeyValue("Fee", "$${money(p.fee)} · ${p.billStatus ?: "no bill"}")
+                KeyValue("Description", p.description); KeyValue("Fee", "USD ${money(p.fee)} · ${p.billStatus ?: "no bill"}")
                 KeyValue("Charter deadline", prettyDate(p.dueAt)); KeyValue("Review notes", p.reviewNotes); KeyValue("Decision", p.decisionNotes)
                 KeyValue("Plan file", p.drawingName.ifBlank { "Not uploaded yet" })
                 KeyValue("Inspections", p.inspectionLog); Row { StatusChip(p.statusLabel, p.status) }
@@ -364,14 +364,14 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
         ScrollColumn {
             SectionCard("${a.assetNumber} – ${a.name}") {
                 KeyValue("Category", a.categoryLabel); KeyValue("Department", a.departmentLabel); KeyValue("Serial / reg.", a.serialNumber)
-                KeyValue("Location", "${a.location} · ward ${a.ward ?: "-"}"); KeyValue("Cost / book value", "$${money(a.cost)} / $${money(a.bookValue)}")
+                KeyValue("Location", "${a.location} · ward ${a.ward ?: "-"}"); KeyValue("Cost / book value", "USD ${money(a.cost)} / USD ${money(a.bookValue)}")
                 KeyValue("Custodian", a.custodianName); a.nextServiceDue?.let { KeyValue("Next service", prettyDate(it) + if (dueWithin(it, -1)) " – OVERDUE" else "") }
                 KeyValue("Status", a.statusLabel); Row { StatusChip(a.conditionLabel, if (a.condition == "BROKEN") "URGENT" else a.condition) }
                 a.localNote?.let { InfoBox(it) }
             }
             SectionCard("Maintenance & condition history") {
                 if (a.history.isEmpty()) Text("No history.", color = CrdcColors.Muted)
-                a.history.forEach { KeyValue("${prettyDate(it.date)} · ${it.condition}", "${it.workDone} ($${money(it.cost)})") }
+                a.history.forEach { KeyValue("${prettyDate(it.date)} · ${it.condition}", "${it.workDone} (USD ${money(it.cost)})") }
             }
             if (ctx.me.can("assets.manage", "assets.condition")) {
                 ActionPanel("Field condition report / repair", listOf(FieldSpec("condition", "Condition now", "choice", Choices.assetConditions, a.condition),

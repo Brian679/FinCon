@@ -54,7 +54,7 @@ fun ProjectsScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No projects.") }
             items(list.matching(listQuery), key = { it.id }) { p ->
-                RowCard(p.name, "${p.code} · ${p.categoryLabel} · Ward ${p.ward ?: "-"}\nBudget $${money(p.budget)} · ${p.funder.ifBlank { "Council" }}",
+                RowCard(p.name, "${p.code} · ${p.categoryLabel} · Ward ${p.ward ?: "-"}\nBudget USD ${money(p.budget)} · ${p.funder.ifBlank { "Council" }}",
                     "${p.progress}%", p.statusLabel, p.status) { ctx.go(Screen.ProjectDetail(p.id)) }
             }
         }

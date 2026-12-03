@@ -407,7 +407,7 @@ class Bill(SyncModel):
         ]
 
     def __str__(self):
-        return f"{self.number} {self.description} ${self.amount}"
+        return f"{self.number} {self.description} USD {self.amount}"
 
     @builtins.property
     def outstanding(self):
@@ -637,7 +637,7 @@ class Requisition(SyncModel):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.number} {self.get_department_display()} ${self.total}"
+        return f"{self.number} {self.get_department_display()} USD {self.total}"
 
     def save(self, *args, **kwargs):
         if not self.number:
@@ -944,7 +944,7 @@ class Offence(SyncModel):
         ordering = ["code"]
 
     def __str__(self):
-        return f"{self.code} – {self.name} (${self.default_fine})"
+        return f"{self.code} – {self.name} (USD {self.default_fine})"
 
 
 class Fine(SyncModel):

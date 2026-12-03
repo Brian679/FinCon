@@ -143,7 +143,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
             }
             SectionCard("Pending approval – Head of Department") {
                 if (waitingReqs.isEmpty() && waitingLeave.isEmpty() && toVerify.isEmpty()) Text("Nothing waiting.", color = CrdcColors.Muted)
-                waitingReqs.forEach { r -> RowCard("Requisition ${r.number}", "${r.requestedByName} · ${r.purpose}", "$${money(r.total)}") { ctx.go(Screen.RequisitionDetail(r.id)) } }
+                waitingReqs.forEach { r -> RowCard("Requisition ${r.number}", "${r.requestedByName} · ${r.purpose}", "USD ${money(r.total)}") { ctx.go(Screen.RequisitionDetail(r.id)) } }
                 waitingLeave.forEach { l -> RowCard("Leave: ${l.employeeName}", "${l.leaveTypeLabel} ${prettyDate(l.startDate)} – ${prettyDate(l.endDate)}", null, "Approve", "PENDING") { ctx.go(Screen.Approvals) } }
                 toVerify.forEach { a -> RowCard("Activity report: ${a.title}", "${a.officerName} · ${a.participants} participants") { ctx.go(Screen.ActivityDetail(a.id)) } }
             }
@@ -164,7 +164,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
                     val total = (b.revisedAmount ?: b.approvedAmount).toDoubleOrNull() ?: 0.0
                     val used = (b.actual.toDoubleOrNull() ?: 0.0) + (b.committed.toDoubleOrNull() ?: 0.0)
                     val pct = if (total > 0) (used / total * 100).toInt() else 0
-                    Text("${b.voteCode} ${b.description} – $pct% of $${money(total.toString())}", fontSize = 13.sp)
+                    Text("${b.voteCode} ${b.description} – $pct% of USD ${money(total.toString())}", fontSize = 13.sp)
                     Progress(pct)
                 }
             }
@@ -218,7 +218,7 @@ fun RequisitionsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No requisitions.") }
             items(list.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}" +
-                    "\n${r.statusLabel}", "$${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
+                    "\n${r.statusLabel}", "USD ${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
                     r.localNote) { ctx.go(Screen.RequisitionDetail(r.id)) }
             }
         }

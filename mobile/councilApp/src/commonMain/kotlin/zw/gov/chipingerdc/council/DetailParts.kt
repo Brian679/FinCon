@@ -208,7 +208,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
             when (part) {
                 "track" -> WhereNow(req.route, req.statusLabel, req.statusLabel)
                 "items" -> SectionCard("Items") {
-                    req.items.forEach { KeyValue("${it.quantity} × ${it.description}", "$${money(it.total)}") }
+                    req.items.forEach { KeyValue("${it.quantity} × ${it.description}", "USD ${money(it.total)}") }
                     KeyValue("Total", "USD ${money(req.total)}")
                 }
                 "decide" -> requisitionStage(ctx.me, req)?.let { stage ->

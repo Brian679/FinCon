@@ -90,7 +90,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("concession", "Concession / area"), RField("quota", "Quota (animals)", "int", required = true),
             RField("trophy_fee", "Standard trophy fee (USD)", "number"), RField("notes", "Notes")),
         line = { "${it.s("year")} ${it.s("species_label")} – ${it.s("concession").ifBlank { "ward " + ward(it) }}" to
-            "Quota ${it.s("quota")} · used ${it.s("used")} · left ${it.s("remaining")} · fee $${money(it.s("trophy_fee"))}" },
+            "Quota ${it.s("quota")} · used ${it.s("used")} · left ${it.s("remaining")} · fee USD ${money(it.s("trophy_fee"))}" },
         tone = { if (it.s("remaining") == "0") "WAITING" else "ACTIVE" }),
     RegisterSpec("trophy_hunts", Entities.TROPHY_HUNTS, "Trophy hunts (CAMPFIRE)", "hunt", listOf("hunts.view", "hunts.manage"), listOf("hunts.manage"),
         emptyList(),
@@ -541,7 +541,7 @@ fun NewFineScreen(ctx: Ctx) {
     var notes by remember { mutableStateOf("") }
     AppScreen("Issue a fine", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            Picker("Offence", offences.filter { it.s("is_active") == "true" }, offence, { "${it.s("code")} – ${it.s("name")} ($${money(it.s("default_fine"))})" },
+            Picker("Offence", offences.filter { it.s("is_active") == "true" }, offence, { "${it.s("code")} – ${it.s("name")} (USD ${money(it.s("default_fine"))})" },
                 { offence = it; amount = it.s("default_fine") })
             Field("Offender (person or business) *", name, { name = it }); Field("National ID / company reg.", nid, { nid = it })
             Field("Phone (the fine is sent by SMS)", phone, { phone = it }); Field("Vehicle registration", reg, { reg = it })
@@ -574,7 +574,7 @@ fun CampfireSummary(ctx: Ctx) {
     val paid = live.filter { it.s("status") == "PAID" }
     fun sum(l: List<JsonObject>, k: String) = l.sumOf { it.s(k).toDoubleOrNull() ?: 0.0 }.toString()
     Row {
-        Kpi("Trophy fees billed", "$${money(sum(live, "trophy_fee"))}", "${live.size} hunt(s)", modifier = androidx.compose.ui.Modifier.weight(1f))
-        Kpi("Ward share (paid)", "$${money(sum(paid, "community_share"))}", "${paid.size} paid", CrdcColors.Success, androidx.compose.ui.Modifier.weight(1f))
+        Kpi("Trophy fees billed", "USD ${money(sum(live, "trophy_fee"))}", "${live.size} hunt(s)", modifier = androidx.compose.ui.Modifier.weight(1f))
+        Kpi("Ward share (paid)", "USD ${money(sum(paid, "community_share"))}", "${paid.size} paid", CrdcColors.Success, androidx.compose.ui.Modifier.weight(1f))
     }
 }

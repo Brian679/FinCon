@@ -9,5 +9,5 @@
 <td><div class="progress" style="height:8px"><div class="progress-bar {% if r.pct > 100 %}bg-danger{% elif r.pct > 85 %}bg-warning{% else %}bg-success{% endif %}" style="width: {% if r.pct > 100 %}100{% else %}{{ r.pct }}{% endif %}%"></div></div><small>{{ r.pct }}%</small></td></tr>
 {% empty %}<tr><td colspan="9" class="text-muted p-3">No budget lines for {{ year }}.</td></tr>{% endfor %}
 </table></div></div>
-<div class="row g-3 mt-1">{% for kind, t in totals.items %}<div class="col-md-4"><div class="card shadow-sm"><div class="card-body small"><strong>{{ kind|title }}</strong><br>Budget ${{ t.0|floatformat:2|intcomma }} · Actual ${{ t.1|floatformat:2|intcomma }} · Committed ${{ t.2|floatformat:2|intcomma }}</div></div></div>{% endfor %}</div>
+<div class="row g-3 mt-1">{% for kind, t in totals.items %}<div class="col-md-4"><div class="card shadow-sm"><div class="card-body small"><strong>{{ kind|title }}</strong><br>Budget USD {{ t.0|floatformat:2|intcomma }} · Actual USD {{ t.1|floatformat:2|intcomma }} · Committed USD {{ t.2|floatformat:2|intcomma }}</div></div></div>{% endfor %}</div>
 {% endblock %}

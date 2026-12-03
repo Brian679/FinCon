@@ -182,7 +182,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Kpi("Paid up", rows.count { it.ok }.toString(), "of ${rows.size} stands", CrdcColors.Success, Modifier.weight(1f))
-                    Kpi("Not paid up", rows.count { !it.ok }.toString(), "$${money(rows.sumOf { it.total }.toString())}", CrdcColors.Danger, Modifier.weight(1f))
+                    Kpi("Not paid up", rows.count { !it.ok }.toString(), "USD ${money(rows.sumOf { it.total }.toString())}", CrdcColors.Danger, Modifier.weight(1f))
                     Kpi("Not on app", rows.count { !it.property.registered }.toString(), null, CrdcColors.Blue, Modifier.weight(1f))
                 }
             }
@@ -204,13 +204,13 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                             buildString {
                                 if (p.businessTypeName.isNotBlank()) append("${p.businessTypeName}\n")
                                 append("${p.accountName} (${p.accountNumber}) ${p.accountPhone}")
-                                if (r.rates > 0) append("\nRates $${money(r.rates.toString())}")
-                                if (r.levies > 0) append(" · Levies $${money(r.levies.toString())}")
-                                if (r.rent > 0) append(" · Rent $${money(r.rent.toString())}")
+                                if (r.rates > 0) append("\nRates USD ${money(r.rates.toString())}")
+                                if (r.levies > 0) append(" · Levies USD ${money(r.levies.toString())}")
+                                if (r.rent > 0) append(" · Rent USD ${money(r.rent.toString())}")
                                 licenceWords[r.licence]?.takeIf { it.isNotBlank() }?.let { append("\n$it") }
                                 if (!p.registered) append(" · not on app")
                             },
-                            if (r.total > 0.005) "$${money(r.total.toString())}" else null,
+                            if (r.total > 0.005) "USD ${money(r.total.toString())}" else null,
                             when { r.ok -> "PAID UP"; r.total > 0.005 -> "OWING"; else -> "NO VALID LICENCE" }, if (r.ok) "PAID" else "URGENT",
                         ) { ctx.go(Screen.AccountDetail(p.account)) }
                     }
@@ -311,7 +311,7 @@ fun LeasesScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No leases.") }
             items(list.matching(listQuery), key = { it.id }) { l ->
                 RowCard(l.premisesName, "${l.number} · ${l.lesseeName} · ${l.purpose}\n${prettyDate(l.startDate)} – ${prettyDate(l.endDate)}",
-                    "$${money(l.monthlyRent)}/m", l.statusLabel, l.status)
+                    "USD ${money(l.monthlyRent)}/m", l.statusLabel, l.status)
             }
         }
     }

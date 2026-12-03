@@ -505,7 +505,7 @@ def decide_licence(user, lic, approve: bool, reason="", fee=None):
     _maybe_issue_licences(lic.account)
     lic.refresh_from_db()
     if lic.status == Licence.Status.APPROVED:
-        notify(client_people(lic.account, lic.applicant), f"Licence approved - please pay ${lic.fee}",
+        notify(client_people(lic.account, lic.applicant), f"Licence approved - please pay USD {lic.fee}",
                f"{lic.business_name}. Pay bill {lic.bill.number if lic.bill else ''} in the app or at the council offices to receive your licence.")
     return lic
 
@@ -586,7 +586,7 @@ def _requisition_to_next(req, status, actor):
     req.status = status
     req.save()
     if status in STAGES:
-        notify(_requisition_people(req, status), f"Requisition {req.number} (${req.total}) awaits your approval – {STAGES[status][2]}",
+        notify(_requisition_people(req, status), f"Requisition {req.number} (USD {req.total}) awaits your approval – {STAGES[status][2]}",
                req.purpose[:120])
     return req
 
@@ -640,7 +640,7 @@ def decide_requisition(user, req, approve: bool, comment=""):
     if req.status == Requisition.Status.AUTHORISED and req.budget_line_id:
         available = req.budget_line.available()
         if req.total > available:
-            raise ValidationError(f"Insufficient budget on {req.budget_line.vote_code}: available ${available}, requested ${req.total}.")
+            raise ValidationError(f"Insufficient budget on {req.budget_line.vote_code}: available USD {available}, requested USD {req.total}.")
     _record(req, label, "APPROVED", user, comment)
     _requisition_to_next(req, next_status, user)
     if req.is_ready_for_order:
@@ -806,7 +806,7 @@ def decide_voucher(user, voucher, approve: bool, comment=""):
         # Funds check excludes this voucher's own commitment.
         available = voucher.budget_line.available() + voucher.base_amount
         if voucher.base_amount > available:
-            raise ValidationError(f"Insufficient budget on {voucher.budget_line.vote_code}: available ${available}.")
+            raise ValidationError(f"Insufficient budget on {voucher.budget_line.vote_code}: available USD {available}.")
     voucher.status = next_status
     voucher.save()
     _record(voucher, label, "APPROVED", user, comment)
@@ -928,7 +928,7 @@ def run_levy_billing(user, revenue_head, year: int, *, area=None, land_use=None,
         charge, what = amount, f"{revenue_head.name} {year} – {prop}"
         if revenue_head.per_hectare:
             charge = q2(amount * prop.hectares)
-            what = f"{revenue_head.name} {year} – {prop} ({prop.hectares.normalize():f} ha × ${amount:,.2f})"
+            what = f"{revenue_head.name} {year} – {prop} ({prop.hectares.normalize():f} ha × USD {amount:,.2f})"
         Bill.objects.create(account=prop.account, property=prop, revenue_head=revenue_head, period=period, amount=charge, brought_forward=forward,
                             description=what, due_date=date(year, 3, 31) if date(year, 3, 31) > timezone.localdate() else timezone.localdate() + timezone.timedelta(days=30),
                             created_by=user)

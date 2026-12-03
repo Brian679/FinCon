@@ -291,8 +291,8 @@ fun LicencesScreen(ctx: CCtx) {
                         l.stillToPay.forEach { KeyValue("${it.label} to pay", "USD ${money(it.amount)}") }
                         val feeOwed = l.stillToPay.any { it.label == "Licence fee" }
                         val total = l.stillToPay.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
-                        if (feeOwed && l.bill != null) PrimaryButton("Pay licence fee $${money(l.fee)}", onClick = { l.bill?.let { ctx.go(CScreen.PayBills(listOf(it))) } })
-                        else if (total > 0) PrimaryButton("Pay what is owing $${money(total.toString())}", onClick = { ctx.go(CScreen.Accounts) })
+                        if (feeOwed && l.bill != null) PrimaryButton("Pay licence fee USD ${money(l.fee)}", onClick = { l.bill?.let { ctx.go(CScreen.PayBills(listOf(it))) } })
+                        else if (total > 0) PrimaryButton("Pay what is owing USD ${money(total.toString())}", onClick = { ctx.go(CScreen.Accounts) })
                     }
                 }
             }

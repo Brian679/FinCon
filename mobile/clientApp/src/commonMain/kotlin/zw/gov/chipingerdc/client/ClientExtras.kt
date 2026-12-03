@@ -69,7 +69,7 @@ fun FinesScreen(ctx: CCtx) {
                     KeyValue("Amount", "USD ${money(f.s("amount"))}")
                     Row { StatusChip(f.s("status_label"), when (f.s("status")) { "ISSUED" -> "UNPAID"; "COURT" -> "URGENT"; else -> f.s("status") }) }
                     if (f.s("status") == "ISSUED" && f.s("bill").isNotBlank())
-                        PrimaryButton("Pay fine $${money(f.s("amount"))}", onClick = { ctx.go(CScreen.PayBills(listOf(f.s("bill")))) })
+                        PrimaryButton("Pay fine USD ${money(f.s("amount"))}", onClick = { ctx.go(CScreen.PayBills(listOf(f.s("bill")))) })
                 }
             }
         }
@@ -142,7 +142,7 @@ fun PermitsScreen(ctx: CCtx) {
                     p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
                     when (p.s("status")) {
                         "APPROVED" -> if (p.s("bill").isNotBlank())
-                            PrimaryButton("Pay $${money(p.s("fee"))}", onClick = { ctx.go(CScreen.PayBills(listOf(p.s("bill")))) })
+                            PrimaryButton("Pay USD ${money(p.s("fee"))}", onClick = { ctx.go(CScreen.PayBills(listOf(p.s("bill")))) })
                     }
                 }
             }

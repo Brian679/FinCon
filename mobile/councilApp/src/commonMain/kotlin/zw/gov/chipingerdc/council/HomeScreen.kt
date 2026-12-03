@@ -48,6 +48,7 @@ import zw.gov.chipingerdc.shared.ui.SectionCard
 import zw.gov.chipingerdc.shared.ui.PrimaryButton
 import zw.gov.chipingerdc.shared.ui.isPast
 import zw.gov.chipingerdc.shared.ui.money
+import zw.gov.chipingerdc.shared.ui.moneyTotals
 
 /** Lets tooling (e.g. the screenshot harness) read the menu as shown to the signed-in user. Unused in the app. */
 var menuListener: ((List<Pair<String, List<Pair<String, Screen>>>>) -> Unit)? = null
@@ -297,11 +298,9 @@ fun HomeScreen(ctx: Ctx) {
             val figures = buildList<@Composable (Modifier) -> Unit> {
                 if (me.can("finance.view_all")) add { m ->
                     val all = receipts.filter { it.createdAt.startsWith(today) && it.status != "VOIDED" }
-                    val usd = all.filter { it.currency == "USD" }.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
-                    Kpi("Council collected today", "$${money(usd.toString())}", "${all.size} receipt(s)", CrdcColors.Success, m) { ctx.go(Screen.Receipts) }
+                    Kpi("Council collected today", moneyTotals(all, { it.currency }) { it.amount.toDoubleOrNull() ?: 0.0 }, "${all.size} receipt(s)", CrdcColors.Success, m) { ctx.go(Screen.Receipts) }
                 } else if (me.can("receipt.create")) add { m ->
-                    val usd = myToday.filter { it.currency == "USD" }.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
-                    Kpi("My collections today", "$${money(usd.toString())}", "${myToday.size} receipt(s)", modifier = m) { ctx.go(Screen.Receipts) }
+                    Kpi("My collections today", moneyTotals(myToday, { it.currency }) { it.amount.toDoubleOrNull() ?: 0.0 }, "${myToday.size} receipt(s)", modifier = m) { ctx.go(Screen.Receipts) }
                 }
                 if (me.can("growth.manage")) add { m ->
                     val waiting = stands.filter { it.status in listOf("RECEIVED", "SHORTLISTED") }

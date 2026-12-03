@@ -16,7 +16,7 @@
 {% endfor %}
 </fieldset>
 {% endfor %}
-<div class="module"><h2>What you need – lines (e.g. "Subsistence – 3 days × $30", "Accommodation – 2 nights × $60", "Toner × 3")</h2>
+<div class="module"><h2>What you need – lines (e.g. "Subsistence – 3 days × USD 30", "Accommodation – 2 nights × USD 60", "Toner × 3")</h2>
 {{ formset.management_form }}
 {% for e in formset.non_form_errors %}<p class="errornote">{{ e }}</p>{% endfor %}
 <table class="w-100"><thead><tr><th>Description</th><th style="width:110px">Qty / days</th><th style="width:150px">Rate / unit cost</th><th style="width:70px">Remove</th></tr></thead>

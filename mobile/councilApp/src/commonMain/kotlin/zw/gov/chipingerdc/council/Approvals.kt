@@ -12,6 +12,7 @@ import zw.gov.chipingerdc.shared.model.Me
 import zw.gov.chipingerdc.shared.model.Receipt
 import zw.gov.chipingerdc.shared.model.Requisition
 import zw.gov.chipingerdc.shared.model.Voucher
+import zw.gov.chipingerdc.shared.ui.money
 
 data class Approval(val kind: String, val ref: String, val text: String, val stage: String, val screen: Screen?, val leave: LeaveRequest? = null, val receipt: Receipt? = null)
 
@@ -56,7 +57,7 @@ fun rememberApprovals(ctx: Ctx): List<Approval> {
     val funds by sdk.observe(Entities.FUNDS_REQUESTS, FundsRequest.serializer()).collectAsState(initial = emptyList())
     return buildList {
         addAll(fundsApprovals(me, funds))
-        reqs.forEach { r -> requisitionStage(me, r)?.let { add(Approval("Requisition", r.number, "${r.departmentLabel} · $${r.total}", it, Screen.RequisitionDetail(r.id))) } }
+        reqs.forEach { r -> requisitionStage(me, r)?.let { add(Approval("Requisition", r.number, "${r.departmentLabel} · USD ${money(r.total)}", it, Screen.RequisitionDetail(r.id))) } }
         vouchers.forEach { v -> voucherStage(me, v)?.let { add(Approval("Payment voucher", v.number, "${v.payeeName} · ${v.currency} ${v.amount}", it, Screen.VoucherDetail(v.id))) } }
         licences.forEach { l -> licenceStage(me, l)?.let { add(Approval("Licence", l.number, l.businessName, it, Screen.LicenceDetail(l.id))) } }
         leave.filter { it.status == "PENDING" && it.employee != me.id && it.localNote == null && me.id in it.approvers }

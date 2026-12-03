@@ -541,7 +541,7 @@ class AssetDetail(ActionDetail):
             "buttons": [("report", "Save", "primary")]}]
 
     def sections(self, a):
-        return [{"title": "Maintenance & condition history", "rows": [(f"{m.date} – {m.get_condition_after_display()}", f"{m.work_done} (${m.cost}, {m.performed_by})")
+        return [{"title": "Maintenance & condition history", "rows": [(f"{m.date} – {m.get_condition_after_display()}", f"{m.work_done} (USD {m.cost}, {m.performed_by})")
                                                                        for m in a.maintenance.alive()]}]
 
 

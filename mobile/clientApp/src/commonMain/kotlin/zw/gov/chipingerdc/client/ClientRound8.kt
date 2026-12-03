@@ -156,9 +156,9 @@ fun AccountsScreen(ctx: CCtx) {
             items(places.matching(listQuery), key = { it.key }) { p ->
                 SectionCard(p.title) {
                     p.bills.sortedBy { it.dueDate }.forEach { b ->
-                        RowCard(billLabel(b, fines), null, "$${money(b.outstanding)}", null, null) { ctx.go(CScreen.PayBills(listOf(b.id))) }
+                        RowCard(billLabel(b, fines), null, "USD ${money(b.outstanding)}", null, null) { ctx.go(CScreen.PayBills(listOf(b.id))) }
                     }
-                    if (p.bills.size > 1) PrimaryButton("Pay $${money(p.total.toString())}", onClick = { ctx.go(CScreen.PayBills(p.bills.map { it.id })) })
+                    if (p.bills.size > 1) PrimaryButton("Pay USD ${money(p.total.toString())}", onClick = { ctx.go(CScreen.PayBills(p.bills.map { it.id })) })
                 }
             }
         }
@@ -331,12 +331,12 @@ fun StandsScreen(ctx: CCtx) {
                     Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
                     when (s.status) {
                         "FEE_DUE" -> if (s.feeBill != null && !paid(s.feeBill))
-                            PrimaryButton("Pay $${money(s.fee ?: "0")} and submit", onClick = { ctx.go(CScreen.PayBills(listOf(s.feeBill))) })
+                            PrimaryButton("Pay USD ${money(s.fee ?: "0")} and submit", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(s.feeBill))) })
                         "RECEIVED", "SHORTLISTED" -> s.waitingPosition?.let { KeyValue("Waiting list", "No. $it") }
                         "APPROVED" -> {
                             KeyValue("Stand reserved", s.allocatedStand)
                             if (s.depositBill != null && !(s.depositPaid || paid(s.depositBill)))
-                                PrimaryButton("Pay for the stand $${money(s.deposit ?: "0")}", onClick = { ctx.go(CScreen.PayBills(listOf(s.depositBill))) })
+                                PrimaryButton("Pay for the stand USD ${money(s.deposit ?: "0")}", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(s.depositBill))) })
                         }
                         "ALLOCATED" -> KeyValue("Stand number", s.allocatedStand)
                     }
@@ -410,7 +410,7 @@ fun PlansScreen(ctx: CCtx) {
                     Row { StatusChip(p.statusLabel.ifBlank { "Waiting to send" }, p.status) }
                     KeyValue("Plan file", p.drawingName.ifBlank { "Not attached" })
                     if (p.decisionNotes.isNotBlank()) KeyValue("Council decision", p.decisionNotes)
-                    if (p.bill != null && p.billStatus != "PAID") PrimaryButton("Pay plan fee $${money(p.fee)}", onClick = { ctx.go(CScreen.PayBills(listOf(p.bill!!))) })
+                    if (p.bill != null && p.billStatus != "PAID") PrimaryButton("Pay plan fee USD ${money(p.fee)}", onClick = { ctx.go(CScreen.PayBills(listOf(p.bill!!))) })
                     if (p.drawingName.isBlank() && p.reference != "(sending)") SecondaryButton("Attach plan file", { target = p.id; pick() })
                 }
             }

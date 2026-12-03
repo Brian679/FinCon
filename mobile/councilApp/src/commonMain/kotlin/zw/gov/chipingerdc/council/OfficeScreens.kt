@@ -246,7 +246,7 @@ fun OrdersScreen(ctx: Ctx) {
             if (ready.isNotEmpty() && ctx.me.can("procurement.order")) {
                 item { Text("  Approved requisitions waiting for an order", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
                 items(ready.matching(listQuery), key = { "r" + it.id }) { r ->
-                    RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel}", "$${money(r.total)}", "Issue order", "APPROVED") { ctx.go(Screen.RequisitionDetail(r.id)) }
+                    RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel}", "USD ${money(r.total)}", "Issue order", "APPROVED") { ctx.go(Screen.RequisitionDetail(r.id)) }
                 }
             }
             item { Text("  Orders", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
@@ -452,10 +452,10 @@ fun FinanceReportScreen(ctx: Ctx) {
         SecondaryButton("Show period", { path = "reports/finance/?from=$from&to=$to" })
         Text("${d.str("from")} to ${d.str("to")}", fontSize = 13.sp, color = CrdcColors.Muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kpi("Income", "$${money(d.str("income"))}", "${d.str("receipts")} receipts", CrdcColors.Success, Modifier.weight(1f))
-            Kpi("Expenditure", "$${money(d.str("expenditure"))}", "${d.str("payments")} payments", CrdcColors.Danger, Modifier.weight(1f))
+            Kpi("Income", "USD ${money(d.str("income"))}", "${d.str("receipts")} receipts", CrdcColors.Success, Modifier.weight(1f))
+            Kpi("Expenditure", "USD ${money(d.str("expenditure"))}", "${d.str("payments")} payments", CrdcColors.Danger, Modifier.weight(1f))
         }
-        Kpi("Net", "$${money(d.str("net"))}", "income less expenditure (USD)", CrdcColors.Blue, Modifier.fillMaxWidth())
+        Kpi("Net", "USD ${money(d.str("net"))}", "income less expenditure (USD)", CrdcColors.Blue, Modifier.fillMaxWidth())
         AmountTable("Income by revenue head", d.rows("by_head"))
         AmountTable("Income by channel", d.rows("by_channel"))
         AmountTable("Expenditure by category", d.rows("by_category"))
@@ -468,11 +468,11 @@ fun FinanceReportScreen(ctx: Ctx) {
 fun ExecutiveScreen(ctx: Ctx) {
     OnlineScreen(ctx, "Executive overview", "reports/executive/") { d ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kpi("Collected today", "$${money(d.str("collected_today"))}", null, CrdcColors.Success, Modifier.weight(1f))
-            Kpi("This month", "$${money(d.str("collected_month"))}", "paid out $${money(d.str("paid_out_month"))}", CrdcColors.Green, Modifier.weight(1f))
+            Kpi("Collected today", "USD ${money(d.str("collected_today"))}", null, CrdcColors.Success, Modifier.weight(1f))
+            Kpi("This month", "USD ${money(d.str("collected_month"))}", "paid out USD ${money(d.str("paid_out_month"))}", CrdcColors.Green, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Kpi("Debtors", "$${money(d.str("debtors"))}", "${d.str("overdue_bills")} overdue bills", CrdcColors.Danger, Modifier.weight(1f))
+            Kpi("Debtors", "USD ${money(d.str("debtors"))}", "${d.str("overdue_bills")} overdue bills", CrdcColors.Danger, Modifier.weight(1f))
         }
         SectionCard("Service standards – last 90 days") {
             d.rows("charter").forEach { r ->

@@ -57,7 +57,7 @@ def pending_approvals(user):
     for r in open_reqs.select_related("requested_by")[:200]:
         stage = services.requisition_next_action(user, r)
         if stage and r.requested_by_id != user.pk:
-            items.append({"kind": "Requisition", "ref": r.number, "text": f"{r.get_department_display()} – ${r.total}", "stage": stage, "url": f"/staff/finance/requisitions/{r.pk}/"})
+            items.append({"kind": "Requisition", "ref": r.number, "text": f"{r.get_department_display()} – USD {r.total}", "stage": stage, "url": f"/staff/finance/requisitions/{r.pk}/"})
     for v in PaymentVoucher.objects.alive().filter(status__in=[PaymentVoucher.Status.PREPARED, PaymentVoucher.Status.CHECKED, PaymentVoucher.Status.APPROVED])[:200]:
         stage = services.voucher_next_action(user, v)
         if stage and v.prepared_by_id != user.pk:

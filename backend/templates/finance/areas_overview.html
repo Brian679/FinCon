@@ -13,9 +13,9 @@ counter, by a collector on the council app, or by the owner on the client app. S
   <div class="col-6 col-lg-2"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Business centres</div><div class="value">{{ rows|length }}</div><div class="small">{{ total.shops }} shops / stands</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid up</div><div class="value text-success">{{ total.paid }}</div><div class="small">{{ total.pct }}% of shops</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Not paid up</div><div class="value">{{ total.owing }}</div><div class="small">owe money or no valid licence</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Amount owed</div><div class="value">${{ total.owed|floatformat:2|intcomma }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Amount owed</div><div class="value">USD {{ total.owed|floatformat:2|intcomma }}</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi warn shadow-sm"><div class="card-body"><div class="small text-muted">No valid licence</div><div class="value">{{ total.no_licence }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid this year</div><div class="value">${{ total.collected|floatformat:2|intcomma }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid this year</div><div class="value">USD {{ total.collected|floatformat:2|intcomma }}</div></div></div></div>
 </div>
 <div class="module" id="changelist">
  <div class="changelist-form-container">

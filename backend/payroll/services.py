@@ -167,7 +167,14 @@ def period_summary(year, month):
     qs = Payslip.objects.alive().filter(year=year, month=month).exclude(status=Payslip.Status.CANCELLED)
     agg = qs.aggregate(gross=Sum("gross"), net=Sum("net"), paid=Sum("amount_paid"), paye=Sum("paye"), nssa=Sum("nssa"), pension=Sum("pension"))
     owed = sum((s.balance for s in qs), Decimal("0.00"))
-    return {"count": qs.count(), "drafts": qs.filter(status=Payslip.Status.DRAFT).count(), "owed": owed,
+    # Payslips are paid in USD or ZWG: totals are shown per currency, never added together.
+    text = {}
+    for key, value in (("gross", lambda s: s.gross), ("net", lambda s: s.net), ("paid", lambda s: s.amount_paid), ("owed", lambda s: s.balance)):
+        per = {}
+        for slip in qs:
+            per[slip.currency] = per.get(slip.currency, Decimal("0.00")) + (value(slip) or Decimal("0.00"))
+        text[key] = " + ".join(f"{c} {v:,.2f}" for c, v in sorted(per.items(), key=lambda x: x[0] != "USD")) or "USD 0.00"
+    return {"count": qs.count(), "drafts": qs.filter(status=Payslip.Status.DRAFT).count(), "owed": owed, "text": text,
             **{k: (v or Decimal("0.00")) for k, v in agg.items()}}
 
 

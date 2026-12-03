@@ -251,7 +251,7 @@ def decide(user, req, decision, comment=""):
         if req.status == S.PENDING_TREASURER and req.budget_line_id and req.requires_payment:
             available = req.budget_line.available()
             if req.total > available:
-                raise ValidationError(f"Insufficient budget on vote {req.budget_line.vote_code}: available ${available:,.2f}.")
+                raise ValidationError(f"Insufficient budget on vote {req.budget_line.vote_code}: available USD {available:,.2f}.")
         _record(req, label, "APPROVED", user, comment, AuditLog.Action.APPROVE)
         return _advance(req, user)
     if not comment.strip():

@@ -89,7 +89,7 @@ fun buildPlaces(accounts: List<ClientAccount>, props: List<Property>, rented: Li
             "Stand ${t.standNumber} · ${t.areaName.ifBlank { t.location }} · ${t.tenantAccountNumber}", take { it.property == t.property && it.account == t.tenant })
     }
     leases.forEach { l ->
-        out += Place("l" + l.id, "LEASE", "Lease: ${l.premisesName}", "${l.number} · $${money(l.monthlyRent)} a month",
+        out += Place("l" + l.id, "LEASE", "Lease: ${l.premisesName}", "${l.number} · USD ${money(l.monthlyRent)} a month",
             take { it.property == l.premises && it.account == l.lessee })
     }
     val fineList = due.filter { it.id in fineBills }
@@ -160,7 +160,7 @@ fun PayBillsScreen(ctx: CCtx, ids: List<String>) {
                             val where = b.description.substringAfter(" – ", "").ifBlank { b.description.substringAfter(" - ", "") }
                             if (where.isNotBlank()) Text(where, fontSize = 12.sp, color = CrdcColors.Muted)
                         }
-                        Text("$${money(b.outstanding)}", fontWeight = FontWeight.SemiBold)
+                        Text("USD ${money(b.outstanding)}", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -198,7 +198,7 @@ fun StatementsScreen(ctx: CCtx) {
         ListScreen {
             if (accounts.isEmpty()) item { Empty("No council account linked yet.") }
             items(accounts, key = { it.id }) { a ->
-                RowCard(a.name, a.accountNumber, if (a.balance.num() > 0) "$${money(a.balance)}" else "Paid up", a.statusLabel, a.status) {
+                RowCard(a.name, a.accountNumber, if (a.balance.num() > 0) "USD ${money(a.balance)}" else "Paid up", a.statusLabel, a.status) {
                     ctx.go(CScreen.Account(a.id))
                 }
             }
@@ -227,13 +227,13 @@ fun AccountScreen(ctx: CCtx, id: String) {
                 KeyValue("Balance", "USD ${money(acc.balance)}")
                 props.filter { it.account == acc.id }.forEach { KeyValue("Stand ${it.standNumber}", it.businessName.ifBlank { it.areaName.ifBlank { it.location } }) }
             }
-            if (unpaid.isNotEmpty()) PrimaryButton("Pay $${money(unpaid.sumOf { it.outstanding.num() }.toString())}", onClick = { ctx.go(CScreen.PayBills(unpaid.map { it.id })) })
+            if (unpaid.isNotEmpty()) PrimaryButton("Pay USD ${money(unpaid.sumOf { it.outstanding.num() }.toString())}", onClick = { ctx.go(CScreen.PayBills(unpaid.map { it.id })) })
             SectionCard("Statement") {
                 var running = 0.0
                 if (lines.isEmpty()) Text("Nothing yet.", color = CrdcColors.Muted)
                 lines.forEach { (date, what, amt) ->
                     running += amt
-                    RowCard(what, prettyDate(date), (if (amt < 0) "–" else "") + "$${money(kotlin.math.abs(amt).toString())}", "Bal. $${money(running.toString())}",
+                    RowCard(what, prettyDate(date), (if (amt < 0) "–" else "") + "USD ${money(kotlin.math.abs(amt).toString())}", "Bal. USD ${money(running.toString())}",
                         if (amt < 0) "PAID" else "WAITING")
                 }
             }

@@ -13,7 +13,7 @@
   <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Stands / shops</div><div class="value">{{ summary.stands }}</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Fully paid up</div><div class="value text-success">{{ summary.paid }}</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Not paid up</div><div class="value">{{ summary.owing }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Amount owed</div><div class="value">${{ summary.amount|floatformat:2|intcomma }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Amount owed</div><div class="value">USD {{ summary.amount|floatformat:2|intcomma }}</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi warn shadow-sm"><div class="card-body"><div class="small text-muted">No valid licence</div><div class="value">{{ summary.no_licence }}</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Not on the app yet</div><div class="value">{{ summary.unregistered }}</div></div></div></div>
 </div>
@@ -24,7 +24,7 @@
 {% if section %}<tr><td colspan="6"><a href="?">Show every section</a></td></tr>{% endif %}</table></div></div>{% endif %}
 <form method="get" class="row g-2 mb-2 no-print">{% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}{% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
   <div class="col-12 col-md-6"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search stand, shop, owner, account or phone" aria-label="Search"></div>
-  <div class="col-8 col-md-4"><select class="form-select" name="type" aria-label="Business type"><option value="">Every type of business</option>{% for t in types %}<option value="{{ t.pk }}"{% if btype == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} – licence ${{ t.licence_fee|floatformat:0 }} a half-year</option>{% endfor %}</select></div>
+  <div class="col-8 col-md-4"><select class="form-select" name="type" aria-label="Business type"><option value="">Every type of business</option>{% for t in types %}<option value="{{ t.pk }}"{% if btype == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} – licence USD {{ t.licence_fee|floatformat:0 }} a half-year</option>{% endfor %}</select></div>
   <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Search</button></div>
 </form>
 <div class="btn-group mb-3 no-print">
@@ -46,7 +46,7 @@
 <td class="text-end" data-x="hide-sm">{% if r.owing.rent %}{{ r.owing.rent|floatformat:2 }}{% else %}–{% endif %}</td>
 <td data-x="hide-sm">{% if r.licence == 'VALID' %}<span class="badge text-bg-success">Valid</span>{% elif r.licence == 'UNPAID' %}<span class="badge text-bg-warning">Fee unpaid</span>{% elif r.licence == 'PROCESSING' %}<span class="badge text-bg-info">Processing</span>{% elif r.licence == 'N/A' %}<span class="text-muted small">n/a</span>{% else %}<span class="badge text-bg-danger">{% if r.licence == 'EXPIRED' %}Expired{% else %}None{% endif %}</span>{% endif %}</td>
 <td data-x="hide-sm">{% if r.registered %}<img src="/static/admin/img/icon-yes.svg" alt="Yes">{% else %}<span class="text-muted">—</span>{% endif %}</td>
-<td>{% if r.ok %}<span class="badge text-bg-success">PAID UP</span>{% elif r.total > 0 %}<span class="badge text-bg-danger">OWING ${{ r.total|floatformat:2 }}</span>{% if can_receipt %}<div class="no-print mt-1"><a class="small" href="{% url 'finance:receipt_new' %}?account={{ r.account.pk }}{% if r.first_bill %}&bill={{ r.first_bill.pk }}{% endif %}">&#10010; Record payment</a></div>{% endif %}{% else %}<span class="badge text-bg-warning">NO VALID LICENCE</span>{% endif %}</td>
+<td>{% if r.ok %}<span class="badge text-bg-success">PAID UP</span>{% elif r.total > 0 %}<span class="badge text-bg-danger">OWING USD {{ r.total|floatformat:2 }}</span>{% if can_receipt %}<div class="no-print mt-1"><a class="small" href="{% url 'finance:receipt_new' %}?account={{ r.account.pk }}{% if r.first_bill %}&bill={{ r.first_bill.pk }}{% endif %}">&#10010; Record payment</a></div>{% endif %}{% else %}<span class="badge text-bg-warning">NO VALID LICENCE</span>{% endif %}</td>
 </tr>{% empty %}<tr><td colspan="12" class="text-muted p-3">No stands registered here yet. Use <a href="{% url 'finance:register_import' %}">Import stands & shops</a> or add properties on client accounts.</td></tr>{% endfor %}
 </table></div></div>
 {% if 'reminders.send' in user.capabilities %}

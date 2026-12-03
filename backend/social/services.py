@@ -97,7 +97,7 @@ def decide_permit(user, permit, action, note="", unit_fee=None):
             permit.save()     # recalculates the fee
         permit.bill = Bill.objects.create(account=permit.holder, revenue_head=_head("NAT-RES"), amount=permit.fee, created_by=user,
                                           description=f"{permit.get_permit_type_display()} permit {permit.reference}: "
-                                                      f"{permit.quantity_allowed:g} {permit.get_unit_display()} × ${permit.unit_fee}",
+                                                      f"{permit.quantity_allowed:g} {permit.get_unit_display()} × USD {permit.unit_fee}",
                                           due_date=timezone.localdate() + timezone.timedelta(days=14))
         permit.status = ResourcePermit.Status.APPROVED
         permit.holder.recalculate()
