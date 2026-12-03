@@ -59,7 +59,7 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
                     error = null
                     scope.launch {
                         runCatching { sdk.login(server, username, password) }
-                            .onFailure { error = loginError(it, sdk.session.baseUrl) }
+                            .onFailure { error = loginError(it) }
                         busy = false
                     }
                 })
@@ -73,15 +73,9 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
     }
 }
 
-/** Plain answers: wrong details, server trouble, an unreadable reply, or the server could not be reached (no internet connection). */
-internal fun loginError(e: Throwable, server: String = ""): String {
-    val host = server.substringAfter("://").substringBefore('/')
-    return when {
-        e is zw.gov.chipingerdc.shared.api.ApiException && e.status in 400..499 -> "Invalid credentials."
-        e is zw.gov.chipingerdc.shared.api.ApiException -> "The council server is not responding. Try again later."
-        e is kotlinx.serialization.SerializationException || e is io.ktor.serialization.ContentConvertException ||
-            e is io.ktor.client.call.NoTransformationFoundException ->
-            "The server at $host sent a reply the app does not understand. Check that the server is set up correctly."
-        else -> "No internet connection."
-    }
+/** Two plain answers: the details were wrong, or the server could not be reached. */
+internal fun loginError(e: Throwable): String = when {
+    e is zw.gov.chipingerdc.shared.api.ApiException && e.status in 400..499 -> "Invalid credentials."
+    e is zw.gov.chipingerdc.shared.api.ApiException -> "The council server is not responding. Try again later."
+    else -> "No internet connection."
 }
