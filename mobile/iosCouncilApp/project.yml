@@ -20,6 +20,7 @@ targets:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [fetch]
         NSCameraUsageDescription: "Photograph letters, invoices and delivery notes to attach them."
+        NSLocationWhenInUseUsageDescription: "Record the GPS position of stands, boreholes, roads and other council places."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: zw.gov.chipingerdc.council

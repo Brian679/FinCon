@@ -75,8 +75,10 @@ def resolve(obj, accessor):
 class BootstrapFormMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
+        for name, field in self.fields.items():
             w = field.widget
+            if name == "gps":
+                w.attrs.update({"data-gps": "1", "placeholder": "-20.188300, 32.623600", "autocomplete": "off"})
             if isinstance(w, (forms.CheckboxInput,)):
                 w.attrs.setdefault("class", "form-check-input")
             elif isinstance(w, (forms.Select, forms.SelectMultiple)):
@@ -314,6 +316,9 @@ class GenericDetailView(CapRequiredMixin, DetailView):
         from finance.models import ApprovalRecord
 
         ctx["approvals"] = ApprovalRecord.for_object(obj)
+        from core.geo import location_context
+
+        ctx["location"] = location_context(obj)
         if self.request.user.has_cap("audit.view_trail"):
             ctx["history"] = AuditLog.objects.filter(model=obj._meta.label, object_id=str(obj.pk)).order_by("-timestamp")[:50]
         return ctx

@@ -88,6 +88,10 @@ def build_nav(user):
     # ---- The person's own department: its day-to-day work and its registers in one place.
     # (Personal things – profile, leave, payslips, notifications – are under the profile icon.)
     general = [_item("Dashboard", "core:dashboard")]
+    from core.geo import available_layers
+
+    if available_layers(user):
+        general.append(_item("Map", "core:map"))
     if user.is_ceo or c("reports.executive"):
         general.append(_item("Executive overview", "core:executive"))
     if c("ceo.followup"):

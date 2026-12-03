@@ -60,3 +60,50 @@ actual fun rememberCameraCapture(onPicked: (PickedFile?) -> Unit): () -> Unit {
         try { launcher.launch(uri) } catch (e: android.content.ActivityNotFoundException) { fallback() }
     }
 }
+
+
+@Composable
+actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val callback = androidx.compose.runtime.rememberUpdatedState(onResult)
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun locate() {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        val providers = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+            .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) { callback.value(null, "Turn on Location in the phone's settings."); return }
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        var done = false
+        fun finish(loc: android.location.Location?) {
+            if (done) return
+            done = true
+            if (loc == null) callback.value(null, "Your position could not be found. Try again in the open.")
+            else callback.value(GpsFix(loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy.toDouble() else null), null)
+        }
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(location: android.location.Location) { lm.removeUpdates(this); finish(location) }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        providers.forEach { lm.requestLocationUpdates(it, 0L, 0f, listener, android.os.Looper.getMainLooper()) }
+        main.postDelayed({
+            lm.removeUpdates(listener)
+            // no fresh fix within 30 s: fall back to the most recent known position, if any
+            finish(providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time })
+        }, 30_000)
+    }
+
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) locate() else callback.value(null, "Location access was refused.")
+    }
+    return {
+        val fine = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (fine == android.content.pm.PackageManager.PERMISSION_GRANTED || coarse == android.content.pm.PackageManager.PERMISSION_GRANTED) locate()
+        else launcher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
+}

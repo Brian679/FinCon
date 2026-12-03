@@ -203,6 +203,10 @@ COUNCIL = {
 # need the CEO's authorisation in addition to the Treasurer's approval.
 CEO_APPROVAL_THRESHOLD = config("CEO_APPROVAL_THRESHOLD", default=5000, cast=float)
 
+# Google Maps. Without a key, places are shown on Google's embedded map one at a time; with a Maps JavaScript API key
+# (restricted to the council's web address) every place is a pin on one interactive map.
+GOOGLE_MAPS_API_KEY = config("GOOGLE_MAPS_API_KEY", default="")
+
 # Online payments: "simulated" (development/testing) or "paynow".
 PAYMENT_GATEWAY = config("PAYMENT_GATEWAY", default="simulated")
 PAYNOW_INTEGRATION_ID = config("PAYNOW_INTEGRATION_ID", default="")

@@ -148,6 +148,7 @@ sealed interface Screen {
     data class Register(val key: String) : Screen
     data object Farms : Screen
     data object CeoAwaiting : Screen
+    data object Map : Screen
     data class FarmScheme(val id: String) : Screen
     data class RegisterItem(val key: String, val id: String) : Screen
     data class RegisterForm(val key: String, val id: String?) : Screen
@@ -175,8 +176,7 @@ fun CouncilApp(sdk: CouncilSdk) {
         val me by sdk.user.collectAsState()
         val user = me
         if (user == null) {
-            LoginScreen(sdk, "Council staff app",
-                "Staff accounts are issued by the ICT administrator. Work done offline syncs automatically.")
+            LoginScreen(sdk, "", "", allowServerSettings = false)
             return@CouncilTheme
         }
         val nav = remember(user.username) { Navigator<Screen>(Screen.Home) }
@@ -354,6 +354,7 @@ private fun CouncilScreens(ctx: Ctx) {
         is Screen.Register -> RegisterListScreen(ctx, s.key)
         Screen.Farms -> FarmsScreen(ctx)
         Screen.CeoAwaiting -> CeoAwaitingScreen(ctx)
+        Screen.Map -> MapScreen(ctx)
         is Screen.FarmScheme -> FarmSchemeScreen(ctx, s.id)
         is Screen.RegisterItem -> RegisterItemScreen(ctx, s.key, s.id)
         is Screen.RegisterForm -> RegisterFormScreen(ctx, s.key, s.id)

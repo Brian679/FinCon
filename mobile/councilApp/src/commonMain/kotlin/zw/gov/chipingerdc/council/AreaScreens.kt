@@ -61,6 +61,8 @@ import zw.gov.chipingerdc.shared.ui.PrimaryButton
 import zw.gov.chipingerdc.shared.ui.RowCard
 import zw.gov.chipingerdc.shared.ui.ScrollColumn
 import zw.gov.chipingerdc.shared.ui.SectionCard
+import zw.gov.chipingerdc.shared.ui.googleMapsLink
+import zw.gov.chipingerdc.shared.ui.LocationRow
 import zw.gov.chipingerdc.shared.ui.StatusChip
 import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
@@ -184,6 +186,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                     Kpi("Not on app", rows.count { !it.property.registered }.toString(), null, CrdcColors.Blue, Modifier.weight(1f))
                 }
             }
+            area?.gps?.takeIf { it.isNotBlank() }?.let { g -> item { LocationRow(g) } }
             item { Field("Search stand, shop, owner or phone", find, { find = it }) }
             if (kinds.isNotEmpty()) item { ChoicePicker("Type of business", listOf("ALL" to "Every type of business") + kinds.map { it to it }, kind) { kind = it } }
             if (sections.isNotEmpty()) item {
@@ -211,6 +214,11 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                             when { r.ok -> "PAID UP"; r.total > 0.005 -> "OWING"; else -> "NO VALID LICENCE" }, if (r.ok) "PAID" else "URGENT",
                         ) { ctx.go(Screen.AccountDetail(p.account)) }
                     }
+                }
+                googleMapsLink(p.gps)?.let { link ->
+                    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                    Text("Stand ${p.standNumber} on Google Maps", color = CrdcColors.Blue, fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth().clickable { uri.openUri(link) }.padding(start = 48.dp, top = 2.dp, bottom = 4.dp))
                 }
                 if (r.total > 0.005 && ctx.me.can("receipt.create")) {
                     val bill = bills.filter { it.property == p.id && it.status in listOf("UNPAID", "PART") }.minByOrNull { it.dueDate ?: "" }

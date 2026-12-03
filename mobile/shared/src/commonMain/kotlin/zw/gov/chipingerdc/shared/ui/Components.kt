@@ -562,3 +562,50 @@ fun <T> List<T>.matching(q: String): List<T> {
     if (words.isEmpty()) return this
     return filter { item -> val text = item.toString().lowercase(); words.all { it in text } }
 }
+
+
+/** "lat, lng" text → (latitude, longitude), or null. */
+fun parseGps(text: String): Pair<Double, Double>? {
+    val parts = text.trim().split(Regex("[,;\\s]+")).filter { it.isNotBlank() }
+    if (parts.size != 2) return null
+    val lat = parts[0].toDoubleOrNull() ?: return null
+    val lng = parts[1].toDoubleOrNull() ?: return null
+    return if (lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
+}
+
+/** Opens the place in Google Maps (the Google Maps app on a phone, the browser elsewhere). */
+fun googleMapsLink(gps: String): String? = parseGps(gps)?.let { (lat, lng) -> "https://www.google.com/maps/search/?api=1&query=$lat,$lng" }
+
+/** A GPS position field: typed, or taken from the device ("Use my current location"), with a link to Google Maps. */
+@Composable
+fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
+    var note by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val locate = zw.gov.chipingerdc.shared.rememberLocationRequest { fix, error ->
+        busy = false
+        if (fix != null) {
+            onChange(fix.text)
+            note = fix.accuracyMetres?.let { "Accurate to about ${it.toInt()} m" }
+        } else note = error
+    }
+    Field(label, value, onChange)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SecondaryButton(if (busy) "Finding your position…" else "Use my current location", { busy = true; note = null; locate() }, Modifier.weight(1f))
+        googleMapsLink(value)?.let { link -> SecondaryButton("View on Google Maps", { uri.openUri(link) }, Modifier.weight(1f)) }
+    }
+    note?.let { Text(it, fontSize = 12.sp, color = CrdcColors.Muted) }
+    if (value.isNotBlank() && parseGps(value) == null) Text("Enter latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
+}
+
+/** A located record's position, with buttons to open it in Google Maps or get directions. */
+@Composable
+fun LocationRow(gps: String) {
+    val p = parseGps(gps) ?: return
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    KeyValue("GPS position", gps)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SecondaryButton("Open in Google Maps", { uri.openUri("https://www.google.com/maps/search/?api=1&query=${p.first},${p.second}") }, Modifier.weight(1f))
+        SecondaryButton("Directions", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${p.first},${p.second}") }, Modifier.weight(1f))
+    }
+}

@@ -5,6 +5,8 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+
+from core.geo import validate_gps
 from django.utils import timezone
 
 from core.models import SequenceCounter, SyncModel
@@ -57,7 +59,7 @@ class WildlifeRecord(SyncModel):
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     location = models.CharField(max_length=200, help_text="Area, river, village or concession")
     count = models.PositiveIntegerField(default=1, help_text="Number of animals")
-    gps = models.CharField(max_length=60, blank=True, help_text="Latitude, longitude")
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     notes = models.TextField(blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
@@ -188,7 +190,7 @@ class ResourcePermit(SyncModel):
     holder = models.ForeignKey(ClientAccount, on_delete=models.PROTECT, related_name="resource_permits")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     location = models.CharField(max_length=200, help_text="Site: river bed, pit, forest block …")
-    gps = models.CharField(max_length=60, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     unit = models.CharField(max_length=6, choices=Unit.choices, default=Unit.CUBIC)
     quantity_allowed = models.DecimalField(max_digits=12, decimal_places=2, validators=POSITIVE)
     unit_fee = models.DecimalField(**MONEY, validators=POSITIVE, help_text="Council fee / royalty per unit (USD)")
@@ -289,7 +291,7 @@ class Farm(SyncModel):
     goats_sheep = models.PositiveIntegerField(default=0)
     irrigated_hectares = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
     water_source = models.CharField(max_length=120, blank=True)
-    gps = models.CharField(max_length=60, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE, db_index=True)
     notes = models.TextField(blank=True)
 
@@ -346,7 +348,7 @@ class WaterPoint(SyncModel):
     last_serviced = models.DateField(null=True, blank=True)
     water_quality_ok = models.BooleanField(default=True, help_text="Last water test passed")
     committee_contact = models.CharField(max_length=120, blank=True, help_text="Water point committee chair / phone")
-    gps = models.CharField(max_length=60, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     notes = models.TextField(blank=True, help_text="Faults, repairs, parts used")
 
     class Meta:
@@ -385,6 +387,7 @@ class HealthInspection(SyncModel):
     premises_type = models.CharField(max_length=10, choices=PremisesType.choices, default=PremisesType.FOOD)
     owner = models.CharField(max_length=150, blank=True)
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     location = models.CharField(max_length=200)
     date = models.DateField(default=timezone.localdate)
     score = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Score out of 100")
@@ -424,6 +427,7 @@ class SanitationFacility(SyncModel):
     name = models.CharField(max_length=150)
     kind = models.CharField(max_length=10, choices=Kind.choices)
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     location = models.CharField(max_length=200)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.GOOD, db_index=True)
     last_serviced = models.DateField(null=True, blank=True, help_text="Last cleaned / refuse collected")
@@ -465,6 +469,7 @@ class SocialFacility(SyncModel):
     name = models.CharField(max_length=150)
     kind = models.CharField(max_length=10, choices=Kind.choices)
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     location = models.CharField(max_length=200)
     responsible_authority = models.CharField(max_length=120, blank=True, help_text="Council, Ministry, church, community …")
     population_served = models.PositiveIntegerField(default=0, help_text="Learners enrolled / catchment population")

@@ -1053,7 +1053,13 @@ def area_detail(request, pk):
     }
     for r in rows:
         r["first_bill"] = r["property"].bills.alive().filter(status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID]).order_by("due_date").first()
+    from core.geo import location_context, maps_link, point
+
+    for r in rows:
+        p = point(r["property"])
+        r["map_link"] = maps_link(*p) if p else ""
     return render(request, "finance/area_detail.html", {"title": area.name, "area": area, "rows": rows, "summary": summary, "show": show,
+                                                        "location": location_context(section or area),
                                                         "can_receipt": request.user.has_cap("receipt.create"), "by_section": by_section if sections else [],
                                                         "section": request.GET.get("section", ""), "section_obj": section, "q": q, "btype": btype,
                                                         "types": BusinessType.objects.alive().filter(properties__in=every).distinct().order_by("name")})

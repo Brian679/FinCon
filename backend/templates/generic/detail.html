@@ -20,6 +20,7 @@
   </div>
   <div class="col-xl-5 no-print">
     {% block actions %}{% endblock %}
+    {% if location %}{% include "core/_location.html" %}{% endif %}
     {% if approvals %}
     <div class="module"><h2>Approval history</h2>
       <table class="w-100">{% for a in approvals %}<tr><td><strong>{{ a.stage }}</strong> – {{ a.decision_label }}<br><span class="quiet">{{ a.user }} · {{ a.timestamp }}</span>{% if a.comment %}<br><em>{{ a.comment }}</em>{% endif %}</td></tr>{% endfor %}</table>

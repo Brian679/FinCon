@@ -23,6 +23,8 @@ import zw.gov.chipingerdc.shared.model.ClientAccount
 import zw.gov.chipingerdc.shared.model.Entities
 import zw.gov.chipingerdc.shared.model.StaffMember
 import zw.gov.chipingerdc.shared.ui.ActionPanel
+import zw.gov.chipingerdc.shared.ui.LocationRow
+import zw.gov.chipingerdc.shared.ui.GpsField
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.ChoicePicker
 import zw.gov.chipingerdc.shared.ui.CrdcColors
@@ -79,7 +81,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("record_type", "Record", "choice", listOf("SIGHTING" to "Sighting", "GROUND" to "Ground count / transect", "AERIAL" to "Aerial survey",
                 "CAMERA" to "Camera trap", "MORTALITY" to "Mortality (found dead)", "POACHING" to "Poaching case / snare", "PAC" to "Problem animal control")),
             RField("date", "Date (YYYY-MM-DD)", "date", required = true), RField("count", "Number of animals", "int", required = true),
-            RField("ward", "Ward", "int"), RField("location", "Location (area, river, village)", required = true), RField("gps", "GPS (lat, long)"),
+            RField("ward", "Ward", "int"), RField("location", "Location (area, river, village)", required = true), RField("gps", "GPS position", "gps"),
             RField("notes", "Notes", "multiline")),
         line = { "${it.s("species_label")} × ${it.s("count")}" to "${it.s("reference")} · ${it.s("record_type_label")} · ${prettyDate(it.s("date"))}\n${it.s("location")}, ward ${ward(it)}" },
         tone = { if (it.s("record_type") in listOf("POACHING", "MORTALITY", "PAC")) "URGENT" else "LOCAL" }),
@@ -111,7 +113,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             "MINING" to "Small-scale / artisanal mining", "TIMBER" to "Timber harvesting (forestry)", "FIREWOOD" to "Firewood / charcoal",
             "THATCH" to "Thatch grass & reeds", "OTHER" to "Other"), true),
             RField("holder", "Permit holder (council account)", "account", required = true), RField("ward", "Ward", "int"),
-            RField("location", "Site (river bed, pit, forest block)", required = true), RField("gps", "GPS (lat, long)"),
+            RField("location", "Site (river bed, pit, forest block)", required = true), RField("gps", "GPS position", "gps"),
             RField("unit", "Unit", "choice", listOf("M3" to "cubic metres", "T" to "tonnes", "LOAD" to "truck loads", "CORD" to "cords / stacks",
                 "BUNDLE" to "bundles", "MONTH" to "months")),
             RField("quantity_allowed", "Quantity allowed", "number", required = true), RField("unit_fee", "Fee per unit (USD)", "number", required = true),
@@ -146,7 +148,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("activity", "Main activity", "choice", listOf("MIXED" to "Mixed farming", "CROPS" to "Crops", "LIVESTOCK" to "Livestock",
                 "HORT" to "Horticulture", "PLANT" to "Tea / coffee / timber plantation", "DAIRY" to "Dairy", "POULTRY" to "Poultry")),
             RField("main_crops", "Main crops"), RField("cattle", "Cattle", "int"), RField("goats_sheep", "Goats / sheep", "int"),
-            RField("irrigated_hectares", "Irrigated hectares", "number"), RField("water_source", "Water source"), RField("gps", "GPS (lat, long)"),
+            RField("irrigated_hectares", "Irrigated hectares", "number"), RField("water_source", "Water source"), RField("gps", "GPS position", "gps"),
             RField("status", "Status", "choice", listOf("ACTIVE" to "Active", "IDLE" to "Idle / under-used", "DISPUTED" to "Boundary / ownership dispute",
                 "ABANDONED" to "Abandoned")), RField("notes", "Notes", "multiline")),
         line = { "${it.s("name")} (${it.s("hectares")} ha)" to "${it.s("reference")} · ${it.s("owner_name")} · ${it.s("farm_type_label")}\n${it.s("location")}, ward ${ward(it)} · ${it.s("main_crops")}" },
@@ -157,7 +159,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("ward", "Ward", "int"), RField("village", "Village", required = true), RField("households_served", "Households served", "int"),
             RField("status", "Status", "choice", listOf("WORKING" to "Working", "BROKEN" to "Broken down", "REPAIR" to "Under repair", "DRY" to "Dry / low yield",
                 "DECOM" to "Decommissioned")), RField("last_serviced", "Last serviced (YYYY-MM-DD)", "date"),
-            RField("water_quality_ok", "Last water test passed", "bool"), RField("committee_contact", "Water committee contact"), RField("gps", "GPS"),
+            RField("water_quality_ok", "Last water test passed", "bool"), RField("committee_contact", "Water committee contact"), RField("gps", "GPS position", "gps"),
             RField("notes", "Faults / repairs", "multiline")),
         line = { it.s("name") to "${it.s("reference")} · ${it.s("point_type_label")} · ${it.s("village")}, ward ${ward(it)}\n${it.s("households_served")} households · serviced ${prettyDate(it.s("last_serviced"))}" },
         tone = { when (it.s("status")) { "WORKING" -> "ACTIVE"; "BROKEN", "DECOM" -> "BROKEN"; else -> "IN_PROGRESS" } }),
@@ -188,7 +190,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
     // ---------------------------------------------------------------- Technical Services
     RegisterSpec("roads", Entities.ROADS, "Road network", "road", listOf("roads.view", "roads.manage"), listOf("roads.manage"),
         listOf(RField("name", "Road name", required = true), RField("road_number", "District road number"), RField("ward", "Ward", "int"),
-            RField("start_point", "From", required = true), RField("end_point", "To", required = true), RField("length_km", "Length (km)", "number", required = true),
+            RField("start_point", "From", required = true), RField("end_point", "To", required = true), RField("gps", "GPS position", "gps"), RField("length_km", "Length (km)", "number", required = true),
             RField("surface", "Surface", "choice", listOf("GRAVEL" to "Gravel", "TAR" to "Tarred / bitumen", "EARTH" to "Earth / track", "CONCRETE" to "Concrete strip")),
             RField("condition", "Condition", "choice", listOf("FAIR" to "Fair", "GOOD" to "Good", "POOR" to "Poor – needs rehabilitation", "IMPASSABLE" to "Impassable")),
             RField("last_graded", "Last graded (YYYY-MM-DD)", "date"), RField("bridges_culverts", "Bridges / culverts", "int"), RField("notes", "Notes", "multiline")),
@@ -197,7 +199,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         extra = { listOf("Condition" to it.s("condition_label")) }),
     RegisterSpec("public_lights", Entities.PUBLIC_LIGHTS, "Public lighting", "light", listOf("lighting.view", "lighting.manage"), listOf("lighting.manage"),
         listOf(RField("light_type", "Type", "choice", listOf("STREET" to "Street light", "HIGHMAST" to "High-mast light", "SOLAR" to "Solar street light", "FLOOD" to "Flood light")),
-            RField("location", "Location", required = true), RField("ward", "Ward", "int"), RField("pole_number", "Pole number"),
+            RField("location", "Location", required = true), RField("ward", "Ward", "int"), RField("gps", "GPS position", "gps"), RField("pole_number", "Pole number"),
             RField("status", "Status", "choice", listOf("WORKING" to "Working", "FAULTY" to "Faulty / not lighting", "VANDAL" to "Vandalised / stolen parts", "REPAIR" to "Under repair")),
             RField("last_checked", "Last checked (YYYY-MM-DD)", "date"), RField("notes", "Notes", "multiline")),
         line = { "${it.s("light_type_label")} – ${it.s("location")}" to "${it.s("reference")} · pole ${it.s("pole_number")} · ward ${ward(it)} · checked ${prettyDate(it.s("last_checked"))}" },
@@ -241,7 +243,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
     RegisterSpec("health_inspections", Entities.HEALTH_INSPECTIONS, "Public health inspections", "inspection", listOf("health.view", "health.manage"), listOf("health.manage"),
         listOf(RField("premises", "Premises", required = true), RField("premises_type", "Type", "choice", listOf("FOOD" to "Food outlet / restaurant", "BUTCHERY" to "Butchery",
             "MARKET" to "Market", "ABATTOIR" to "Abattoir / slaughter slab", "SCHOOL" to "School", "INST" to "Clinic / institution", "LODGE" to "Lodge / guest house", "OTHER" to "Other premises")),
-            RField("owner", "Owner / operator"), RField("ward", "Ward", "int"), RField("location", "Location", required = true),
+            RField("owner", "Owner / operator"), RField("ward", "Ward", "int"), RField("location", "Location", required = true), RField("gps", "GPS position", "gps"),
             RField("date", "Date (YYYY-MM-DD)", "date", required = true), RField("score", "Score (out of 100)", "int"),
             RField("result", "Result", "choice", listOf("PASS" to "Passed", "FOLLOWUP" to "Passed – follow-up needed", "FAIL" to "Failed – closure / notice served")),
             RField("findings", "Findings and corrections needed", "multiline", required = true), RField("follow_up_date", "Follow-up visit (YYYY-MM-DD)", "date")),
@@ -250,7 +252,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         extra = { listOf("Result" to it.s("result_label"), "Inspector" to it.s("inspector_name")) }),
     RegisterSpec("sanitation", Entities.SANITATION, "Ablutions & waste management", "facility", listOf("sanitation.view", "sanitation.manage"), listOf("sanitation.manage"),
         listOf(RField("name", "Name", required = true), RField("kind", "Type", "choice", listOf("ABLUTION" to "Public ablution block", "REFUSE" to "Refuse collection point / skip",
-            "DUMPSITE" to "Dumpsite / landfill", "BLAIR" to "Blair / VIP toilet (institution)")), RField("ward", "Ward", "int"), RField("location", "Location", required = true),
+            "DUMPSITE" to "Dumpsite / landfill", "BLAIR" to "Blair / VIP toilet (institution)")), RField("ward", "Ward", "int"), RField("location", "Location", required = true), RField("gps", "GPS position", "gps"),
             RField("status", "Status", "choice", listOf("GOOD" to "Clean / working", "NEEDS" to "Needs cleaning / collection", "BLOCKED" to "Blocked / full / broken", "CLOSED" to "Closed")),
             RField("last_serviced", "Last cleaned / collected (YYYY-MM-DD)", "date"), RField("collection_days", "Collection days"), RField("caretaker", "Caretaker"),
             RField("notes", "Notes", "multiline")),
@@ -259,7 +261,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
     RegisterSpec("social_facilities", Entities.SOCIAL_FACILITIES, "Schools & clinics development", "school / clinic", listOf("facilities.view", "facilities.manage"),
         listOf("facilities.manage"),
         listOf(RField("name", "Name", required = true), RField("kind", "Type", "choice", listOf("PRIMARY" to "Primary school", "SECONDARY" to "Secondary school", "ECD" to "ECD centre",
-            "CLINIC" to "Clinic", "HOSPITAL" to "Hospital", "HALL" to "Community hall / centre")), RField("ward", "Ward", "int"), RField("location", "Location", required = true),
+            "CLINIC" to "Clinic", "HOSPITAL" to "Hospital", "HALL" to "Community hall / centre")), RField("ward", "Ward", "int"), RField("location", "Location", required = true), RField("gps", "GPS position", "gps"),
             RField("responsible_authority", "Responsible authority"), RField("population_served", "Learners / population served", "int"),
             RField("classrooms_or_beds", "Classrooms / beds", "int"),
             RField("condition", "Condition", "choice", listOf("FAIR" to "Fair", "GOOD" to "Good", "POOR" to "Poor", "BUILDING" to "Under construction / upgrade")),
@@ -270,7 +272,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
     // ---------------------------------------------------------------- Administration – land, liaison, notices
     RegisterSpec("land_parcels", Entities.LAND_PARCELS, "Land Bank Register", "land parcel", listOf("land.view", "land.manage"), listOf("land.manage"),
         listOf(RField("parcel_number", "Parcel number", required = true), RField("name", "Name", required = true), RField("ward", "Ward", "int"),
-            RField("location", "Location", required = true), RField("hectares", "Hectares", "number", required = true),
+            RField("location", "Location", required = true), RField("gps", "GPS position", "gps"), RField("hectares", "Hectares", "number", required = true),
             RField("land_use", "Use", "choice", listOf("RES" to "Residential", "COM" to "Commercial", "IND" to "Industrial", "INST" to "Institutional",
                 "AGR" to "Agricultural", "OPEN" to "Open space / recreation", "MIXED" to "Mixed use")),
             RField("status", "Status", "choice", listOf("VACANT" to "Vacant – available", "PLANNED" to "Planned / being surveyed", "ALLOCATED" to "Allocated / sold",
@@ -352,7 +354,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
         ScrollColumn {
             val (t, _) = spec.line(o)
             SectionCard(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
-                spec.fields.forEach { f ->
+                spec.fields.filter { it.kind != "gps" }.forEach { f ->
                     val v = when (f.kind) {
                         "choice" -> o.s(f.key + "_label").ifBlank { o.s(f.key) }
                         "account", "ref", "staff", "area", "employee", "pick" -> o.s(f.key + "_name")
@@ -363,6 +365,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                     KeyValue(f.label.substringBefore(" ("), v)
                 }
                 spec.extra(o).forEach { (k, v) -> KeyValue(k, v) }
+                if (spec.fields.any { it.kind == "gps" }) LocationRow(o.s("gps"))
                 if (o.s("status_label").isNotBlank()) Row { StatusChip(o.s("status_label"), spec.tone(o)) }
                 o.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
             }
@@ -417,6 +420,7 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                     "choice" -> ChoicePicker(f.label, f.choices, values[f.key] ?: "") { values[f.key] = it }
                     "bool" -> ChoicePicker(f.label, listOf("true" to "Yes", "false" to "No"), values[f.key] ?: "true") { values[f.key] = it }
                     "multiline" -> Field(f.label, values[f.key] ?: "", { values[f.key] = it }, singleLine = false, minLines = 3)
+                    "gps" -> GpsField(f.label, values[f.key] ?: "") { values[f.key] = it }
                     "number", "int" -> Field(f.label + if (f.required) " *" else "", values[f.key] ?: "", { values[f.key] = it }, number = true)
                     "account" -> AccountField(ctx, f.label, values[f.key] ?: "", values[f.key + "_name"] ?: "") {
                         values[f.key] = it.id; values[f.key + "_name"] = it.name

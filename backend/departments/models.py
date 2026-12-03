@@ -2,6 +2,8 @@
 Technical Services and Internal Audit."""
 from django.conf import settings
 from django.db import models
+
+from core.geo import validate_gps
 from django.utils import timezone
 
 from core.validators import validate_document
@@ -149,6 +151,7 @@ class Project(SyncModel):
     category = models.CharField(max_length=10, choices=Category.choices)
     department = models.CharField(max_length=10, choices=Department.choices, default=Department.TECHNICAL_SERVICES)
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     location = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
     budget = models.DecimalField(max_digits=14, decimal_places=2, default=0)
@@ -256,6 +259,7 @@ class Asset(SyncModel):
     department = models.CharField(max_length=10, choices=Department.choices)
     serial_number = models.CharField("Serial / registration no.", max_length=80, blank=True)
     location = models.CharField(max_length=200, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     acquisition_date = models.DateField(null=True, blank=True)
     cost = models.DecimalField(max_digits=14, decimal_places=2, default=0)
@@ -330,6 +334,7 @@ class Incident(SyncModel):
     title = models.CharField(max_length=200)
     description = models.TextField()
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     location = models.CharField(max_length=200)
     occurred_at = models.DateTimeField(default=timezone.now)
     households_affected = models.PositiveIntegerField(default=0)
@@ -672,6 +677,7 @@ class Road(SyncModel):
     name = models.CharField(max_length=150, help_text="e.g. Checheche – Chibuwe road")
     road_number = models.CharField(max_length=30, blank=True, help_text="District road number")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     start_point = models.CharField(max_length=120)
     end_point = models.CharField(max_length=120)
     length_km = models.DecimalField(max_digits=8, decimal_places=2)
@@ -711,6 +717,7 @@ class PublicLight(SyncModel):
     reference = models.CharField(max_length=30, unique=True, editable=False)
     light_type = models.CharField(max_length=10, choices=LightType.choices, default=LightType.STREET)
     location = models.CharField(max_length=200, help_text="Street / growth point / landmark")
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     pole_number = models.CharField(max_length=30, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.WORKING, db_index=True)
@@ -832,6 +839,7 @@ class LandParcel(SyncModel):
     parcel_number = models.CharField(max_length=40, unique=True)
     name = models.CharField(max_length=150, help_text="e.g. Checheche extension phase 2")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     location = models.CharField(max_length=200)
     hectares = models.DecimalField(max_digits=10, decimal_places=2)
     land_use = models.CharField(max_length=6, choices=Use.choices, default=Use.RESIDENTIAL)

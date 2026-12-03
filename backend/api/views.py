@@ -407,6 +407,18 @@ class LetterLinkView(AuditActorMixin, APIView):
 
 
 
+class MapView(AuditActorMixin, APIView):
+    """Located business centres, stands and field records the officer may see (the app's Map)."""
+
+    def get(self, request):
+        from core import geo
+
+        if not geo.available_layers(request.user):
+            return Response({"detail": "Not permitted."}, status=403)
+        layers = [{"key": k, "label": label} for k, label in geo.available_layers(request.user)]
+        return Response({"layers": layers, "points": geo.map_points(request)})
+
+
 class CeoAwaitingView(AuditActorMixin, APIView):
     def get(self, request):
         if not request.user.has_cap("ceo.followup"):

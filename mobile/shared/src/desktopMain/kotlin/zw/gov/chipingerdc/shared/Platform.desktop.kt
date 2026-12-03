@@ -56,3 +56,11 @@ actual fun rememberFilePicker(onPicked: (PickedFile?) -> Unit): () -> Unit {
 /** Desktop computers use a scanner: the scanned file is chosen from disk. */
 @Composable
 actual fun rememberCameraCapture(onPicked: (PickedFile?) -> Unit): () -> Unit = rememberFilePicker(onPicked)
+
+
+/** Desktop computers have no GPS: the position is typed, or taken on a phone. */
+@Composable
+actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> Unit {
+    val callback by rememberUpdatedState(onResult)
+    return { callback(null, "This computer cannot give a GPS position. Type it, or record it on the phone app.") }
+}

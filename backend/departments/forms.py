@@ -25,7 +25,7 @@ class StandForm(BaseModelForm):
 class ProjectForm(BaseModelForm):
     class Meta:
         model = Project
-        fields = ["name", "category", "department", "ward", "location", "description", "budget", "budget_line", "funder",
+        fields = ["name", "category", "department", "ward", "location", "gps", "description", "budget", "budget_line", "funder",
                   "start_date", "end_date", "progress", "status", "manager"]
         widgets = date_widgets("start_date", "end_date")
 
@@ -53,7 +53,7 @@ def _staff():
 class IncidentForm(BaseModelForm):
     class Meta:
         model = Incident
-        fields = ["incident_type", "title", "description", "ward", "location", "occurred_at", "households_affected", "people_injured",
+        fields = ["incident_type", "title", "description", "ward", "location", "gps", "occurred_at", "households_affected", "people_injured",
                   "deaths", "livestock_lost", "crops_hectares", "lead_officer"]
         widgets = {"occurred_at": forms.DateTimeInput(attrs={"type": "datetime-local"})}
 
@@ -78,7 +78,7 @@ class BuildingPlanForm(BaseModelForm):
 class AssetForm(BaseModelForm):
     class Meta:
         model = Asset
-        fields = ["name", "category", "department", "serial_number", "location", "ward", "acquisition_date", "cost", "useful_life_years",
+        fields = ["name", "category", "department", "serial_number", "location", "ward", "gps", "acquisition_date", "cost", "useful_life_years",
                   "custodian", "next_service_due", "condition", "status", "notes"]
         widgets = date_widgets("acquisition_date", "next_service_due")
 

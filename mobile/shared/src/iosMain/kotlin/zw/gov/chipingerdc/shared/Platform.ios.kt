@@ -5,6 +5,7 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.useContents
 import platform.UIKit.UIDevice
 import zw.gov.chipingerdc.db.CouncilDatabase
 
@@ -86,4 +87,57 @@ actual fun rememberCameraCapture(onPicked: (PickedFile?) -> Unit): () -> Unit {
             platform.UIKit.UIApplication.sharedApplication.keyWindow?.rootViewController?.presentViewController(picker, animated = true, completion = null)
         }
     }
+}
+
+
+private class LocationDelegate(var onResult: (GpsFix?, String?) -> Unit) : platform.darwin.NSObject(), platform.CoreLocation.CLLocationManagerDelegateProtocol {
+    val manager = platform.CoreLocation.CLLocationManager()
+    var wanted = false
+
+    init { manager.delegate = this; manager.desiredAccuracy = platform.CoreLocation.kCLLocationAccuracyBest }
+
+    fun start() {
+        wanted = true
+        when (manager.authorizationStatus) {
+            platform.CoreLocation.kCLAuthorizationStatusNotDetermined -> manager.requestWhenInUseAuthorization()
+            platform.CoreLocation.kCLAuthorizationStatusDenied, platform.CoreLocation.kCLAuthorizationStatusRestricted -> {
+                wanted = false; onResult(null, "Location access was refused. Allow it in Settings.")
+            }
+            else -> manager.requestLocation()
+        }
+    }
+
+    override fun locationManagerDidChangeAuthorization(manager: platform.CoreLocation.CLLocationManager) {
+        if (!wanted) return
+        when (manager.authorizationStatus) {
+            platform.CoreLocation.kCLAuthorizationStatusNotDetermined -> Unit
+            platform.CoreLocation.kCLAuthorizationStatusDenied, platform.CoreLocation.kCLAuthorizationStatusRestricted -> {
+                wanted = false; onResult(null, "Location access was refused. Allow it in Settings.")
+            }
+            else -> manager.requestLocation()
+        }
+    }
+
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    override fun locationManager(manager: platform.CoreLocation.CLLocationManager, didUpdateLocations: List<*>) {
+        if (!wanted) return
+        wanted = false
+        val loc = didUpdateLocations.lastOrNull() as? platform.CoreLocation.CLLocation
+        if (loc == null) { onResult(null, "Your position could not be found."); return }
+        val (lat, lng) = loc.coordinate.useContents { latitude to longitude }
+        onResult(GpsFix(lat, lng, loc.horizontalAccuracy), null)
+    }
+
+    override fun locationManager(manager: platform.CoreLocation.CLLocationManager, didFailWithError: platform.Foundation.NSError) {
+        if (!wanted) return
+        wanted = false
+        onResult(null, "Your position could not be found. Try again in the open.")
+    }
+}
+
+@Composable
+actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> Unit {
+    val delegate = androidx.compose.runtime.remember { LocationDelegate(onResult) }
+    delegate.onResult = onResult
+    return { delegate.start() }
 }

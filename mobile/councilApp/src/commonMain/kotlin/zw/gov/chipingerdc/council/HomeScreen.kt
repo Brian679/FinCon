@@ -83,6 +83,7 @@ fun CouncilMenu(ctx: Ctx) {
 
     val work = buildList {
         add(Tile("Dashboard", Screen.Home))
+        if (me.can(*MAP_CAPS)) add(Tile("Map", Screen.Map))
         if (me.can("reports.executive")) add(Tile("Executive overview", Screen.Executive))
         if (me.can("ceo.followup")) add(Tile("Awaiting the CEO", Screen.CeoAwaiting))
         if (me.can("diary.view", "diary.manage")) add(Tile("CEO's Diary – Appointments", Screen.Register("appointments"),

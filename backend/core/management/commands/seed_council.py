@@ -355,6 +355,62 @@ class Command(BaseCommand):
         self._demo_business_types()
         self._demo_ceo_diary(u)
         self._demo_vouchers(u)
+        self._demo_gps()
+
+    # Approximate positions of the demo places (illustrative – replace with readings taken on site).
+    DEMO_PLACES = {
+        "Chipinge Township": (-20.1883, 32.6236), "Checheche Growth Point": (-20.7667, 32.2333),
+        "Birchenough Bridge Growth Point": (-19.9667, 32.3500), "Chibuwe Business Centre": (-20.4500, 32.3333),
+        "Chibuwe Irrigation Scheme": (-20.4700, 32.3200), "Chiriga Market": (-20.6200, 32.4000),
+        "Chisumbanje Business Centre": (-20.8000, 32.2333), "Mahenye Business Centre": (-21.2333, 32.3333),
+        "Middle Sabi Business Centre": (-20.2500, 32.3667), "Middle Sabi Farms": (-20.2700, 32.3800),
+        "Mount Selinda Business Centre": (-20.4167, 32.7167), "Mutema Business Centre": (-20.0167, 32.4667),
+        "Rimbi Business Centre": (-20.5500, 32.5500), "Rimbi A1 Farms": (-20.5600, 32.5600),
+        "Tanganda Business Centre": (-20.0800, 32.5500), "Tanganda Farms": (-20.0900, 32.5600),
+    }
+
+    def _demo_gps(self):
+        """Demo GPS positions for business centres, stands and field registers, around the demo places."""
+        import random
+
+        from core.geo import fmt
+        from departments.models import Asset, Incident, LandParcel, Project, PublicLight, Road
+        from finance.models import Property, TradingArea
+        from social.models import Farm, HealthInspection, ResourcePermit, SanitationFacility, SocialFacility, WaterPoint, WildlifeRecord
+
+        def near(base, key, spread):
+            r = random.Random(str(key))
+            return fmt(base[0] + r.uniform(-spread, spread), base[1] + r.uniform(-spread, spread))
+
+        centres = {}
+        for a in TradingArea.objects.filter(parent__isnull=True):
+            if a.name in self.DEMO_PLACES and not a.gps:
+                a.gps = fmt(*self.DEMO_PLACES[a.name])
+                a.save(update_fields=["gps"])
+            if a.gps:
+                centres[a.pk] = tuple(map(float, a.gps.split(",")))
+        for a in TradingArea.objects.filter(parent__isnull=False, gps=""):
+            if a.parent_id in centres:
+                a.gps = near(centres[a.parent_id], a.pk, 0.006)
+                a.save(update_fields=["gps"])
+                centres[a.pk] = tuple(map(float, a.gps.split(",")))
+        town = self.DEMO_PLACES["Chipinge Township"]
+        by_ward = {}
+        for a in TradingArea.objects.filter(parent__isnull=True).exclude(gps=""):
+            if a.ward:
+                by_ward.setdefault(a.ward, tuple(map(float, a.gps.split(","))))
+        for p in Property.objects.filter(gps=""):
+            base = centres.get(p.area_id) or by_ward.get(p.ward) or town
+            Property.objects.filter(pk=p.pk).update(gps=near(base, p.pk, 0.004))
+        for model, spread in ((Farm, 0.02), (WaterPoint, 0.05), (WildlifeRecord, 0.08), (ResourcePermit, 0.05), (SocialFacility, 0.05),
+                              (SanitationFacility, 0.02), (HealthInspection, 0.02), (Project, 0.05), (Road, 0.06), (PublicLight, 0.01),
+                              (LandParcel, 0.03), (Incident, 0.06)):
+            for obj in model.objects.filter(gps=""):
+                farm_area = getattr(obj, "scheme_id", None)
+                base = centres.get(farm_area) or by_ward.get(getattr(obj, "ward", None)) or town
+                model.objects.filter(pk=obj.pk).update(gps=near(base, obj.pk, spread))
+        for a in Asset.objects.filter(gps="", category__in=["BUILDING", "LAND", "BOREHOLE", "WATER", "ABLUTION", "LIGHT", "ROAD", "BRIDGE"]):
+            Asset.objects.filter(pk=a.pk).update(gps=near(by_ward.get(a.ward) or town, a.pk, 0.03))
 
     def _demo_vouchers(self, u):
         """Itemised payment vouchers at each approval stage (illustrative)."""

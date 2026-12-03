@@ -13,6 +13,8 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.core.validators import MinValueValidator
 from django.db import models
+
+from core.geo import validate_gps
 from django.db.models import Q, Sum
 from django.utils import timezone
 
@@ -203,6 +205,7 @@ class TradingArea(SyncModel):
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="sections",
                                verbose_name="Business centre", help_text="For a residential, industrial or light industrial area: the centre it belongs to")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     description = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
 
@@ -342,6 +345,7 @@ class Property(SyncModel):
     business_type = models.ForeignKey(BusinessType, null=True, blank=True, on_delete=models.PROTECT, related_name="properties",
                                       help_text="Sets the licence fee and the standard rates")
     location = models.CharField(max_length=200, help_text="Township / business centre / village")
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     land_use = models.CharField(max_length=4, choices=LandUse.choices, default=LandUse.RESIDENTIAL)
     size_sqm = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)

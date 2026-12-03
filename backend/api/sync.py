@@ -523,11 +523,14 @@ def op_finding_respond(user, p):
 
 
 INCIDENT_FIELDS = {"id", "incident_type", "title", "description", "ward", "location", "households_affected", "people_injured", "deaths",
-                   "livestock_lost", "crops_hectares"}
+                   "livestock_lost", "crops_hectares", "gps"}
 
 
 def op_incident_create(user, p):
+    from core.geo import validate_gps
+
     data = _clean(p, INCIDENT_FIELDS)
+    validate_gps(data.get("gps"))
     if p.get("captured_at"):
         data["occurred_at"] = _dt(p["captured_at"])
     inc = dept.report_incident(user, **data)

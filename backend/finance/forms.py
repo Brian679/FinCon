@@ -40,7 +40,7 @@ class ClientAccountForm(BaseModelForm):
 class PropertyForm(BaseModelForm):
     class Meta:
         model = Property
-        fields = ["stand_number", "area", "location", "ward", "land_use", "business_name", "business_type", "size_sqm", "hectares", "valuation",
+        fields = ["stand_number", "area", "location", "ward", "gps", "land_use", "business_name", "business_type", "size_sqm", "hectares", "valuation",
                   "monthly_rates", "is_active"]
         labels = {"area": "Business centre / area"}
 
@@ -183,7 +183,7 @@ class BusinessTypeForm(BaseModelForm):
 class TradingAreaForm(BaseModelForm):
     class Meta:
         model = TradingArea
-        fields = ["name", "kind", "parent", "ward", "description", "is_active"]
+        fields = ["name", "kind", "parent", "ward", "gps", "description", "is_active"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if points %}
+<div class="map-page">
+  <div class="map-side">
+    <div class="map-layers" id="map-layers">
+      {% for key, label, count, colour, on in layers %}
+      <label><input type="checkbox" value="{{ key }}" {% if on %}checked{% endif %}><span class="map-dot" style="background:{{ colour }}"></span>{{ label }} ({{ count }})</label>
+      {% endfor %}
+    </div>
+    <input type="search" id="map-search" class="form-control mb-2 table-search" placeholder="Search places" aria-label="Search places">
+    <div class="module"><div class="results map-list">
+      <table id="map-list" class="w-100">
+        <thead><tr><th scope="col"><div class="text"><span>Place</span></div></th><th scope="col"><div class="text"><span>Register</span></div></th><th scope="col"></th></tr></thead>
+        <tbody>
+        {% for p in points %}
+        <tr data-id="{{ p.id }}" data-layer="{{ p.layer }}" data-embed="{{ p.embed }}"{% if first and first.id == p.id %} class="active"{% endif %}>
+          <th class="field-first"><span class="map-dot" style="background:{{ p.colour }}"></span><a href="{{ p.url }}">{{ p.title }}</a>{% if p.subtitle %}<br><span class="quiet">{{ p.subtitle }}</span>{% endif %}</th>
+          <td>{{ p.layer_label }}</td>
+          <td class="text-nowrap"><a href="{{ p.link }}" target="_blank" rel="noopener">Google Maps</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+  <div class="map-main module">
+    {% if api_key %}<div id="map-canvas" class="map-canvas"></div>
+    {% else %}<iframe id="map-frame" class="map-frame" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="{% if first %}{{ first.embed }}{% else %}{{ overview_embed }}{% endif %}"></iframe>{% endif %}
+  </div>
+</div>
+{{ points|json_script:"map-points" }}
+<script>window.COUNCIL_MAP = {key: "{{ api_key|escapejs }}"};</script>
+<script src="{% static 'js/map_page.js' %}"></script>
+{% else %}
+<div class="module"><iframe class="map-frame" title="Map" loading="lazy" src="{{ overview_embed }}"></iframe></div>
+<p class="quiet">No places have a GPS position yet.</p>
+{% endif %}
+{% endblock %}

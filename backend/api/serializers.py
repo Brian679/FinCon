@@ -107,7 +107,7 @@ class PropertySerializer(SyncSerializer):
     class Meta:
         model = Property
         fields = _sync_fields(Property, ["account", "account_name", "account_number", "account_phone", "registered", "area", "area_name",
-                                         "stand_number", "business_name", "business_type", "business_type_name", "location", "ward", "land_use",
+                                         "stand_number", "business_name", "business_type", "business_type_name", "location", "ward", "gps", "land_use",
                                          "hectares", "valuation", "monthly_rates",
                                          "is_council_owned", "is_active"])
 
@@ -279,7 +279,7 @@ class StandApplicationSerializer(SyncSerializer):
 class ProjectSerializer(SyncSerializer):
     class Meta:
         model = Project
-        fields = _sync_fields(Project, ["code", "name", "category", "department", "ward", "location", "budget", "funder", "start_date",
+        fields = _sync_fields(Project, ["code", "name", "category", "department", "ward", "location", "gps", "budget", "funder", "start_date",
                                         "end_date", "progress", "status"])
 
 
@@ -360,7 +360,7 @@ class StaffSerializer(serializers.ModelSerializer):
 class TradingAreaSerializer(SyncSerializer):
     class Meta:
         model = TradingArea
-        fields = _sync_fields(TradingArea, ["name", "kind", "parent", "ward", "description", "is_active"])
+        fields = _sync_fields(TradingArea, ["name", "kind", "parent", "ward", "gps", "description", "is_active"])
 
 
 class LeaseSerializer(SyncSerializer):
@@ -397,7 +397,7 @@ class AssetSerializer(SyncSerializer):
 
     class Meta:
         model = Asset
-        fields = _sync_fields(Asset, ["asset_number", "name", "category", "department", "serial_number", "location", "ward", "acquisition_date",
+        fields = _sync_fields(Asset, ["asset_number", "name", "category", "department", "serial_number", "location", "ward", "gps", "acquisition_date",
                                       "cost", "book_value", "custodian_name", "next_service_due", "condition", "status", "notes", "history"])
 
     def get_book_value(self, obj):
@@ -413,7 +413,7 @@ class IncidentSerializer(SyncSerializer):
 
     class Meta:
         model = Incident
-        fields = _sync_fields(Incident, ["reference", "incident_type", "title", "description", "ward", "location", "occurred_at",
+        fields = _sync_fields(Incident, ["reference", "incident_type", "title", "description", "ward", "location", "gps", "occurred_at",
                                          "households_affected", "people_injured", "deaths", "livestock_lost", "crops_hectares", "response", "status",
                                          "lead_officer_name"])
 
@@ -802,21 +802,21 @@ def _reg_serializer(model, fields, extra=None):
     return type(f"{model.__name__}Serializer", (_NamedFKSerializer,), {"Meta": meta, **(extra or {})})
 
 
-RoadSerializer = _reg_serializer(dm.Road, ["reference", "name", "road_number", "ward", "start_point", "end_point", "length_km", "surface", "condition",
+RoadSerializer = _reg_serializer(dm.Road, ["reference", "name", "road_number", "ward", "start_point", "end_point", "gps", "length_km", "surface", "condition",
                                            "last_graded", "bridges_culverts", "notes"])
-LightSerializer = _reg_serializer(dm.PublicLight, ["reference", "light_type", "location", "ward", "pole_number", "status", "last_checked", "notes"])
+LightSerializer = _reg_serializer(dm.PublicLight, ["reference", "light_type", "location", "ward", "gps", "pole_number", "status", "last_checked", "notes"])
 WorkOrderSerializer = _reg_serializer(dm.WorkOrder, ["reference", "kind", "title", "location", "ward", "road", "light", "description", "assigned_to",
                                                      "due_date", "status", "materials", "labour_days", "cost", "completion_notes", "completed_at",
                                                      "signed_off_by"])
 RecordFileSerializer = _reg_serializer(dm.RecordFile, ["file_number", "title", "department", "category", "location", "confidential", "opened_on",
                                                        "retain_until", "status", "borrowed_by", "borrowed_at", "due_back", "notes"])
-InspectionSerializer = _reg_serializer(sm.HealthInspection, ["reference", "premises", "premises_type", "owner", "ward", "location", "date", "score",
+InspectionSerializer = _reg_serializer(sm.HealthInspection, ["reference", "premises", "premises_type", "owner", "ward", "location", "gps", "date", "score",
                                                              "result", "findings", "follow_up_date", "inspector"])
-SanitationSerializer = _reg_serializer(sm.SanitationFacility, ["reference", "name", "kind", "ward", "location", "status", "last_serviced",
+SanitationSerializer = _reg_serializer(sm.SanitationFacility, ["reference", "name", "kind", "ward", "location", "gps", "status", "last_serviced",
                                                                "collection_days", "caretaker", "notes"])
-FacilitySerializer = _reg_serializer(sm.SocialFacility, ["reference", "name", "kind", "ward", "location", "responsible_authority", "population_served",
+FacilitySerializer = _reg_serializer(sm.SocialFacility, ["reference", "name", "kind", "ward", "location", "gps", "responsible_authority", "population_served",
                                                          "classrooms_or_beds", "condition", "needs", "contact"])
-LandParcelSerializer = _reg_serializer(dm.LandParcel, ["parcel_number", "name", "ward", "location", "hectares", "land_use", "status", "survey_diagram",
+LandParcelSerializer = _reg_serializer(dm.LandParcel, ["parcel_number", "name", "ward", "location", "gps", "hectares", "land_use", "status", "survey_diagram",
                                                        "title_deed", "valuation", "stands_planned", "notes"])
 EngagementSerializer = _reg_serializer(dm.Engagement, ["reference", "title", "kind", "date", "ward", "venue", "attendance", "issues_raised", "resolutions",
                                                        "status", "officer"])

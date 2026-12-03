@@ -59,7 +59,7 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
                     error = null
                     scope.launch {
                         runCatching { sdk.login(server, username, password) }
-                            .onFailure { error = it.message ?: "Could not reach the council server. Check your connection." }
+                            .onFailure { error = loginError(it) }
                         busy = false
                     }
                 })
@@ -71,4 +71,11 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
             }
         }
     }
+}
+
+/** Two plain answers: the details were wrong, or the server could not be reached. */
+internal fun loginError(e: Throwable): String = when {
+    e is zw.gov.chipingerdc.shared.api.ApiException && e.status in 400..499 -> "Invalid credentials."
+    e is zw.gov.chipingerdc.shared.api.ApiException -> "The council server is not responding. Try again later."
+    else -> "No internet connection."
 }

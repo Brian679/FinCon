@@ -95,7 +95,7 @@ data class Property(
     val registered: Boolean = false, val area: String? = null, val areaName: String = "", val standNumber: String = "", val businessName: String = "",
     val location: String = "", val ward: Int? = null, val landUse: String = "", val landUseLabel: String = "", val valuation: String = "0",
     val monthlyRates: String = "0", val hectares: String? = null, val isCouncilOwned: Boolean = false, val isActive: Boolean = true,
-    val businessType: String? = null, val businessTypeName: String = "",
+    val businessType: String? = null, val businessTypeName: String = "", val gps: String = "",
 )
 
 @Serializable
@@ -291,7 +291,7 @@ data class StaffMember(val id: String, val userId: Long = 0, val username: Strin
 
 @Serializable
 data class TradingArea(val id: String, val name: String = "", val kind: String = "", val kindLabel: String = "", val ward: Int? = null,
-                       val isActive: Boolean = true, val parent: String? = null, val description: String = "") {
+                       val isActive: Boolean = true, val parent: String? = null, val description: String = "", val gps: String = "") {
     val isSection get() = kind in listOf("RES", "IND", "LIND")
     val isCentre get() = parent == null && !isSection && kind != "FARM"
 }

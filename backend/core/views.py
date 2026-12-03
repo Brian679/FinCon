@@ -278,3 +278,34 @@ def audit_trail(request):
 
 def permission_denied(request, exception=None):
     return render(request, "403.html", {"title": "Access denied", "reason": str(exception or "")}, status=403)
+
+
+MAP_COLOURS = ["#264b5d", "#c0392b", "#2e7d32", "#1565c0", "#8e24aa", "#ef6c00", "#00838f", "#6d4c41", "#ad1457", "#558b2f", "#3949ab",
+               "#f9a825", "#00695c", "#5d4037", "#455a64", "#d84315"]
+
+
+def council_map(request):
+    """Every located business centre, stand and field record the officer may see, on Google Maps."""
+    from django.contrib.auth.views import redirect_to_login
+    from django.core.exceptions import PermissionDenied
+
+    from core import geo
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    layers = geo.available_layers(request.user)
+    if not layers:
+        raise PermissionDenied
+    points = geo.map_points(request)
+    colour = {layer[0]: MAP_COLOURS[i % len(MAP_COLOURS)] for i, layer in enumerate(geo._layers())}
+    counts = {}
+    for p in points:
+        counts[p["layer"]] = counts.get(p["layer"], 0) + 1
+        p["colour"] = colour[p["layer"]]
+        p["embed"] = geo.embed_url(p["lat"], p["lng"], 16)
+    wanted = request.GET.get("layer", "")
+    shown = [(k, label, counts.get(k, 0), colour[k], not wanted or k == wanted) for k, label in layers if counts.get(k)]
+    focus = next((p for p in points if p["id"] == request.GET.get("focus")), None)
+    first = focus or next((p for p in points if not wanted or p["layer"] == wanted), None)
+    return render(request, "core/map.html", {"title": "Map", "layers": shown, "points": points, "api_key": geo.api_key(), "first": first,
+                                             "overview_embed": geo.embed_url(-20.19, 32.62, 9)})
