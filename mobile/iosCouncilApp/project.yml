@@ -13,7 +13,7 @@ targets:
       path: iosCouncilApp/Info.plist
       properties:
         CFBundleDisplayName: CRDC Council
-        CRDCServerURL: "https://ems.chipingerdc.gov.zw"
+        CRDCServerURL: "https://crdc.pythonanywhere.com"
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         NSAppTransportSecurity:

@@ -23,7 +23,7 @@ import zw.gov.chipingerdc.shared.model.AppKind
  * under "Server settings" on the login screen.
  */
 fun main() = application {
-    val server = System.getProperty("crdc.server") ?: System.getenv("CRDC_SERVER_URL") ?: "https://staff.chipingerdc.gov.zw"
+    val server = System.getProperty("crdc.server") ?: System.getenv("CRDC_SERVER_URL") ?: "https://crdc.pythonanywhere.com"
     val sdk = CouncilSdk(DatabaseDriverFactory(), AppKind.COUNCIL, server)
     Window(
         onCloseRequest = ::exitApplication,

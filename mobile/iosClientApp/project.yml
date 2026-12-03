@@ -13,7 +13,7 @@ targets:
       path: iosClientApp/Info.plist
       properties:
         CFBundleDisplayName: Chipinge RDC
-        CRDCServerURL: "https://ems.chipingerdc.gov.zw"
+        CRDCServerURL: "https://crdc.pythonanywhere.com"
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         NSAppTransportSecurity:

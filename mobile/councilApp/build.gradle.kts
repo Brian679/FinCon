@@ -53,7 +53,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "SERVER_URL", "\"${project.findProperty("councilServerUrl") ?: "http://10.0.2.2:8000"}\"")
+        buildConfigField("String", "SERVER_URL", "\"${project.findProperty("councilServerUrl") ?: "https://crdc.pythonanywhere.com"}\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes {

@@ -28,9 +28,9 @@ server validates them (see the main README, section 2).
 * For iOS: a Mac with Xcode 15+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
 ## Server address
-* Android: the default comes from `councilServerUrl` in `gradle.properties` (`http://10.0.2.2:8000` = the
-  development server on the computer running the Android emulator). Build for production with
-  `./gradlew :councilApp:assembleRelease -PcouncilServerUrl=https://ems.chipingerdc.gov.zw`.
+* Default for every app (Android, iOS, desktop): `https://crdc.pythonanywhere.com`.
+* Android: the default comes from `councilServerUrl` in `gradle.properties`. To use a local development
+  server from the Android emulator, build with `-PcouncilServerUrl=http://10.0.2.2:8000`.
 * iOS: `CRDCServerURL` in each `project.yml`.
 * Users can also change it on the login screen under *Server settings*.
 
@@ -54,7 +54,7 @@ cd mobile
 ./gradlew :councilApp:packageDistributionForCurrentOS       # installer: .msi/.exe (Windows), .dmg (macOS), .deb (Linux)
 ./gradlew :clientApp:run                                    # ratepayer / shop-owner app
 ```
-Server address: `CRDC_SERVER_URL=https://staff.chipingerdc.gov.zw` (or `-Dcrdc.server=...`), or *Server settings* on
+Server address (default `https://crdc.pythonanywhere.com`): `CRDC_SERVER_URL=...` (or `-Dcrdc.server=...`), or *Server settings* on
 the login screen. The offline database is a file in the user's profile (`~/.chipinge-rdc/`), so work saved offline
 survives closing the app and restarting the computer. Esc goes back one screen.
 

@@ -1,7 +1,7 @@
 import SwiftUI
 import ClientApp
 
-private let serverUrl = Bundle.main.object(forInfoDictionaryKey: "CRDCServerURL") as? String ?? "https://ems.chipingerdc.gov.zw"
+private let serverUrl = Bundle.main.object(forInfoDictionaryKey: "CRDCServerURL") as? String ?? "https://crdc.pythonanywhere.com"
 
 @main
 struct iOSApp: App {
