@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.model.Certificate
 import zw.gov.chipingerdc.shared.model.Entities
 import zw.gov.chipingerdc.shared.ui.AppScreen
@@ -143,7 +144,7 @@ fun CertificateViewScreen(ctx: CCtx, id: String) {
                     runCatching {
                         val link = ctx.sdk.postJson("certificates/${x.id}/print-link/", buildJsonObject { })
                         (link["url"] as? JsonPrimitive)?.content?.let { uri.openUri(it) }
-                    }.onFailure { error = it.message ?: "No connection. Try again when you are online." }
+                    }.onFailure { error = userError(it) }
                     busy = false
                 }
             }) }

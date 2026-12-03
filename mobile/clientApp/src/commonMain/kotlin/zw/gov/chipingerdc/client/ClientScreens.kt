@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import kotlinx.datetime.toLocalDateTime
@@ -72,7 +73,6 @@ import zw.gov.chipingerdc.shared.ui.StatusChip
 import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
-private const val ONLINE_ONLY = "This needs an internet connection. Please connect and try again."
 
 // ------------------------------------------------------------------ register
 
@@ -162,7 +162,7 @@ fun PayScreen(ctx: CCtx, accountId: String?, billId: String?) {
                         val ref = AppJson.decodeFromJsonElement(OnlinePayment.serializer(), p).reference
                         ctx.back()
                         ctx.go(CScreen.Payment(ref))
-                    }.onFailure { error = it.message ?: ONLINE_ONLY }
+                    }.onFailure { error = userError(it) }
                     busy = false
                 }
             })
@@ -184,7 +184,7 @@ fun PaymentScreen(ctx: CCtx, reference: String) {
             payment = AppJson.decodeFromJsonElement(OnlinePayment.serializer(), obj)
             if (payment?.status == "PAID") sdk.sync.sync()
             error = null
-        }.onFailure { error = it.message ?: ONLINE_ONLY }
+        }.onFailure { error = userError(it) }
     }
     LaunchedEffect(reference) {
         while (true) {
@@ -282,7 +282,7 @@ fun LicencesScreen(ctx: CCtx) {
                         scope.launch {
                             runCatching { ctx.sdk.postJson("licences/${l.id}/print-link/", buildJsonObject { }) }
                                 .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
-                                .onFailure { printError = it.message ?: "No connection. Try again when you are online." }
+                                .onFailure { printError = userError(it) }
                         }
                     })
                     if (l.rejectionReason.isNotBlank()) KeyValue("Reason", l.rejectionReason)

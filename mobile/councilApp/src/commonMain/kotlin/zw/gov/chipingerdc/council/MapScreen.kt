@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.AdminButton
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.CrdcColors
@@ -56,11 +57,11 @@ fun MapScreen(ctx: Ctx) {
                 points = (r["points"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
                 layers = (r["layers"] as? JsonArray)?.map { it.jsonObject }?.map { it.m("key") to it.m("label") } ?: emptyList()
             }
-            .onFailure { error = it.message ?: "Could not reach the council server." }
+            .onFailure { error = userError(it) }
     }
     AppScreen("Map", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            error?.let { Message("The map needs a connection. $it", MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
+            error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
             val all = points.orEmpty()
             val counts = all.groupingBy { it.m("layer") }.eachCount()
             val shownLayers = layers.filter { (counts[it.first] ?: 0) > 0 }

@@ -111,7 +111,7 @@ fun ChangePasswordScreen(sdk: CouncilSdk, onBack: () -> Unit) {
                 scope.launch {
                     msg = runCatching { sdk.changePassword(old, new1) }.fold(
                         { old = ""; new1 = ""; new2 = ""; "Your password was changed." to MessageKind.SUCCESS },
-                        { (it.message ?: "Could not reach the council server – you need a connection to change your password.") to MessageKind.ERROR })
+                        { userError(it) to MessageKind.ERROR })
                     busy = false
                 }
             })

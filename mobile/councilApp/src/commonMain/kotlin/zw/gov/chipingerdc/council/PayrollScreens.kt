@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.prettyDate
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +94,7 @@ fun MyProfileScreen(ctx: Ctx) {
                     Kpi("Left", left.toString(), if (waiting > 0) "$waiting waiting" else null, CrdcColors.Success, Modifier.weight(1f))
                 }
                 myLeave.sortedByDescending { it.startDate }.take(5).forEach {
-                    RowCard(it.leaveTypeLabel, "${it.startDate} – ${it.endDate} · ${it.days} day(s)" +
+                    RowCard(it.leaveTypeLabel, "${prettyDate(it.startDate)} – ${prettyDate(it.endDate)} · ${it.days} day(s)" +
                         (if (it.status == "PENDING" && it.stageLabel.isNotBlank()) "\nPending approval – ${it.stageLabel}" else ""), null, it.statusLabel,
                         it.status, it.localNote) { ctx.go(Screen.LeaveDetail(it.id)) }
                 }

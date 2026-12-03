@@ -137,7 +137,7 @@ fun LeaveScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No leave applications.") }
             items(list.matching(listQuery), key = { it.id }) { l ->
-                RowCard(l.employeeName.ifBlank { ctx.me.fullName }, "${l.leaveTypeLabel} · ${l.startDate} – ${l.endDate} · ${l.days} day(s)" +
+                RowCard(l.employeeName.ifBlank { ctx.me.fullName }, "${l.leaveTypeLabel} · ${prettyDate(l.startDate)} – ${prettyDate(l.endDate)} · ${l.days} day(s)" +
                     (if (l.status == "PENDING" && l.stageLabel.isNotBlank()) "\nPending approval – ${l.stageLabel}" else "\n${l.decisionComment}"), null,
                     l.statusLabel.ifBlank { l.status }, l.status, l.localNote) { ctx.go(Screen.LeaveDetail(l.id)) }
             }
@@ -202,7 +202,6 @@ fun SyncCentreScreen(ctx: Ctx) {
         ListScreen {
             item {
                 SectionCard("This phone") {
-                    KeyValue("Server", ctx.sdk.session.baseUrl)
                     KeyValue("Last sync", prettyDate(ctx.sync.lastSync))
                     KeyValue("Connection", when (ctx.sync.online) { true -> "Online"; false -> "Offline"; null -> "Unknown" })
                     KeyValue("Waiting to upload", ctx.pending.toString())

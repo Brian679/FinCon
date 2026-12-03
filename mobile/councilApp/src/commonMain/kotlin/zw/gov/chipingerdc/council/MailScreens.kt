@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.clickable
@@ -56,7 +57,6 @@ import zw.gov.chipingerdc.shared.ui.StatusChip
 import zw.gov.chipingerdc.shared.ui.bottomRule
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
-private const val OFFLINE = "No connection. Please try again when online."
 
 val FILE_KINDS = listOf("SCAN" to "Scanned letter", "QUOTE" to "Quotation", "INVOICE" to "Invoice", "DELIVERY" to "Delivery note",
     "EVIDENCE" to "Supporting document", "PHOTO" to "Photo", "OTHER" to "Other")
@@ -87,7 +87,7 @@ fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List
         busy = true
         scope.launch {
             runCatching { uploadAttachment(sdk, targetType, targetId, kind, f); sdk.sync.sync() }
-                .onSuccess { msg = "${f.name} attached." to true; adding = false }.onFailure { msg = (it.message ?: OFFLINE) to false }
+                .onSuccess { msg = "${f.name} attached." to true; adding = false }.onFailure { msg = userError(it) to false }
             busy = false
         }
     }
@@ -100,7 +100,7 @@ fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List
                 scope.launch {
                     runCatching { sdk.postJson("attachments/${f.id}/link/", buildJsonObject { }) }
                         .onSuccess { r -> (r["url"] as? JsonPrimitive)?.content?.let { uri.openUri(it) } }
-                        .onFailure { msg = (it.message ?: OFFLINE) to false }
+                        .onFailure { msg = userError(it) to false }
                 }
             }.padding(vertical = 8.dp)) {
                 Text(f.name, fontSize = 14.sp, color = CrdcColors.Blue, fontWeight = FontWeight.SemiBold)

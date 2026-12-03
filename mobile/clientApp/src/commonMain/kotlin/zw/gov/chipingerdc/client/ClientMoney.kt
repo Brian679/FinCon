@@ -23,6 +23,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.model.AppJson
 import zw.gov.chipingerdc.shared.model.Bill
 import zw.gov.chipingerdc.shared.model.Certificate
@@ -181,7 +182,7 @@ fun PayBillsScreen(ctx: CCtx, ids: List<String>) {
                         val ref = AppJson.decodeFromJsonElement(OnlinePayment.serializer(), p).reference
                         ctx.back()
                         ctx.go(CScreen.Payment(ref))
-                    }.onFailure { error = it.message ?: "No connection. Try again when you are online." }
+                    }.onFailure { error = userError(it) }
                     busy = false
                 }
             })

@@ -3,6 +3,7 @@ package zw.gov.chipingerdc.council
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import zw.gov.chipingerdc.shared.ui.prettyDate
 import zw.gov.chipingerdc.shared.model.Entities
 import zw.gov.chipingerdc.shared.model.FundsRequest
 import zw.gov.chipingerdc.shared.model.LeaveRequest
@@ -59,7 +60,7 @@ fun rememberApprovals(ctx: Ctx): List<Approval> {
         vouchers.forEach { v -> voucherStage(me, v)?.let { add(Approval("Payment voucher", v.number, "${v.payeeName} · ${v.currency} ${v.amount}", it, Screen.VoucherDetail(v.id))) } }
         licences.forEach { l -> licenceStage(me, l)?.let { add(Approval("Licence", l.number, l.businessName, it, Screen.LicenceDetail(l.id))) } }
         leave.filter { it.status == "PENDING" && it.employee != me.id && it.localNote == null && me.id in it.approvers }
-            .forEach { add(Approval("Leave", it.employeeName, "${it.leaveTypeLabel} ${it.startDate} – ${it.endDate} (${it.days} days)",
+            .forEach { add(Approval("Leave", it.employeeName, "${it.leaveTypeLabel} ${prettyDate(it.startDate)} – ${prettyDate(it.endDate)} (${it.days} days)",
                 it.stageLabel.ifBlank { "Approval" }, Screen.LeaveDetail(it.id), leave = it)) }
         if (me.can("receipt.void_approve")) receipts.filter {
             it.status == "VOID_REQ" && it.voidRequestedBy != me.id && it.receivedBy != me.id && it.localNote == null

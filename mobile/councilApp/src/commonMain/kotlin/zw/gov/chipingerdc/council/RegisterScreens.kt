@@ -371,7 +371,7 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
             }
             SectionCard("Maintenance & condition history") {
                 if (a.history.isEmpty()) Text("No history.", color = CrdcColors.Muted)
-                a.history.forEach { KeyValue("${it.date} · ${it.condition}", "${it.workDone} ($${money(it.cost)})") }
+                a.history.forEach { KeyValue("${prettyDate(it.date)} · ${it.condition}", "${it.workDone} ($${money(it.cost)})") }
             }
             if (ctx.me.can("assets.manage", "assets.condition")) {
                 ActionPanel("Field condition report / repair", listOf(FieldSpec("condition", "Condition now", "choice", Choices.assetConditions, a.condition),

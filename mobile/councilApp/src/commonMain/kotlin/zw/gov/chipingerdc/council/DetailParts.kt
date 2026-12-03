@@ -121,7 +121,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                         KeyValue("Requested by", r.requestedByName)
                         KeyValue("Purpose", r.purpose)
                         if (r.destination.isNotBlank()) KeyValue("Destination", r.destination)
-                        if (r.departDate != null) KeyValue("Travel dates", "${r.departDate} – ${r.returnDate ?: ""}")
+                        if (r.departDate != null) KeyValue("Travel dates", "${prettyDate(r.departDate)} – ${r.returnDate?.let { prettyDate(it) } ?: ""}")
                         if (r.travellers.isNotBlank()) KeyValue("Officers travelling", r.travellers)
                         r.neededBy?.let { KeyValue("Needed by", it) }
                         KeyValue("Pay to", r.payeeName.ifBlank { r.requestedByName } + " · " + r.paymentMethodLabel)

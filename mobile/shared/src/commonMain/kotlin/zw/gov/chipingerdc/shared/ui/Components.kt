@@ -398,6 +398,7 @@ enum class MessageKind { SUCCESS, WARNING, ERROR, INFO }
 /** ul.messagelist li */
 @Composable
 fun Message(text: String, kind: MessageKind, modifier: Modifier = Modifier) {
+    if (text == NO_INTERNET) { NoInternetMessage(modifier); return }
     val (bg, icon, iconColor) = when (kind) {
         MessageKind.SUCCESS -> Triple(CrdcColors.MsgSuccess, "✔", CrdcColors.Success)
         MessageKind.WARNING -> Triple(CrdcColors.MsgWarning, "⚠", CrdcColors.Warning)

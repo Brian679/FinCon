@@ -25,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.CrdcColors
 import zw.gov.chipingerdc.shared.ui.Field
@@ -52,12 +53,12 @@ fun ContractsScreen(ctx: Ctx) {
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(reload) {
         error = null
-        runCatching { ctx.sdk.getJson("contracts/") }.onSuccess { data = it }.onFailure { error = it.message ?: "Could not reach the council server." }
+        runCatching { ctx.sdk.getJson("contracts/") }.onSuccess { data = it }.onFailure { error = userError(it) }
     }
     AppScreen("Contracted Personnel", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) })
-            error?.let { Message("Unavailable offline. $it", MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
+            error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
             var q by remember { mutableStateOf("") }
             Field("Search", q, { q = it })
             val rows = data?.ctList("contracts").orEmpty().filter { c -> q.isBlank() || c.toString().contains(q.trim(), ignoreCase = true) }
@@ -144,7 +145,7 @@ fun ContractFormScreen(ctx: Ctx) {
                             put("position", position); put("firm", firm); put("scope_of_work", scopeOfWork); put("start_date", start); put("end_date", end)
                             putJsonArray("features") { chosen.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
                         })
-                    }.onSuccess { issued = it }.onFailure { error = it.message ?: "Could not reach the council server." }
+                    }.onSuccess { issued = it }.onFailure { error = userError(it) }
                     busy = false
                 }
             })
@@ -166,7 +167,7 @@ fun ContractDetailScreen(ctx: Ctx, id: Int) {
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(reload) {
         runCatching { ctx.sdk.getJson("contracts/$id/") }.onSuccess { c = it; end = it.ctStr("end_date"); chosen.clear(); chosen.addAll(it.ctStrings("features")) }
-            .onFailure { error = it.message ?: "Could not reach the council server." }
+            .onFailure { error = userError(it) }
         runCatching { ctx.sdk.getJson("contracts/") }.onSuccess { features = it.ctList("features") }
     }
     fun act(body: JsonObject) {
@@ -174,7 +175,7 @@ fun ContractDetailScreen(ctx: Ctx, id: Int) {
         scope.launch {
             runCatching { ctx.sdk.postJson("contracts/$id/", body) }
                 .onSuccess { r -> c = r; code = r.ctStr("code").ifBlank { null }; editing = false; reason = "" }
-                .onFailure { error = it.message ?: "Could not reach the council server." }
+                .onFailure { error = userError(it) }
         }
     }
     AppScreen(c?.ctStr("reference") ?: "Contracted personnel", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {

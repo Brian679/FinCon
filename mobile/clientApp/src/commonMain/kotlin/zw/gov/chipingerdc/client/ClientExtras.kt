@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.background
@@ -97,7 +98,7 @@ fun FindFineScreen(ctx: CCtx) {
                         listOf(Entities.ACCOUNTS, Entities.BILLS, Entities.FINES, Entities.RECEIPTS).forEach { ctx.sdk.store.resetCursor(it) }
                         ctx.sdk.sync.sync()
                         ctx.back()
-                    }.onFailure { error = it.message ?: "Could not find the fine – are you online?" }
+                    }.onFailure { error = userError(it) }
                     busy = false
                 }
             })

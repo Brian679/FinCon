@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.client
 
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.Canvas
@@ -67,7 +68,6 @@ import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
 private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.content ?: ""
-private const val OFFLINE = "No connection. Try again when you are online."
 
 /** Show / hide the balance. */
 @Composable
@@ -196,7 +196,7 @@ fun RegisterScreen(sdk: CouncilSdk, onDone: () -> Unit) {
                     runCatching {
                         sdk.register(sdk.session.baseUrl, RegisterRequest(first, last, username, email, phone, nid, "", p1, p2))
                         sdk.login(sdk.session.baseUrl, username, p1)
-                    }.onFailure { msg = it.message ?: OFFLINE }
+                    }.onFailure { msg = userError(it) }
                     busy = false
                 }
             })
@@ -235,7 +235,7 @@ fun ProfileScreen(ctx: CCtx) {
                             put("first_name", first.trim()); put("last_name", last.trim()); put("phone", phone.trim()); put("email", email.trim())
                             put("national_id", nid.trim()); put("ward", ward.trim())
                         })
-                    }.onSuccess { msg = "Saved." to true }.onFailure { msg = (it.message ?: OFFLINE) to false }
+                    }.onSuccess { msg = "Saved." to true }.onFailure { msg = userError(it) to false }
                     busy = false
                 }
             })
@@ -266,7 +266,7 @@ fun LinkAccountScreen(ctx: CCtx) {
                         listOf(Entities.ACCOUNTS, Entities.PROPERTIES, Entities.BILLS, Entities.RECEIPTS, Entities.LICENCES).forEach { ctx.sdk.store.resetCursor(it) }
                         ctx.sdk.sync.sync()
                         ctx.back()
-                    }.onFailure { error = it.message ?: OFFLINE }
+                    }.onFailure { error = userError(it) }
                     busy = false
                 }
             })
@@ -395,7 +395,7 @@ fun PlansScreen(ctx: CCtx) {
     val pick = rememberFilePicker { f ->
         val id = target
         if (f != null && id != null) scope.launch {
-            runCatching { uploadPlanFile(ctx.sdk, id, f) }.onSuccess { msg = "Plan file sent." to true }.onFailure { msg = (it.message ?: OFFLINE) to false }
+            runCatching { uploadPlanFile(ctx.sdk, id, f) }.onSuccess { msg = "Plan file sent." to true }.onFailure { msg = userError(it) to false }
         }
     }
     AppScreen("My building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {

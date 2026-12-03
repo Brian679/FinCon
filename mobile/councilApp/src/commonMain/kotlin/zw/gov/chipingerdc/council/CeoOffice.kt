@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.CrdcColors
 import zw.gov.chipingerdc.shared.ui.Field
@@ -35,11 +36,11 @@ fun CeoAwaitingScreen(ctx: Ctx) {
         error = null
         runCatching { ctx.sdk.getJson("ceo/awaiting/") }
             .onSuccess { items = (it["items"] as? JsonArray)?.map { x -> x.jsonObject } ?: emptyList() }
-            .onFailure { error = it.message ?: "Could not reach the council server." }
+            .onFailure { error = userError(it) }
     }
     AppScreen("Awaiting the CEO", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            error?.let { Message("Unavailable offline. $it", MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
+            error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
             Field("Search", q, { q = it })
             val shown = items.orEmpty().filter { q.isBlank() || it.toString().contains(q.trim(), ignoreCase = true) }
             if (items != null && shown.isEmpty()) Text("Nothing is awaiting the CEO.", color = CrdcColors.Muted)

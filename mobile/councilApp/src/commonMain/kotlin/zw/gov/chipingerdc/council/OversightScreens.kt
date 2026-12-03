@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.prettyDate
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.layout.Arrangement
@@ -143,7 +144,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
             SectionCard("Pending approval – Head of Department") {
                 if (waitingReqs.isEmpty() && waitingLeave.isEmpty() && toVerify.isEmpty()) Text("Nothing waiting.", color = CrdcColors.Muted)
                 waitingReqs.forEach { r -> RowCard("Requisition ${r.number}", "${r.requestedByName} · ${r.purpose}", "$${money(r.total)}") { ctx.go(Screen.RequisitionDetail(r.id)) } }
-                waitingLeave.forEach { l -> RowCard("Leave: ${l.employeeName}", "${l.leaveTypeLabel} ${l.startDate} – ${l.endDate}", null, "Approve", "PENDING") { ctx.go(Screen.Approvals) } }
+                waitingLeave.forEach { l -> RowCard("Leave: ${l.employeeName}", "${l.leaveTypeLabel} ${prettyDate(l.startDate)} – ${prettyDate(l.endDate)}", null, "Approve", "PENDING") { ctx.go(Screen.Approvals) } }
                 toVerify.forEach { a -> RowCard("Activity report: ${a.title}", "${a.officerName} · ${a.participants} participants") { ctx.go(Screen.ActivityDetail(a.id)) } }
             }
             SectionCard("Staff (${deptStaff.size})") {

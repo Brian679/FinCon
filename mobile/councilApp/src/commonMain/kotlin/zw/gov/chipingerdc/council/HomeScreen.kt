@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import zw.gov.chipingerdc.shared.ui.prettyDate
 import zw.gov.chipingerdc.shared.ui.Field
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -334,7 +335,7 @@ fun HomeScreen(ctx: Ctx) {
             }
             SectionCard("My tasks (${myTasks.size})") {
                 if (myTasks.isEmpty()) Empty("No open tasks.")
-                myTasks.take(4).forEach { t -> RowCard(t.title, "${t.reference} · due ${t.dueDate ?: "-"} · from ${t.assignedByName}", null, t.statusLabel, t.status) { ctx.go(Screen.TaskDetail(t.id)) } }
+                myTasks.take(4).forEach { t -> RowCard(t.title, "${t.reference} · due ${prettyDate(t.dueDate)} · from ${t.assignedByName}", null, t.statusLabel, t.status) { ctx.go(Screen.TaskDetail(t.id)) } }
             }
             if (myFunds.isNotEmpty()) SectionCard("My requests for funds & purchases (${myFunds.size})") {
                 myFunds.forEach { r -> RowCard(r.title, r.statusLabel, "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) { ctx.go(Screen.FundsDetail(r.id)) } }

@@ -54,3 +54,13 @@ fun NoInternetMessage(modifier: Modifier = Modifier) {
         Text(NO_INTERNET, color = CrdcColors.Body, fontSize = 13.sp)
     }
 }
+
+/**
+ * What to tell the user when a request fails: the server's own message (e.g. "Not enough funds"),
+ * or simply "No internet connection." – never technical details or the server address.
+ */
+fun userError(e: Throwable): String = when (e) {
+    is zw.gov.chipingerdc.shared.api.ApiException, is zw.gov.chipingerdc.shared.api.AuthExpiredException -> e.message ?: NO_INTERNET
+    else -> NO_INTERNET
+}
+

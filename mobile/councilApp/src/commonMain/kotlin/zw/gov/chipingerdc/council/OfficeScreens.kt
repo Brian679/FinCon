@@ -3,6 +3,7 @@ package zw.gov.chipingerdc.council
 import androidx.compose.ui.Alignment
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.putJsonArray
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
 import androidx.compose.foundation.background
@@ -411,12 +412,12 @@ private fun OnlineScreen(ctx: Ctx, title: String, path: String, content: @Compos
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(path, reload) {
         error = null
-        runCatching { ctx.sdk.getJson(path) }.onSuccess { data = it }.onFailure { error = it.message ?: "Could not reach the council server." }
+        runCatching { ctx.sdk.getJson(path) }.onSuccess { data = it }.onFailure { error = userError(it) }
     }
     AppScreen(title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             error?.let {
-                Message("Report unavailable offline. $it", MessageKind.WARNING)
+                Message(it, MessageKind.WARNING)
                 SecondaryButton("Try again", { reload++ })
             }
             data?.let { d -> if (d["detail"] != null) Message(d.str("detail"), MessageKind.ERROR) else content(d) } ?: if (error == null) Text("Loading…") else Unit

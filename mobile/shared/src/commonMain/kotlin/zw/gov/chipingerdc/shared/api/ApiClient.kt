@@ -40,6 +40,9 @@ import zw.gov.chipingerdc.shared.model.RegisterRequest
 /** The server rejected the credentials / the session has expired: the user must log in again. */
 class AuthExpiredException(message: String = "Your session has expired. Please log in again.") : Exception(message)
 
+const val SERVER_DOWN = "The council server is not responding. Try again later."
+const val TRY_AGAIN = "Something went wrong. Please try again."
+
 /** The server answered with an error the user should see (validation, permission ...). */
 class ApiException(message: String, val status: Int) : Exception(message)
 
@@ -61,16 +64,26 @@ class ApiClient(private val session: Session, private val app: AppKind) {
     }
 
     private suspend fun errorMessage(resp: HttpResponse): String {
+        // Server faults (5xx) never show technical details to users.
+        if (resp.status.value >= 500) return SERVER_DOWN
         val text = runCatching { resp.bodyAsText() }.getOrDefault("")
         val obj = runCatching { AppJson.parseToJsonElement(text) as JsonObject }.getOrNull()
         val detail = obj?.get("detail")
         return when {
             detail != null -> runCatching { detail.jsonPrimitive.content }.getOrElse { detail.toString().trim('[', ']', '"') }
-            obj?.get("errors") != null -> obj["errors"].toString()
-            text.isNotBlank() && text.length < 300 -> text
-            else -> "Server error (${resp.status.value})"
+            obj != null -> plainMessages(obj["errors"] ?: obj).ifBlank { TRY_AGAIN }
+            else -> TRY_AGAIN
         }
     }
+
+    /** {"amount": ["Enter a number."], "phone": ["Required."]} -> "Enter a number. Required." (no field names or JSON). */
+    private fun plainMessages(e: kotlinx.serialization.json.JsonElement): String = when (e) {
+        is JsonObject -> e.values.joinToString(" ") { plainMessages(it) }
+        is kotlinx.serialization.json.JsonArray -> e.joinToString(" ") { plainMessages(it) }
+        is kotlinx.serialization.json.JsonNull -> ""
+        is kotlinx.serialization.json.JsonPrimitive -> e.content
+        else -> ""
+    }.trim()
 
     /** Authenticated call with one automatic token refresh on 401. */
     private suspend fun authed(block: suspend (token: String) -> HttpResponse): HttpResponse {
