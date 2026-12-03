@@ -1,0 +1,2 @@
+# The Django backend's packages (for hosts that look for requirements.txt at the repository root).
+-r backend/requirements.txt
