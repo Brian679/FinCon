@@ -59,7 +59,7 @@ fun CertificatesScreen(ctx: CCtx) {
                     Text(listOf(c.reference, c.subjectName.takeIf { it.isNotBlank() }?.let { "for $it" } ?: "", c.propertyLabel.ifBlank { c.address }, c.purpose,
                         c.otherPartyName).filter { it.isNotBlank() }.joinToString(" · "),
                         fontSize = 12.sp, color = CrdcColors.Muted)
-                    Row { StatusChip(c.statusLabel.ifBlank { "Waiting to send" }, c.status) }
+                    Row { StatusChip(c.statusLabel.ifBlank { "Processing" }, c.status) }
                     when (c.status) {
                         "FEE_DUE" -> if (c.feeBill != null && bills.firstOrNull { it.id == c.feeBill }?.status != "PAID")
                             PrimaryButton("Pay USD ${money(c.fee ?: "0")} fee", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(c.feeBill))) })
@@ -148,7 +148,7 @@ fun RequestCertificateScreen(ctx: CCtx) {
                 val label = Choices.certificateKinds.first { it.first == kind }.second
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("kind", kind); put("kind_label", label); put("purpose", purpose)
-                    put("address", address); put("other_party_name", otherName); put("status", "FEE_DUE"); put("status_label", "Waiting to send")
+                    put("address", address); put("other_party_name", otherName); put("status", if (kind == "RESIDENCE") "PROCESSING" else "FEE_DUE"); put("status_label", if (kind == "RESIDENCE") "Being issued" else "Processing")
                     put("property_label", place?.second ?: ""); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
                     put("subject_name", "${sFirst.trim()} ${sLast.trim()}".trim())
                 }
