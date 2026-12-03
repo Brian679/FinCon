@@ -302,12 +302,9 @@ fun LicencesScreen(ctx: CCtx) {
 
 @Composable
 fun ApplyLicenceScreen(ctx: CCtx) {
-    val accounts by ctx.sdk.observe(Entities.ACCOUNTS, ClientAccount.serializer()).collectAsState(initial = emptyList())
-    var account by remember { mutableStateOf<ClientAccount?>(null) }
-    if (account == null && accounts.isNotEmpty()) account = accounts.first()
     val props by ctx.sdk.observe(Entities.PROPERTIES, Property.serializer()).collectAsState(initial = emptyList())
     val rented by ctx.sdk.observe(Entities.TENANCIES, Tenancy.serializer()).collectAsState(initial = emptyList())
-    var stand by remember { mutableStateOf<Property?>(null) }
+    var standNo by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("SHOP") }
     var name by remember { mutableStateOf("") }
     var activity by remember { mutableStateOf("") }
@@ -315,20 +312,18 @@ fun ApplyLicenceScreen(ctx: CCtx) {
     var ward by remember { mutableStateOf("") }
     AppScreen("Apply for a licence", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            if (accounts.isEmpty()) {
-                PrimaryButton("Link a council account", onClick = { ctx.go(CScreen.LinkAccount) })
-                return@ScrollColumn
-            }
-            Picker("Council account", accounts, account, { "${it.accountNumber} – ${it.name}" }, { account = it })
-            val places = props.filter { it.account == account?.id }.map { Triple(it.id, "Stand ${it.standNumber} ${it.areaName} ${it.businessName}".trim(), it) } +
-                rented.filter { it.tenant == account?.id && it.isActive }.map {
-                    Triple(it.property, "Stand ${it.standNumber} ${it.areaName} (rented)", Property(id = it.property, standNumber = it.standNumber,
-                        areaName = it.areaName, location = it.location, businessName = it.businessName))
+            Field("Stand number (leave blank if you have none)", standNo, { v ->
+                standNo = v.uppercase()
+                // fill in the business and premises from the stand, when it is one of theirs
+                val typed = cleanStand(v)
+                val p = props.firstOrNull { cleanStand(it.standNumber) == typed }
+                    ?: rented.firstOrNull { it.isActive && cleanStand(it.standNumber) == typed }?.let {
+                        Property(id = it.property, standNumber = it.standNumber, areaName = it.areaName, location = it.location, businessName = it.businessName)
+                    }
+                if (p != null) {
+                    if (name.isBlank()) name = p.businessName
+                    if (premises.isBlank()) premises = "Stand ${p.standNumber}, ${p.areaName.ifBlank { p.location }}"
                 }
-            Picker("Stand / shop", places, places.firstOrNull { it.first == stand?.id }, { it.second }, { (_, _, p) ->
-                stand = p
-                if (name.isBlank()) name = p.businessName
-                if (premises.isBlank()) premises = "Stand ${p.standNumber}, ${p.areaName.ifBlank { p.location }}"
             })
             ChoicePicker("Licence type", Choices.licenceTypes, type) { type = it }
             Field("Business / trading name", name, { name = it })
@@ -340,12 +335,12 @@ fun ApplyLicenceScreen(ctx: CCtx) {
                 val now = ctx.sdk.nowIso()
                 val label = Choices.licenceTypes.first { it.first == type }.second
                 val optimistic = buildJsonObject {
-                    put("id", id); put("number", "(pending)"); put("licence_type", type); put("licence_type_label", label); put("account", account!!.id)
+                    put("id", id); put("number", "(pending)"); put("licence_type", type); put("licence_type_label", label)
                     put("business_name", name); put("premises", premises); put("status", "APPLIED"); put("status_label", "Waiting to send")
                     put("updated_at", now); put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("licence.apply", "Licence application: $name", Entities.LICENCES, id, optimistic) {
-                    put("id", id); put("account", account!!.id); stand?.let { put("property", it.id) }; put("licence_type", type); put("business_name", name)
+                    put("id", id); cleanStand(standNo).takeIf { it.isNotBlank() }?.let { put("stand_number", it) }; put("licence_type", type); put("business_name", name)
                     put("business_activity", activity); put("premises", premises); ward.toIntOrNull()?.let { put("ward", it) }
                 }
                 ctx.back()

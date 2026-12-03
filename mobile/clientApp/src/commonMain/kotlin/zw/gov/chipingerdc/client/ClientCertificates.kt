@@ -82,7 +82,7 @@ fun RequestCertificateScreen(ctx: CCtx) {
     val rented by ctx.sdk.observe(Entities.TENANCIES, Tenancy.serializer()).collectAsState(initial = emptyList())
     val heads by ctx.sdk.observe(Entities.REVENUE_HEADS, RevenueHead.serializer()).collectAsState(initial = emptyList())
     var kind by remember { mutableStateOf("RESIDENCE") }
-    var place by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var standNo by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var purpose by remember { mutableStateOf("") }
     var otherName by remember { mutableStateOf("") }
@@ -97,20 +97,23 @@ fun RequestCertificateScreen(ctx: CCtx) {
     var sId by remember { mutableStateOf(ctx.me.nationalId) }
     var sPhone by remember { mutableStateOf("") }
     var sRel by remember { mutableStateOf("CHILD") }
-    val owned = props.map { it.id to "Stand ${it.standNumber} · ${it.businessName.ifBlank { it.areaName.ifBlank { it.location } }}" }
-    val places = if (kind == "RESIDENCE") owned + rented.filter { it.isActive }.map { it.property to "Stand ${it.standNumber} · ${it.areaName} (rented)" } else owned
+    // the stand the resident typed, if it is one of theirs (owned, or rented for a proof of residence)
+    val typed = cleanStand(standNo)
+    val owned = props.map { it.id to it.standNumber }
+    val places = if (kind == "RESIDENCE") owned + rented.filter { it.isActive }.map { it.property to it.standNumber } else owned
+    val place = places.firstOrNull { typed.isNotBlank() && cleanStand(it.second) == typed }
     val fee = heads.firstOrNull { it.code == FEE_HEADS[kind] }?.defaultAmount
     val dateOk = date.isBlank() || Regex("""\d{4}-\d{2}-\d{2}""").matches(date)
     val ok = dateOk && when (kind) {
-        "RESIDENCE" -> (place != null || address.isNotBlank()) && sFirst.isNotBlank() && sLast.isNotBlank() && sId.isNotBlank() &&
+        "RESIDENCE" -> (typed.isNotBlank() || address.isNotBlank()) && sFirst.isNotBlank() && sLast.isNotBlank() && sId.isNotBlank() &&
             (forWho == "ME" || place != null)
-        "CESSION" -> place != null && otherName.isNotBlank() && otherId.isNotBlank()
-        else -> place != null
+        "CESSION" -> typed.isNotBlank() && otherName.isNotBlank() && otherId.isNotBlank()
+        else -> typed.isNotBlank()
     }
     AppScreen(if (kind == "RESIDENCE") "Request proof of residence" else "Request a letter or certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            ChoicePicker("Letter / certificate", Choices.certificateKinds, kind) { kind = it; place = null }
-            Picker("Stand", places, place, { it.second }, { place = it })
+            ChoicePicker("Letter / certificate", Choices.certificateKinds, kind) { kind = it }
+            Field("Stand number", standNo, { standNo = it.uppercase(); forWho = "ME" })
             when (kind) {
                 "RESIDENCE" -> {
                     val onStand = people.filter { it.property == place?.first && it.isActive }
@@ -132,7 +135,7 @@ fun RequestCertificateScreen(ctx: CCtx) {
                         Field("Phone", sPhone, { sPhone = it })
                         ChoicePicker("Relationship", Choices.relationships2, sRel) { sRel = it }
                     }
-                    if (place == null) Field("Where I live (village, street, stand)", address, { address = it })
+                    if (typed.isBlank()) Field("Where I live (village, street)", address, { address = it })
                     Field("What it is for (bank, school, passport …)", purpose, { purpose = it })
                 }
                 "CLEARANCE", "OWNERSHIP" -> Field("What it is for (sale, bank loan …)", purpose, { purpose = it })
@@ -149,11 +152,11 @@ fun RequestCertificateScreen(ctx: CCtx) {
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("kind", kind); put("kind_label", label); put("purpose", purpose)
                     put("address", address); put("other_party_name", otherName); put("status", if (kind == "RESIDENCE") "PROCESSING" else "FEE_DUE"); put("status_label", if (kind == "RESIDENCE") "Being issued" else "Processing")
-                    put("property_label", place?.second ?: ""); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
+                    put("property_label", if (typed.isNotBlank()) "Stand $typed" else ""); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
                     put("subject_name", "${sFirst.trim()} ${sLast.trim()}".trim())
                 }
                 ctx.sdk.enqueue("certificate.request", label, Entities.CERTIFICATES, id, opt) {
-                    put("id", id); put("kind", kind); place?.let { put("property", it.first) }; put("address", address); put("purpose", purpose)
+                    put("id", id); put("kind", kind); if (typed.isNotBlank()) put("stand_number", typed); put("address", address); put("purpose", purpose)
                     put("other_party_name", otherName); put("other_party_id", otherId); if (date.isNotBlank()) put("event_date", date); put("place", cemetery)
                     if (kind == "RESIDENCE") {
                         put("subject_name", "${sFirst.trim()} ${sLast.trim()}".trim()); put("subject_id", sId.trim()); put("subject_phone", sPhone)
@@ -172,3 +175,12 @@ fun RequestCertificateScreen(ctx: CCtx) {
     }
 }
 
+
+/** "Stand 612", " 612 " and "stand no. 612" are all stand 612 (same rule as the council system). */
+internal fun cleanStand(value: String): String {
+    var v = value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    for (prefix in listOf("stand number", "stand no.", "stand no", "stand")) {
+        if (v.lowercase().startsWith("$prefix ")) { v = v.substring(prefix.length + 1); break }
+    }
+    return v.trim().uppercase()
+}

@@ -23,7 +23,6 @@ from workflow import services as wf
 from workflow.models import Complaint, ServiceRequest
 
 from . import forms
-from .services import link_account
 
 
 def client_required(view):
@@ -114,24 +113,11 @@ def account_detail(request, pk):
 
 
 @client_required
-def link(request):
-    form = forms.LinkAccountForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        try:
-            account = link_account(request.user, form.cleaned_data["account_number"], form.cleaned_data["verifier"])
-            messages.success(request, f"Account {account.account_number} linked.")
-            return redirect("portal:account", pk=account.pk)
-        except ValidationError as exc:
-            form.add_error(None, exc.messages[0])
-    return render(request, "generic/form.html", {"form": form, "title": "Link my council account"})
-
-
-@client_required
 def pay(request):
     accounts = list(my_accounts(request.user))
     if not accounts:
-        messages.info(request, "Link your council account first.")
-        return redirect("portal:link")
+        messages.info(request, "Register your stand or shop first.")
+        return redirect("portal:claim_new")
     initial = {"phone": request.user.phone}
     bill = None
     if request.GET.get("bill"):
@@ -200,20 +186,23 @@ def licences(request):
 
 @client_required
 def licence_apply(request):
-    accounts = list(my_accounts(request.user))
-    if not accounts:
-        messages.info(request, "Link (or ask council to open) a business account first.")
-        return redirect("portal:link")
     form = forms.ClientLicenceForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        account = next((a for a in accounts if str(a.pk) == request.POST.get("account")), accounts[0])
         d = form.cleaned_data
-        lic = fin.apply_licence(request.user, account=account, licence_type=d["licence_type"], business_name=d["business_name"],
-                                premises=d["premises"], business_activity=d["business_activity"], ward=d["ward"],
-                                property=account.properties.alive().filter(pk=request.POST.get("property") or None).first())
-        messages.success(request, f"Application {lic.number} submitted. We will process it within 30 working days.")
-        return redirect("portal:licences")
-    return render(request, "portal/licence_apply.html", {"form": form, "accounts": accounts, "title": "Apply for a licence"})
+        prop, account = fin.find_my_stand(request.user, d["stand_number"])
+        if prop is None and d["stand_number"]:
+            form.add_error("stand_number", fin.not_my_stand(d["stand_number"]).messages[0])
+        else:
+            try:
+                lic = fin.apply_licence(request.user, account=account or fin.client_own_account(request.user), licence_type=d["licence_type"],
+                                        business_name=d["business_name"], premises=d["premises"], business_activity=d["business_activity"],
+                                        ward=d["ward"], property=prop)
+            except (ValidationError, PermissionDenied) as exc:
+                form.add_error(None, _err(exc))
+            else:
+                messages.success(request, f"Application {lic.number} submitted. We will process it within 30 working days.")
+                return redirect("portal:licences")
+    return render(request, "portal/licence_apply.html", {"form": form, "title": "Apply for a licence"})
 
 
 @client_required
@@ -363,17 +352,21 @@ def certificate_new(request):
     people = StandBeneficiary.objects.alive().filter(property__in=[p for p, _ in places], is_active=True).select_related("property")
     initial = {"kind": request.GET.get("kind", "RESIDENCE"), "letter_for": "ME", "first_name": user.first_name, "last_name": user.last_name,
                "id_number": user.national_id, "phone": user.phone}
-    form = forms.CertificateRequestForm(request.POST or None, initial=initial, places=places, people=people, user=user)
+    form = forms.CertificateRequestForm(request.POST or None, initial=initial, people=people, user=user)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         kind = d["kind"]
-        prop = next((p for p, _ in places if str(p.pk) == d["property"]), None)
+        try:
+            prop, d["address"] = fin.certificate_stand(user, kind, d["stand_number"], d["address"])
+        except ValidationError as exc:
+            prop = None
+            form.add_error("stand_number", _err(exc))
         who = d.get("letter_for") or "ME"
         subject = " ".join(x for x in (d["first_name"].strip(), d["last_name"].strip()) if x)
         kw = dict(kind=kind, property=prop, purpose=d["purpose"], address=d["address"],
                   other_party_name=d["other_party_name"] if kind == "CESSION" else "", other_party_id=d["other_party_id"] if kind == "CESSION" else "",
                   event_date=d["event_date"] if kind == "CESSION" else None)
-        if kind == "RESIDENCE":
+        if kind == "RESIDENCE" and not form.errors:
             kw.update(subject_name=subject, subject_id=d["id_number"].strip().upper(), subject_phone=d["phone"])
             if who == "ME":
                 kw["for_self"] = True

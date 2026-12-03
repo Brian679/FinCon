@@ -202,7 +202,7 @@ fun StatementsScreen(ctx: CCtx) {
                     ctx.go(CScreen.Account(a.id))
                 }
             }
-            item { SecondaryButton("Add an existing account", { ctx.go(CScreen.LinkAccount) }) }
+            item { SecondaryButton("Register my stand / shop", { ctx.go(CScreen.RegisterStand) }) }
         }
     }
 }

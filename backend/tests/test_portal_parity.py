@@ -32,7 +32,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         tsitsi = User.objects.get(username="tsitsi")
         house = Property.objects.get(stand_number="612")
         c = self.web()
-        r = c.post("/portal/letters/request/", {"kind": "RESIDENCE", "property": str(house.pk), "letter_for": "ME", "first_name": "Tsitsi",
+        r = c.post("/portal/letters/request/", {"kind": "RESIDENCE", "stand_number": "Stand 612", "letter_for": "ME", "first_name": "Tsitsi",
                                                 "last_name": "Mapfumo", "id_number": "63-445566m63", "purpose": "Bank account"})
         req = CertificateRequest.objects.filter(user=tsitsi, purpose="Bank account").get()
         self.assertEqual((req.subject_name, req.subject_id, req.property), ("Tsitsi Mapfumo", "63-445566M63", house))
@@ -47,7 +47,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         tsitsi = User.objects.get(username="tsitsi")
         house = Property.objects.get(stand_number="612")
         c = self.web()
-        c.post("/portal/letters/request/", {"kind": "RESIDENCE", "property": str(house.pk), "letter_for": "NEW", "first_name": "Rudo",
+        c.post("/portal/letters/request/", {"kind": "RESIDENCE", "stand_number": "Stand 612", "letter_for": "NEW", "first_name": "Rudo",
                                             "last_name": "Mapfumo", "id_number": "63-123123R63", "relationship": "SIBLING", "purpose": "School"})
         self.assertTrue(StandBeneficiary.objects.filter(property=house, full_name="Rudo Mapfumo", relationship="SIBLING").exists())
         self.assertTrue(CertificateRequest.objects.filter(user=tsitsi, subject_name="Rudo Mapfumo").exists())
@@ -55,7 +55,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         self.assertNotContains(c.get("/portal/letters/request/"), "Burial order")
         c.post("/portal/letters/request/", {"kind": "BURIAL", "other_party_name": "T. Chiwara"})
         self.assertFalse(CertificateRequest.objects.filter(user=tsitsi, kind="BURIAL").exists())
-        r = c.post("/portal/letters/request/", {"kind": "CESSION", "property": str(house.pk)})
+        r = c.post("/portal/letters/request/", {"kind": "CESSION", "stand_number": "612"})
         self.assertContains(r, "new owner")
 
     def test_people_on_my_stand_add_edit_remove(self):
@@ -105,3 +105,43 @@ class ClientWebsiteParityTests(CouncilTestCase):
         r = c.post("/portal/profile/", {"first_name": "", "last_name": "Resident", "phone": "0772222222"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(User.objects.get(username="resident").first_name, "Rita")
+
+    def test_stand_numbers_are_typed_and_there_is_no_link_account_option(self):
+        import uuid
+
+        from api import sync
+        from finance.models import Licence
+
+        tsitsi = User.objects.get(username="tsitsi")
+        c = self.web()
+        self.assertEqual(c.get("/portal/accounts/link/").status_code, 404)
+        for url in ["/portal/", "/portal/accounts/", "/portal/letters/request/", "/portal/licences/apply/"]:
+            page = c.get(url)
+            self.assertNotContains(page, "/portal/accounts/link/")
+            self.assertNotContains(page, "Link an account")
+        self.assertContains(c.get("/portal/letters/request/"), 'name="stand_number"')
+        # a clearance for a stand that is not hers: plain message, nothing saved
+        r = c.post("/portal/letters/request/", {"kind": "CLEARANCE", "stand_number": "101"})
+        self.assertContains(r, "Stand 101 is not registered to you")
+        # proof of residence at a stand that is not registered to her: written as her address
+        c.post("/portal/letters/request/", {"kind": "RESIDENCE", "stand_number": "999", "letter_for": "ME", "first_name": "Tsitsi",
+                                            "last_name": "Mapfumo", "id_number": "63-445566M63", "purpose": "Passport"})
+        por = CertificateRequest.objects.get(user=tsitsi, purpose="Passport")
+        self.assertEqual((por.property, por.address, por.status), (None, "Stand 999", "ISSUED"))
+        # licence: typed stand number -> that stand and its account
+        c.post("/portal/licences/apply/", {"stand_number": "b20", "licence_type": "SHOP", "business_name": "Mapfumo Hardware",
+                                           "business_activity": "Hardware", "premises": "Stand B20"})
+        lic = Licence.objects.get(applicant=tsitsi, business_name="Mapfumo Hardware", premises="Stand B20")
+        self.assertEqual((lic.property.stand_number, lic.account), ("B20", lic.property.account))
+        # the client app sends the typed stand number the same way
+        house = Property.objects.get(stand_number="612")
+        res = sync.push(tsitsi, [{"op_id": str(uuid.uuid4()), "type": "certificate.request", "payload": {
+            "id": str(uuid.uuid4()), "kind": "OWNERSHIP", "stand_number": "612", "purpose": "Bank loan"}}])[0]
+        self.assertEqual(res["status"], "applied", res)
+        self.assertEqual(CertificateRequest.objects.get(user=tsitsi, purpose="Bank loan").property, house)
+        res = sync.push(tsitsi, [{"op_id": str(uuid.uuid4()), "type": "licence.apply", "payload": {
+            "id": str(uuid.uuid4()), "stand_number": "C21", "licence_type": "SHOP", "business_name": "Tuck shop 2", "premises": "Stand C21"}}])[0]
+        self.assertEqual(res["status"], "applied", res)
+        res = sync.push(tsitsi, [{"op_id": str(uuid.uuid4()), "type": "licence.apply", "payload": {
+            "id": str(uuid.uuid4()), "stand_number": "101", "licence_type": "SHOP", "business_name": "X", "premises": "Stand 101"}}])[0]
+        self.assertNotEqual(res["status"], "applied")

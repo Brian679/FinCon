@@ -35,7 +35,6 @@ import zw.gov.chipingerdc.shared.ui.Navigator
 
 sealed interface CScreen {
     data object Home : CScreen
-    data object LinkAccount : CScreen
     data class Account(val id: String) : CScreen
     data class Pay(val accountId: String?, val billId: String?) : CScreen
     data class Payment(val reference: String) : CScreen
@@ -129,7 +128,6 @@ fun ClientRouter(ctx: CCtx, profileOpen: Boolean = false, menuOpen: Boolean = fa
         items = listOf(
             ProfileItem("Notifications", n) { ctx.go(CScreen.Notifications) },
             ProfileItem("My profile") { ctx.go(CScreen.MyProfile) },
-            ProfileItem("Add an existing account") { ctx.go(CScreen.LinkAccount) },
             ProfileItem("Statements") { ctx.go(CScreen.Statements) },
             ProfileItem("Client Charter") { ctx.go(CScreen.Charter) },
             ProfileItem("Settings") { ctx.go(CScreen.Settings) },
@@ -178,7 +176,6 @@ fun ClientRouter(ctx: CCtx, profileOpen: Boolean = false, menuOpen: Boolean = fa
 private fun ClientScreens(ctx: CCtx) {
     when (val s = ctx.nav.current) {
         CScreen.Home -> ClientHome(ctx)
-        CScreen.LinkAccount -> LinkAccountScreen(ctx)
         is CScreen.Account -> AccountScreen(ctx, s.id)
         is CScreen.Pay -> PayScreen(ctx, s.accountId, s.billId)
         is CScreen.Payment -> PaymentScreen(ctx, s.reference)

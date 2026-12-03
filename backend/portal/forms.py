@@ -6,11 +6,6 @@ from finance.models import Licence, Receipt, RevenueHead
 from workflow.models import Complaint, ServiceRequest
 
 
-class LinkAccountForm(BootstrapFormMixin, forms.Form):
-    account_number = forms.CharField(max_length=20, help_text="Shown on your council bill or receipt, e.g. CR2026-00001")
-    verifier = forms.CharField(max_length=40, label="Phone number or National ID on the account")
-
-
 class PayForm(BootstrapFormMixin, forms.Form):
     account = forms.ChoiceField()
     revenue_head = forms.ModelChoiceField(queryset=RevenueHead.objects.alive().filter(is_active=True, payable_online=True), label="Paying for")
@@ -24,9 +19,14 @@ class PayForm(BootstrapFormMixin, forms.Form):
 
 
 class ClientLicenceForm(BaseModelForm):
+    stand_number = forms.CharField(label="Stand number", max_length=40, required=False,
+                                   help_text="The stand / shop where you trade (it must be registered to you). Leave blank if you have none.")
+
     class Meta:
         model = Licence
         fields = ["licence_type", "business_name", "business_activity", "premises", "ward"]
+
+    field_order = ["stand_number", "licence_type", "business_name", "business_activity", "premises", "ward"]
 
 
 class ClientComplaintForm(BaseModelForm):
@@ -78,7 +78,7 @@ class CertificateRequestForm(BootstrapFormMixin, forms.Form):
     from finance.models import CertificateRequest as _CR, StandBeneficiary as _SB
 
     kind = forms.ChoiceField(label="Letter / certificate", choices=[c for c in _CR.Kind.choices if c[0] != "BURIAL"])
-    property = forms.ChoiceField(label="Stand", required=False)
+    stand_number = forms.CharField(label="Stand number", max_length=40, required=False)
     letter_for = forms.ChoiceField(label="Letter for", required=False)
     first_name = forms.CharField(label="Name", max_length=100, required=False)
     last_name = forms.CharField(label="Surname", max_length=100, required=False)
@@ -91,9 +91,8 @@ class CertificateRequestForm(BootstrapFormMixin, forms.Form):
     event_date = forms.DateField(label="Date", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     purpose = forms.CharField(label="What it is for (bank, school, passport, sale …)", max_length=255, required=False)
 
-    def __init__(self, *args, places=(), people=(), user=None, **kwargs):
+    def __init__(self, *args, people=(), user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["property"].choices = [("", "—")] + [(str(p.pk), label) for p, label in places]
         me = f"Me ({user.get_full_name() or user.username})" if user else "Me"
         self.fields["letter_for"].choices = ([("ME", me)] + [(str(b.pk), f"{b.full_name} – {b.get_relationship_display().split(' (')[0]} (stand {b.property.stand_number})")
                                                              for b in people] + [("NEW", "Someone else on this stand")])

@@ -38,7 +38,7 @@ ADD_LINKS = {
     "workflow:memos": ("workflow:memo_new", None), "workflow:funds": ("workflow:fund_new", None),
     "portal:complaints": ("portal:complaint_new", None), "portal:requests": ("portal:request_new", None), "portal:licences": ("portal:licence_apply", None),
     "portal:claims": ("portal:claim_new", None), "portal:plans": ("portal:plan_new", None), "portal:stands": ("portal:stand_new", None),
-    "portal:accounts": ("portal:link", None), "portal:certificates": ("portal:certificate_new", None),
+    "portal:accounts": ("portal:claim_new", None), "portal:certificates": ("portal:certificate_new", None),
     "portal:fines": ("portal:fine_find", None), "portal:permits": ("portal:permit_apply", None),
 }
 

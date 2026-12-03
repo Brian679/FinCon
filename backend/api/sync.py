@@ -424,6 +424,15 @@ def op_licence_decide(user, p):
 
 
 def op_licence_apply(user, p):
+    if user.is_client and not p.get("account"):
+        # the client app sends the stand number the resident typed
+        prop, account = fin.find_my_stand(user, p.get("stand_number", ""))
+        if prop is None and p.get("stand_number"):
+            raise fin.not_my_stand(p["stand_number"])
+        account = account or fin.client_own_account(user)
+        lic = fin.apply_licence(user, account=account, licence_type=p["licence_type"], business_name=p["business_name"], premises=p["premises"],
+                                business_activity=p.get("business_activity", ""), ward=p.get("ward"), licence_id=p.get("id"), property=prop)
+        return "licences", s.LicenceSerializer(lic).data
     account = _get(ClientAccount, p["account"])
     prop = None
     if p.get("property"):
@@ -1060,8 +1069,12 @@ def op_stand_beneficiary_remove(user, p):
 
 
 def op_certificate_request(user, p):
-    prop = _get(Property, p["property"]) if p.get("property") else None
-    c = fin.request_certificate(user, kind=p.get("kind", ""), property=prop, purpose=p.get("purpose", ""), address=p.get("address", ""),
+    address = p.get("address", "")
+    if p.get("stand_number"):
+        prop, address = fin.certificate_stand(user, p.get("kind", ""), p["stand_number"], address)
+    else:
+        prop = _get(Property, p["property"]) if p.get("property") else None
+    c = fin.request_certificate(user, kind=p.get("kind", ""), property=prop, purpose=p.get("purpose", ""), address=address,
                                 ward=p.get("ward") or None, other_party_name=p.get("other_party_name", ""), other_party_id=p.get("other_party_id", ""),
                                 event_date=parse_date(p["event_date"]) if p.get("event_date") else None, place=p.get("place", ""), req_id=p.get("id"),
                                 beneficiary=_get(s.StandBeneficiary, p["beneficiary"]) if p.get("beneficiary") else None,

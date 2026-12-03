@@ -1539,7 +1539,7 @@ def request_certificate(user, *, kind, property=None, purpose="", address="", wa
         if not (kind == "RESIDENCE" and rented):
             raise PermissionDenied("That stand is not linked to your profile.")
     if needs_property and property is None:
-        raise ValidationError("Choose the stand.")
+        raise ValidationError("Enter your stand number.")
     if kind == "CLEARANCE" and property.account.balance > 0:
         raise ValidationError(f"Account {property.account.account_number} owes USD {property.account.balance:,.2f}. Pay it first, then ask for the clearance.")
     if kind == "CESSION" and not (other_party_name and other_party_id):
@@ -1557,7 +1557,7 @@ def request_certificate(user, *, kind, property=None, purpose="", address="", wa
             raise ValidationError("Enter the name, surname and ID number.")
     elif kind == "RESIDENCE" and (beneficiary is not None or subject_name):
         if property is None:
-            raise ValidationError("Choose the stand the person lives at.")
+            raise ValidationError("Enter the number of the stand the person lives at (it must be registered to you).")
         if beneficiary is not None and beneficiary.property_id != property.pk:
             raise ValidationError("That person is not listed on this stand.")
         if beneficiary is not None and subject_name and (subject_name != beneficiary.full_name or (subject_id and subject_id != beneficiary.national_id)):
@@ -1665,6 +1665,51 @@ def certificate_action(user, c, action, note=""):
 # ------------------------------------------------------- stand beneficiaries
 STAND_STAFF_CAPS = ("accounts.manage", "growth.manage", "land.manage")
 STAND_VIEW_CAPS = STAND_STAFF_CAPS + ("finance.view_all", "land.view", "claims.review", "certificates.issue", "receipt.create")
+
+
+def clean_stand_number(value):
+    """"Stand 612", " 612 " and "stand no. 612" are all stand 612."""
+    v = " ".join((value or "").split())
+    for prefix in ("stand number", "stand no.", "stand no", "stand"):
+        if v.lower().startswith(prefix + " "):
+            v = v[len(prefix) + 1:]
+            break
+    return v.strip().upper()
+
+
+def find_my_stand(user, stand_number):
+    """The stand a resident typed: one they own (billed to its account) or rent (billed to their own account).
+    Returns (property, account), or (None, None) when the number is not one of theirs."""
+    from .models import Tenancy
+
+    num = clean_stand_number(stand_number)
+    if not num:
+        return None, None
+    owned = Property.objects.alive().filter(account__portal_users=user, stand_number__iexact=num).select_related("account").first()
+    if owned is not None:
+        return owned, owned.account
+    t = Tenancy.objects.filter(user=user, is_active=True, property__stand_number__iexact=num).select_related("property", "tenant").first()
+    if t is not None:
+        return t.property, t.tenant
+    return None, None
+
+
+def not_my_stand(stand_number):
+    return ValidationError(f"Stand {clean_stand_number(stand_number)} is not registered to you. Register it under My stands & shops first.")
+
+
+def certificate_stand(user, kind, stand_number, address=""):
+    """Typed stand number -> (property, address) for a letter request. A proof of residence can name a stand that is not
+    registered to the resident (it is written as their address); the other letters need one of their own stands."""
+    if not clean_stand_number(stand_number):
+        return None, address
+    prop, _account = find_my_stand(user, stand_number)
+    if prop is not None:
+        return prop, address
+    if kind == "RESIDENCE":
+        where = f"Stand {clean_stand_number(stand_number)}"
+        return None, f"{where}, {address}" if address else where
+    raise not_my_stand(stand_number)
 
 
 def stands_of(user):

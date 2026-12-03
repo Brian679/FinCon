@@ -109,7 +109,6 @@ fun ClientHome(ctx: CCtx) {
             }
             if (accounts.isEmpty()) {
                 PrimaryButton("Add my stand / shop / farm", color = CrdcColors.Blue, onClick = { ctx.go(CScreen.RegisterStand) })
-                SecondaryButton("Add an existing council account", { ctx.go(CScreen.LinkAccount) })
             }
             val inProgress = certs.count { it.status in listOf("FEE_DUE", "PROCESSING") }
             val waiting = stands.firstOrNull { it.status in listOf("FEE_DUE", "RECEIVED", "SHORTLISTED", "APPROVED") }
@@ -240,36 +239,6 @@ fun ProfileScreen(ctx: CCtx) {
                 }
             })
             SecondaryButton("Change password", { ctx.go(CScreen.ChangePassword) })
-        }
-    }
-}
-
-// ------------------------------------------------------- existing account
-@Composable
-fun LinkAccountScreen(ctx: CCtx) {
-    val scope = rememberCoroutineScope()
-    var number by remember { mutableStateOf("") }
-    var verifier by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AppScreen("Add an existing account", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        ScrollColumn {
-            Field("Council account number (e.g. CR2026-00001)", number, { number = it.uppercase() })
-            Field("Phone number or National ID on the account", verifier, { verifier = it })
-            error?.let { InfoBox(it, CrdcColors.Danger) }
-            PrimaryButton("Add account", busy = busy, enabled = number.isNotBlank() && verifier.isNotBlank(), onClick = {
-                busy = true
-                scope.launch {
-                    runCatching {
-                        val acc = ctx.sdk.postJson("client/link-account/", buildJsonObject { put("account_number", number.trim()); put("verifier", verifier.trim()) })
-                        ctx.sdk.store.upsert(Entities.ACCOUNTS, acc)
-                        listOf(Entities.ACCOUNTS, Entities.PROPERTIES, Entities.BILLS, Entities.RECEIPTS, Entities.LICENCES).forEach { ctx.sdk.store.resetCursor(it) }
-                        ctx.sdk.sync.sync()
-                        ctx.back()
-                    }.onFailure { error = userError(it) }
-                    busy = false
-                }
-            })
         }
     }
 }

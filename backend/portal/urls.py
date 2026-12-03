@@ -8,7 +8,6 @@ urlpatterns = [
     path("login/", v.ClientLoginView.as_view(), name="login"),
     path("register/", v.register, name="register"),
     path("accounts/", v.accounts, name="accounts"),
-    path("accounts/link/", v.link, name="link"),
     path("accounts/<uuid:pk>/", v.account_detail, name="account"),
     path("pay/", v.pay, name="pay"),
     path("payments/<str:ref>/", v.payment, name="payment"),

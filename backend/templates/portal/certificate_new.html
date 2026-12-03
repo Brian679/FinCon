@@ -1,5 +1,5 @@
 {% extends "generic/form.html" %}
-{% block form_intro %}{% if no_stand %}<p class="help">No stand is linked to your profile yet. A proof of residence letter can still be requested with your address; for the other letters, first <a href="{% url 'portal:claim_new' %}">register your stand</a>.</p>{% endif %}{% endblock %}
+{% block form_intro %}{% if no_stand %}<p class="help">No stand is registered to you yet. A proof of residence letter can still be requested with your address; for the other letters, first <a href="{% url 'portal:claim_new' %}">register your stand</a>.</p>{% endif %}{% endblock %}
 {% block form_extra %}<p id="cert-fee" class="help" style="font-weight:600"></p>
 {{ fees|json_script:"cert-fees" }}
 <script>
@@ -13,7 +13,7 @@
     var k = val("kind"), who = val("letter_for"), res = k === "RESIDENCE", other = k === "CESSION";
     ["letter_for", "first_name", "last_name", "id_number"].forEach(function (n) { show(n, res); });
     show("phone", res && who === "NEW"); show("relationship", res && who === "NEW");
-    show("address", res && !val("property"));
+    show("address", res && !val("stand_number"));
     ["other_party_name", "other_party_id", "event_date"].forEach(function (n) { show(n, other); });
     show("purpose", !other);
     label("other_party_name", "New owner's full name");

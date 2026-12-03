@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
 <h1 class="h3">My council</h1>
-{% if not accounts %}<div class="alert alert-info">You have not linked a council account yet. <a href="{% url 'portal:link' %}">Link your account</a> using the account number on your bill – or visit council offices to open one.</div>{% endif %}
+{% if not accounts %}<div class="alert alert-info">No stand is registered to you yet. <a href="{% url 'portal:claim_new' %}">Register your stand or shop</a> – type its stand number and the council links it to you.</div>{% endif %}
 <div class="d-flex flex-wrap gap-2 mb-3">
 <a class="btn btn-outline-primary btn-sm" href="{% url 'portal:pay' %}">Pay</a>
 <a class="btn btn-outline-primary btn-sm" href="{% url 'portal:certificate_new' %}?kind=RESIDENCE">Request proof of residence</a>
