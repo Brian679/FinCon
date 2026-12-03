@@ -13,7 +13,8 @@ class Session(private val store: LocalStore, defaultBaseUrl: String) {
     private val _user = MutableStateFlow(store.value(KEY_USER)?.let { runCatching { AppJson.decodeFromString(Me.serializer(), it) }.getOrNull() })
     val user: StateFlow<Me?> = _user.asStateFlow()
 
-    var baseUrl: String = store.value(KEY_URL) ?: defaultBaseUrl
+    // A saved development address (emulator / this computer) from an older build is ignored in favour of the build's default.
+    var baseUrl: String = store.value(KEY_URL)?.takeUnless { url -> DEV_HOSTS.any { url.contains(it) } } ?: defaultBaseUrl
         set(value) {
             field = value.trim().trimEnd('/')
             store.setValue(KEY_URL, field)
@@ -62,6 +63,7 @@ class Session(private val store: LocalStore, defaultBaseUrl: String) {
 
     companion object {
         private const val KEY_URL = "base_url"
+        private val DEV_HOSTS = listOf("://10.0.2.2", "://localhost", "://127.0.0.1")
         private const val KEY_ACCESS = "access"
         private const val KEY_REFRESH = "refresh"
         private const val KEY_USER = "user"
