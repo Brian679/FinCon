@@ -101,6 +101,7 @@ fun ClientMenu(ctx: CCtx) {
             IndexRow("Sand & natural resource permits", 0, { ctx.go(CScreen.Permits) }, { ctx.go(CScreen.ApplyPermit) }),
         ),
         "Letters & certificates" to listOf(
+            IndexRow("Request proof of residence", 0, { ctx.go(CScreen.RequestCertificate) }),
             IndexRow("Letters & certificates", certs.count { it.status == "FEE_DUE" },
                 { ctx.go(CScreen.Certificates) }, { ctx.go(CScreen.RequestCertificate) }),
         ),

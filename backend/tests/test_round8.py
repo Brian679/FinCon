@@ -91,7 +91,7 @@ class LetterPrintTests(CouncilTestCase):
 
         tsitsi = User.objects.get(username="tsitsi")
         c = CertificateRequest.objects.get(user=tsitsi, kind="RESIDENCE")
-        fin.certificate_action(User.objects.filter(role="ADMIN_OFFICER").first(), c, "issue")
+        self.assertEqual(c.status, "ISSUED")                                   # proof of residence needs no approval
         api = APIClient()
         api.force_authenticate(User.objects.get(username="resident"))
         self.assertEqual(api.post(f"/api/v1/certificates/{c.pk}/print-link/").status_code, 403)     # not their letter

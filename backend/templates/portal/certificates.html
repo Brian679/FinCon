@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:certificate_new' %}">+ Request a letter or certificate</a></div>
-<p class="text-muted small">Proof of residence, rates clearance, stand ownership confirmation, transfer (cession) of a stand and burial orders.</p>
+<div class="d-flex justify-content-between mb-3"><h1 class="h3">{{ title }}</h1><span class="d-flex gap-2 flex-wrap"><a class="btn btn-primary" href="{% url 'portal:certificate_new' %}?kind=RESIDENCE">Request proof of residence</a><a class="btn btn-outline-primary" href="{% url 'portal:certificate_new' %}">Other letters</a></span></div>
+<p class="text-muted small">Proof of residence, rates clearance, stand ownership confirmation, transfer (cession) of a stand.</p>
 <div class="list-group shadow-sm">
 {% for c in items %}<div class="list-group-item"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ c.get_kind_display }}</strong><span class="badge {% if c.status == 'ISSUED' %}text-bg-success{% elif c.status == 'REJECTED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ c.get_status_display }}</span></div>
 <div class="small text-muted">{{ c.reference }}{% if c.subject_name %} · for {{ c.subject_name }}{% endif %}{% if c.property %} · {{ c.property }}{% elif c.address %} · {{ c.address }}{% endif %}{% if c.purpose %} · {{ c.purpose }}{% endif %}{% if c.other_party_name %} · {{ c.other_party_name }}{% endif %}</div>

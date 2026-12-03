@@ -77,7 +77,7 @@ class CertificateRequestForm(BootstrapFormMixin, forms.Form):
 
     from finance.models import CertificateRequest as _CR, StandBeneficiary as _SB
 
-    kind = forms.ChoiceField(label="Letter / certificate", choices=_CR.Kind.choices)
+    kind = forms.ChoiceField(label="Letter / certificate", choices=[c for c in _CR.Kind.choices if c[0] != "BURIAL"])
     property = forms.ChoiceField(label="Stand", required=False)
     letter_for = forms.ChoiceField(label="Letter for", required=False)
     first_name = forms.CharField(label="Name", max_length=100, required=False)
@@ -89,7 +89,6 @@ class CertificateRequestForm(BootstrapFormMixin, forms.Form):
     other_party_name = forms.CharField(label="Full name", max_length=200, required=False)
     other_party_id = forms.CharField(label="National ID", max_length=30, required=False)
     event_date = forms.DateField(label="Date", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    place = forms.CharField(label="Cemetery", max_length=200, required=False)
     purpose = forms.CharField(label="What it is for (bank, school, passport, sale …)", max_length=255, required=False)
 
     def __init__(self, *args, places=(), people=(), user=None, **kwargs):

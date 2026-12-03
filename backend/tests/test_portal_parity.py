@@ -25,7 +25,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
                     "/portal/permits/", "/portal/permits/apply/", "/portal/notices/", "/portal/profile/"]:
             self.assertEqual(c.get(url).status_code, 200, url)
         for label in ["Letters &amp; certificates", "People on my stands", "Fines", "Sand &amp; resource permits", "Council notices", "My profile",
-                      "Proof of residence"]:
+                      "Request proof of residence"]:
             self.assertContains(home, label)
 
     def test_proof_of_residence_for_me_then_pay_and_open_the_letter(self):
@@ -36,12 +36,10 @@ class ClientWebsiteParityTests(CouncilTestCase):
                                                 "last_name": "Mapfumo", "id_number": "63-445566m63", "purpose": "Bank account"})
         req = CertificateRequest.objects.filter(user=tsitsi, purpose="Bank account").get()
         self.assertEqual((req.subject_name, req.subject_id, req.property), ("Tsitsi Mapfumo", "63-445566M63", house))
-        if req.fee_bill_id:
-            self.assertRedirects(r, f"/portal/pay/?bill={req.fee_bill_id}", fetch_redirect_response=False)
-            self.assertContains(c.get("/portal/letters/"), "fee")
-        # not issued yet: the letter cannot be opened; once issued it can, and only by its owner
-        self.assertEqual(c.get(f"/portal/letters/{req.pk}/").status_code, 404)
-        CertificateRequest.objects.filter(pk=req.pk).update(status=CertificateRequest.Status.ISSUED, number="POR-1")
+        # no approval needed: the letter is ready straight away, and only its owner can open it
+        self.assertEqual(req.status, CertificateRequest.Status.ISSUED)
+        self.assertRedirects(r, "/portal/letters/", fetch_redirect_response=False)
+        self.assertContains(c.get("/portal/letters/"), "Open / print")
         self.assertContains(c.get(f"/portal/letters/{req.pk}/"), "Tsitsi Mapfumo")
         self.assertEqual(self.web("resident").get(f"/portal/letters/{req.pk}/").status_code, 404)
 
@@ -53,10 +51,12 @@ class ClientWebsiteParityTests(CouncilTestCase):
                                             "last_name": "Mapfumo", "id_number": "63-123123R63", "relationship": "SIBLING", "purpose": "School"})
         self.assertTrue(StandBeneficiary.objects.filter(property=house, full_name="Rudo Mapfumo", relationship="SIBLING").exists())
         self.assertTrue(CertificateRequest.objects.filter(user=tsitsi, subject_name="Rudo Mapfumo").exists())
-        # a burial order without the date of death: the council's own message is shown, nothing is saved
-        r = c.post("/portal/letters/request/", {"kind": "BURIAL", "other_party_name": "T. Chiwara", "place": "Gaza"})
-        self.assertContains(r, "date of death")
-        self.assertFalse(CertificateRequest.objects.filter(user=tsitsi, kind="BURIAL", place="Gaza").exists())
+        # burial orders are no longer offered; a cession without the new owner shows the council's own message
+        self.assertNotContains(c.get("/portal/letters/request/"), "Burial order")
+        c.post("/portal/letters/request/", {"kind": "BURIAL", "other_party_name": "T. Chiwara"})
+        self.assertFalse(CertificateRequest.objects.filter(user=tsitsi, kind="BURIAL").exists())
+        r = c.post("/portal/letters/request/", {"kind": "CESSION", "property": str(house.pk)})
+        self.assertContains(r, "new owner")
 
     def test_people_on_my_stand_add_edit_remove(self):
         house = Property.objects.get(stand_number="612")

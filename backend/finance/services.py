@@ -1509,6 +1509,12 @@ CERTIFICATES = {
 }
 
 
+# Burial orders are no longer requested here (old ones still open and print).
+REQUESTABLE_CERTIFICATES = ("RESIDENCE", "CLEARANCE", "OWNERSHIP", "CESSION")
+# Issued straight away once requested (and paid, if a fee is set) – no officer approval.
+AUTO_ISSUED_CERTIFICATES = ("RESIDENCE",)
+
+
 def certificate_offices(kind):
     return CERTIFICATES[kind][1]
 
@@ -1524,7 +1530,7 @@ def request_certificate(user, *, kind, property=None, purpose="", address="", wa
 
     if not user.is_client:
         raise PermissionDenied("Only residents can request letters and certificates here.")
-    if kind not in CERTIFICATES:
+    if kind not in REQUESTABLE_CERTIFICATES:
         raise ValidationError("Choose the letter or certificate you need.")
     head_code, _offices, needs_property, _days, _prefix = CERTIFICATES[kind]
     owned = Property.objects.alive().filter(account__portal_users=user)
@@ -1594,6 +1600,9 @@ def _certificate_to_office(c):
 
     c.status = CertificateRequest.Status.PROCESSING
     c.save(update_fields=["status", "updated_at"])
+    if c.kind in AUTO_ISSUED_CERTIFICATES:
+        _issue_certificate(c, None)
+        return
     officers = [u for u in User.objects.filter(is_active=True, user_type=User.UserType.STAFF, department__in=CERTIFICATES[c.kind][1])
                 if u.has_cap("certificates.issue")]
     notify(officers, f"{c.get_kind_display()} to issue: {c.reference}", f"{c.applicant_name} – {c.purpose or c.address}",
@@ -1608,6 +1617,23 @@ def settle_certificate_fees(account):
 
 
 @transaction.atomic
+def _issue_certificate(c, user, note=""):
+    """Give the letter its number and validity and tell the resident it is ready."""
+    from core.messaging import notify_client
+
+    from .models import CertificateRequest
+
+    _head, _offices, _needs, days, prefix = CERTIFICATES[c.kind]
+    c.status, c.number = CertificateRequest.Status.ISSUED, SequenceCounter.next(prefix)
+    c.valid_until = timezone.localdate() + timezone.timedelta(days=days) if days else None
+    c.decided_by, c.decided_at, c.decision_note = user, timezone.now(), note
+    c.save()
+    notify_client(users=[c.user] if c.user_id else [], phone=c.phone, subject=f"{c.get_kind_display()} {c.number} is ready",
+                  body="Open it in the app or on the council website to print it.", account_number=c.account.account_number, sent_by=user)
+    audit.log(AuditLog.Action.APPROVE, c, user=user, message="issue" + (f": {note}" if note else " (automatic)" if user is None else ""))
+    return c
+
+
 def certificate_action(user, c, action, note=""):
     from core.messaging import notify_client
 
@@ -1617,14 +1643,10 @@ def certificate_action(user, c, action, note=""):
         raise PermissionDenied("Your office does not issue this letter / certificate.")
     if c.status != CertificateRequest.Status.PROCESSING:
         raise ValidationError("Only a request whose fee is paid can be issued or rejected.")
-    _head, _offices, _needs, days, prefix = CERTIFICATES[c.kind]
     if action == "issue":
         if c.kind == "CLEARANCE" and c.property.account.balance > 0:
             raise ValidationError(f"Account {c.property.account.account_number} owes USD {c.property.account.balance:,.2f} – no clearance until it is paid.")
-        c.status, c.number = CertificateRequest.Status.ISSUED, SequenceCounter.next(prefix)
-        c.valid_until = timezone.localdate() + timezone.timedelta(days=days) if days else None
-        subject = f"{c.get_kind_display()} {c.number} is ready"
-        body = "Open it in the app, or collect the signed copy at the council offices."
+        return _issue_certificate(c, user, note)
     elif action == "reject":
         if not note:
             raise ValidationError("Give the reason.")

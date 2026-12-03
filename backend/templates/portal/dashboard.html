@@ -4,7 +4,7 @@
 {% if not accounts %}<div class="alert alert-info">You have not linked a council account yet. <a href="{% url 'portal:link' %}">Link your account</a> using the account number on your bill – or visit council offices to open one.</div>{% endif %}
 <div class="d-flex flex-wrap gap-2 mb-3">
 <a class="btn btn-outline-primary btn-sm" href="{% url 'portal:pay' %}">Pay</a>
-<a class="btn btn-outline-primary btn-sm" href="{% url 'portal:certificate_new' %}?kind=RESIDENCE">Proof of residence</a>
+<a class="btn btn-outline-primary btn-sm" href="{% url 'portal:certificate_new' %}?kind=RESIDENCE">Request proof of residence</a>
 <a class="btn btn-outline-primary btn-sm" href="{% url 'portal:certificates' %}">Letters &amp; certificates</a>
 <a class="btn btn-outline-primary btn-sm" href="{% url 'portal:licences' %}">Licences</a>
 <a class="btn btn-outline-primary btn-sm" href="{% url 'portal:fines' %}">Fines</a>

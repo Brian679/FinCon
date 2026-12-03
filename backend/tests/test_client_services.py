@@ -51,15 +51,11 @@ class PayEverythingTests(CouncilTestCase):
 
 
 class CertificateTests(CouncilTestCase):
-    def test_residence_letter_fee_then_office_then_issued(self):
+    def test_residence_letter_is_issued_without_approval(self):
         tsitsi = User.objects.get(username="tsitsi")
         c = CertificateRequest.objects.get(user=tsitsi, kind="RESIDENCE")
-        self.assertEqual((c.status, c.fee_bill), ("PROCESSING", None))                 # proof of residence is free: straight to the office
-        with self.assertRaises(PermissionDenied):
-            fin.certificate_action(self.user("cashier"), c, "issue")                          # finance does not issue residence letters
+        self.assertEqual((c.status, c.fee_bill), ("ISSUED", None))                     # free and no approval: ready at once
         admin = User.objects.filter(role="ADMIN_OFFICER").first()
-        fin.certificate_action(admin, c, "issue")
-        c.refresh_from_db()
         self.assertTrue(c.number.startswith("POR-"))
         self.assertIsNotNone(c.valid_until)
         web = self.client
@@ -89,12 +85,19 @@ class CertificateTests(CouncilTestCase):
             "certificate": str(c.pk), "action": "issue"}}])[0]
         self.assertEqual(res["record"]["status"], "ISSUED", res)
 
-    def test_burial_order_needs_the_details(self):
+    def test_burial_orders_are_no_longer_requested(self):
         tsitsi = User.objects.get(username="tsitsi")
         with self.assertRaises(ValidationError):
-            fin.request_certificate(tsitsi, kind="BURIAL", other_party_name="T. Chiwara")
-        c = fin.request_certificate(tsitsi, kind="BURIAL", other_party_name="T. Chiwara", event_date="2026-11-20", place="Gaza cemetery")
-        self.assertEqual(c.account.portal_users.filter(pk=tsitsi.pk).count(), 1)
+            fin.request_certificate(tsitsi, kind="BURIAL", other_party_name="T. Chiwara", event_date="2026-11-20", place="Gaza cemetery")
+
+    def test_proof_of_residence_is_issued_at_once_without_approval(self):
+        tsitsi = User.objects.get(username="tsitsi")
+        c = fin.request_certificate(tsitsi, kind="RESIDENCE", address="Gaza township", purpose="Bank", for_self=True,
+                                    subject_name="Tsitsi Mapfumo", subject_id="63-445566M63")
+        self.assertEqual(c.status, CertificateRequest.Status.ISSUED)
+        self.assertTrue(c.number.startswith("POR"))
+        self.assertIsNotNone(c.valid_until)
+        self.assertIsNone(c.decided_by)
 
 
 class StandBeneficiaryTests(CouncilTestCase):
@@ -121,7 +124,7 @@ class StandBeneficiaryTests(CouncilTestCase):
         self.assertEqual(StandBeneficiary.objects.filter(property=house, full_name="Rutendo Mapfumo", is_active=True).count(), 2)  # new ID -> new record
         son = CertificateRequest.objects.get(user=tsitsi, kind="RESIDENCE", subject_name="Tafadzwa Mapfumo")
         admin = User.objects.filter(role="ADMIN_OFFICER").first()
-        fin.certificate_action(admin, son, "issue")
+        self.assertEqual(son.status, "ISSUED")                                         # no approval needed
         self.client.force_login(admin)
         page = self.client.get(f"/staff/finance/certificates/{son.pk}/print/")
         self.assertContains(page, "Tafadzwa Mapfumo")

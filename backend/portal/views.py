@@ -370,10 +370,9 @@ def certificate_new(request):
         prop = next((p for p, _ in places if str(p.pk) == d["property"]), None)
         who = d.get("letter_for") or "ME"
         subject = " ".join(x for x in (d["first_name"].strip(), d["last_name"].strip()) if x)
-        kw = dict(kind=kind, property=prop if kind != "BURIAL" else None, purpose=d["purpose"], address=d["address"],
-                  other_party_name=d["other_party_name"] if kind in ("CESSION", "BURIAL") else "",
-                  other_party_id=d["other_party_id"] if kind in ("CESSION", "BURIAL") else "",
-                  event_date=d["event_date"] if kind in ("CESSION", "BURIAL") else None, place=d["place"] if kind == "BURIAL" else "")
+        kw = dict(kind=kind, property=prop, purpose=d["purpose"], address=d["address"],
+                  other_party_name=d["other_party_name"] if kind == "CESSION" else "", other_party_id=d["other_party_id"] if kind == "CESSION" else "",
+                  event_date=d["event_date"] if kind == "CESSION" else None)
         if kind == "RESIDENCE":
             kw.update(subject_name=subject, subject_id=d["id_number"].strip().upper(), subject_phone=d["phone"])
             if who == "ME":
@@ -390,6 +389,9 @@ def certificate_new(request):
             except (ValidationError, PermissionDenied) as exc:
                 form.add_error(None, _err(exc))
             else:
+                if c.status == c.Status.ISSUED:
+                    messages.success(request, f"Your {c.get_kind_display().lower()} {c.number} is ready.")
+                    return redirect("portal:certificates")
                 if c.fee_bill_id:
                     messages.success(request, f"Request {c.reference} received. Pay the fee of USD {c.fee_bill.amount:,.2f} so the council can process it.")
                     return redirect(f"{reverse('portal:pay')}?bill={c.fee_bill_id}")

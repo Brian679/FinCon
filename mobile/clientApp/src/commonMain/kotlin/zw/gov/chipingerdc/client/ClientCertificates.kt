@@ -41,7 +41,7 @@ import zw.gov.chipingerdc.shared.ui.StatusChip
 import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
-private val FEE_HEADS = mapOf("RESIDENCE" to "CERT-RES", "CLEARANCE" to "CERT-CLR", "OWNERSHIP" to "CERT-OWN", "CESSION" to "CESSION", "BURIAL" to "BURIAL")
+private val FEE_HEADS = mapOf("RESIDENCE" to "CERT-RES", "CLEARANCE" to "CERT-CLR", "OWNERSHIP" to "CERT-OWN", "CESSION" to "CESSION")
 private val NEEDS_STAND = setOf("CLEARANCE", "OWNERSHIP", "CESSION")
 
 @Composable
@@ -52,7 +52,7 @@ fun CertificatesScreen(ctx: CCtx) {
     AppScreen("Letters & certificates", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            item { PrimaryButton("Request a letter or certificate", onClick = { ctx.go(CScreen.RequestCertificate) }) }
+            item { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) }
             if (list.isEmpty()) item { Empty("No requests yet.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 SectionCard(c.kindLabel.ifBlank { c.kind }) {
@@ -105,13 +105,12 @@ fun RequestCertificateScreen(ctx: CCtx) {
         "RESIDENCE" -> (place != null || address.isNotBlank()) && sFirst.isNotBlank() && sLast.isNotBlank() && sId.isNotBlank() &&
             (forWho == "ME" || place != null)
         "CESSION" -> place != null && otherName.isNotBlank() && otherId.isNotBlank()
-        "BURIAL" -> otherName.isNotBlank() && date.isNotBlank() && cemetery.isNotBlank()
         else -> place != null
     }
-    AppScreen("Request a letter or certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen(if (kind == "RESIDENCE") "Request proof of residence" else "Request a letter or certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             ChoicePicker("Letter / certificate", Choices.certificateKinds, kind) { kind = it; place = null }
-            if (kind != "BURIAL") Picker("Stand", places, place, { it.second }, { place = it })
+            Picker("Stand", places, place, { it.second }, { place = it })
             when (kind) {
                 "RESIDENCE" -> {
                     val onStand = people.filter { it.property == place?.first && it.isActive }
@@ -141,12 +140,6 @@ fun RequestCertificateScreen(ctx: CCtx) {
                     Field("New owner's full name", otherName, { otherName = it })
                     Field("New owner's National ID", otherId, { otherId = it })
                     Field("Date of the agreement of sale (YYYY-MM-DD)", date, { date = it })
-                }
-                "BURIAL" -> {
-                    Field("Name of the deceased", otherName, { otherName = it })
-                    Field("Their National ID", otherId, { otherId = it })
-                    Field("Date of death (YYYY-MM-DD)", date, { date = it })
-                    Field("Cemetery", cemetery, { cemetery = it })
                 }
             }
             fee?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Fee", "USD ${money(it)}") }
