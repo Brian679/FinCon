@@ -1,0 +1,91 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ p.reference }} – {{ p.get_permit_type_display }} permit</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 14mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Times New Roman", Georgia, serif; color: #111; font-size: 12pt; line-height: 1.45; margin: 0; background: #e9e9e9; }
+  .sheet { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 14mm; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.25); position: relative; }
+  .frame { border: 3px double #1f7a3a; outline: 1px solid #c9a227; outline-offset: 3px; padding: 10mm 11mm 22mm; min-height: 262mm; position: relative; }
+  .head { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #1f7a3a; padding-bottom: 8px; }
+  .head img { height: 70px; width: auto; }
+  .head .name { font-size: 17pt; font-weight: bold; letter-spacing: .5px; color: #1f7a3a; }
+  .head .lines { font-size: 9.5pt; line-height: 1.35; color: #333; }
+  .title { text-align: center; margin: 16px 0 4px; }
+  .title .kind { font-size: 19pt; font-weight: bold; letter-spacing: 2px; color: #1f7a3a; }
+  .title .no { font-size: 13pt; margin-top: 4px; }
+  .title .no strong { font-size: 15pt; letter-spacing: 1px; border: 2px solid #1f7a3a; padding: 1px 10px; }
+  .title .law { font-size: 10pt; color: #444; font-style: italic; margin-top: 6px; }
+  .intro { text-align: center; margin: 12px 0 8px; }
+  .holder { text-align: center; font-size: 17pt; font-weight: bold; margin: 2px 0 10px; }
+  table.d { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 11pt; }
+  table.d th { text-align: left; width: 38%; font-weight: normal; color: #333; padding: 5px 8px; border: 1px solid #bbb; background: #f4f7f4; }
+  table.d td { padding: 5px 8px; border: 1px solid #bbb; font-weight: bold; }
+  .period { text-align: center; font-size: 13pt; margin: 8px 0 12px; padding: 7px; border-top: 1px solid #1f7a3a; border-bottom: 1px solid #1f7a3a; }
+  h3 { font-size: 11.5pt; margin: 10px 0 4px; text-decoration: underline; }
+  ol { margin: 0 0 8px 18px; padding: 0; font-size: 10.5pt; }
+  table.reg { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  table.reg th, table.reg td { border: 1px solid #999; padding: 3px 5px; text-align: left; }
+  table.reg th { background: #f4f7f4; }
+  .sign { margin-top: 22px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .sign .line { border-top: 1px solid #111; width: 62mm; padding-top: 4px; font-size: 10.5pt; }
+  .stamp { width: 40mm; height: 28mm; border: 1px dashed #888; color: #888; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+  .foot { position: absolute; left: 11mm; right: 11mm; bottom: 6mm; border-top: 1px solid #bbb; padding-top: 4px; font-size: 8.5pt; color: #555; text-align: center; }
+  .void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 60pt; color: rgba(200,0,0,.18); transform: rotate(-24deg); font-weight: bold; }
+  .print { text-align: center; margin: 10px; font-family: Arial, sans-serif; }
+  .print button { background: #205067; color: #fff; border: 0; padding: 10px 22px; font-size: 14px; border-radius: 4px; cursor: pointer; }
+  @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 0; } .print { display: none; } }
+  @media (max-width: 800px) { .sheet { width: auto; min-height: 0; margin: 0; padding: 6px; } .frame { min-height: 0; padding: 12px 12px 48px; } }
+</style></head>
+<body>
+<div class="print"><button onclick="window.print()">Print / save as PDF (A4)</button></div>
+<div class="sheet"><div class="frame">
+  {% if status_word != "VALID" %}<div class="void">{{ status_word }}</div>{% endif %}
+  <div class="head">
+    <img src="{{ logo }}" alt="">
+    <div>
+      <div class="name">{{ COUNCIL.NAME|upper }}</div>
+      <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}<br>Social Services Department – Natural Resources Section</div>
+    </div>
+  </div>
+  <div class="title">
+    <div class="kind">{{ p.get_permit_type_display|upper }} PERMIT</div>
+    <div class="no">Permit No. <strong>{{ p.reference }}</strong></div>
+    <div class="law">Issued by {{ COUNCIL.NAME }} under its natural resources by-laws</div>
+  </div>
+  <p class="intro">This is to certify that</p>
+  <p class="holder">{{ p.holder.name }}</p>
+  <p class="intro" style="margin-top:0">is permitted to collect the natural resource described below, at the site stated, within the period shown.</p>
+  <table class="d">
+    <tr><th>Resource</th><td>{{ p.get_permit_type_display }}</td></tr>
+    <tr><th>Quantity permitted</th><td>{{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }}</td></tr>
+    <tr><th>Collection site</th><td>{{ p.location }}{% if p.gps %} ({{ p.gps }}){% endif %}</td></tr>
+    <tr><th>Ward</th><td>{{ p.ward|default:"—" }}</td></tr>
+    <tr><th>Collection date</th><td>{{ p.collection_date|default:p.valid_from|date:"d F Y" }}</td></tr>
+    <tr><th>Holder's council account</th><td>{{ p.holder.account_number }}{% if p.holder.id_number %} · ID {{ p.holder.id_number }}{% endif %}</td></tr>
+    <tr><th>Fee paid</th><td>USD {{ p.fee|floatformat:2 }} ({{ p.quantity_allowed|floatformat:"-2" }} × USD {{ p.unit_fee|floatformat:2 }}){% if receipts %} – Receipt {{ receipts|join:", " }}{% endif %}</td></tr>
+    <tr><th>Date of issue</th><td>{{ p.issued_at|default:p.created_at|date:"d F Y" }}</td></tr>
+    {% if p.ema_reference %}<tr><th>EMA / Mines / Forestry ref.</th><td>{{ p.ema_reference }}</td></tr>{% endif %}
+  </table>
+  <div class="period">Valid from <strong>{{ p.valid_from|date:"d F Y" }}</strong> to <strong>{{ p.valid_to|date:"d F Y" }}</strong></div>
+  <h3>Conditions</h3>
+  <ol>
+    <li>Show this permit, or its number <strong>{{ p.reference }}</strong>, to the Council's natural resources monitor at the site. Every vehicle is checked in on arrival and checked out with the quantity loaded.</li>
+    <li>Collection is allowed only at the site stated, within the dates shown, and only up to the quantity permitted.</li>
+    <li>Collection is allowed in daylight hours only. Do not dig within river banks, near bridges, roads, water points or graves, or deeper than the monitor allows.</li>
+    <li>Pits and trenches must be levelled and the site rehabilitated after collection.</li>
+    <li>This permit is not transferable. Collecting without a valid permit, or more than permitted, is an offence and attracts a fine and seizure of the load.</li>
+    {% if p.conditions %}<li>{{ p.conditions }}</li>{% endif %}
+  </ol>
+  {% if visits %}<h3>Collection register</h3>
+  <table class="reg"><tr><th>Date</th><th>Vehicle</th><th>In</th><th>Out</th><th>Quantity</th><th>Collected</th></tr>
+  {% for v in visits %}<tr><td>{{ v.date|date:"d M Y" }}</td><td>{{ v.vehicle_reg|default:"—" }}</td><td>{{ v.checked_in_at|time:"H:i"|default:"" }}</td><td>{{ v.checked_out_at|time:"H:i"|default:"" }}</td><td>{% if v.quantity %}{{ v.quantity|floatformat:"-2" }} {{ p.get_unit_display }}{% endif %}</td><td>{% if v.checked_out_at %}{% if v.collected %}&#10004; Yes{% else %}No{% endif %}{% else %}In site{% endif %}</td></tr>{% endfor %}
+  </table>{% endif %}
+  <div class="sign">
+    <div class="line"><br><small>Environmental Management Officer</small></div>
+    <div class="stamp">Council stamp</div>
+    <div class="line"><br><small>Director of Social Services</small></div>
+  </div>
+  <div class="foot">Verify this permit at {{ verify_url }} · {{ COUNCIL.NAME }}</div>
+</div></div>
+</body></html>

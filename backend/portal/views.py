@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -263,8 +264,11 @@ def stand_new(request):
 
         d = form.cleaned_data
         st = apply_for_stand(request.user, stand_type=d["stand_type"], preferred_location=d["preferred_location"], ward=d.get("ward"))
-        messages.success(request, f"Application {st.reference} received. " + (
-            f"Pay the waiting-list fee (bill {st.fee_bill.number}) to join the waiting list." if st.fee_bill_id else "You are on the waiting list."))
+        if st.fee_bill_id:
+            messages.info(request, f"Pay the waiting-list fee of USD {st.fee_bill.amount:,.2f} to submit application {st.reference}. "
+                                   "It is submitted and you join the waiting list as soon as the fee is paid.")
+            return redirect(f"{reverse('portal:pay')}?bill={st.fee_bill_id}")
+        messages.success(request, f"Application {st.reference} submitted – you are on the waiting list.")
         return redirect("portal:stands")
     return render(request, "generic/form.html", {"form": form, "title": "Apply for a stand"})
 
@@ -314,12 +318,40 @@ def plans(request):
 def plan_new(request):
     from departments import services as dept
 
-    form = forms.ClientPlanForm(request.POST or None, initial={"phone": request.user.phone})
+    form = forms.ClientPlanForm(request.POST or None, request.FILES or None, initial={"phone": request.user.phone})
     if request.method == "POST" and form.is_valid():
-        plan = dept.submit_building_plan(request.user, **form.cleaned_data)
-        messages.success(request, f"Plan {plan.reference} submitted. Pay the plan fee to start the review (decision within 30 working days).")
-        return redirect("portal:plans")
+        data = dict(form.cleaned_data)
+        files = data.pop("files", None) or []
+        try:
+            with transaction.atomic():
+                plan = dept.submit_building_plan(request.user, **data)
+                if files:
+                    dept.attach_plan_files(request.user, plan, files)
+        except (ValidationError, PermissionDenied) as exc:
+            form.add_error("files", _err(exc))
+        else:
+            messages.success(request, f"Plan {plan.reference} submitted with {len(files)} file(s). "
+                                      "Pay the plan fee to start the review (decision within 30 working days).")
+            return redirect("portal:plans")
     return render(request, "generic/form.html", {"form": form, "title": "Submit a building plan for approval"})
+
+
+@client_required
+def plan_files(request, pk):
+    from departments import services as dept
+    from departments.models import BuildingPlan
+
+    plan = get_object_or_404(BuildingPlan.objects.alive(), pk=pk, applicant=request.user)
+    form = forms.PlanFilesForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            saved = dept.attach_plan_files(request.user, plan, form.cleaned_data["files"])
+        except (ValidationError, PermissionDenied) as exc:
+            form.add_error("files", _err(exc))
+        else:
+            messages.success(request, f"{len(saved)} file(s) added to plan {plan.reference}.")
+            return redirect("portal:plans")
+    return render(request, "generic/form.html", {"form": form, "title": f"Add files to plan {plan.reference}", "submit_label": "Upload"})
 
 
 # ----------------------------------------------------------------- letters & certificates (as in the client app)
@@ -484,7 +516,7 @@ def permit_apply(request):
     from social.models import ResourcePermit
 
     user = request.user
-    form = forms.PermitApplyForm(request.POST or None, initial={"ward": user.ward, "days": 30})
+    form = forms.PermitApplyForm(request.POST or None, initial={"ward": user.ward, "days": 7, "collection_date": timezone.localdate()})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         holder = my_accounts(user).first()
@@ -494,17 +526,27 @@ def permit_apply(request):
             holder.portal_users.add(user)
         try:
             p = sv.client_apply_permit(user, holder=holder, permit_type=d["permit_type"], location=d["location"], ward=d["ward"],
-                                       quantity=d["quantity"], days=d["days"], purpose=d["purpose"])
+                                       quantity=d["quantity"], days=d["days"], purpose=d["purpose"], collection_date=d["collection_date"])
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _err(exc))
         else:
-            messages.success(request, f"Application {p.reference} received. You will be notified when it is decided, then you can pay the fee.")
-            return redirect("portal:permits")
+            messages.success(request, f"Permit {p.reference}: pay USD {p.fee:,.2f} with EcoCash or InnBucks and the permit is issued at once.")
+            return redirect(f"{reverse('portal:pay')}?bill={p.bill_id}")
     tariff = {k: {"unit": dict(ResourcePermit.Unit.choices)[u], "rate": rate} for k, (u, rate) in sv.PERMIT_TARIFF.items()}
     return render(request, "portal/permit_apply.html", {"form": form, "title": "Apply for a permit", "tariff": tariff, "submit_label": "Send application"})
 
 
 # ----------------------------------------------------------------- notices and profile
+@client_required
+def permit_print(request, pk):
+    from social import services as sv
+    from social.models import ResourcePermit
+    from social.views import PRINTABLE
+
+    permit = get_object_or_404(ResourcePermit.objects.alive(), pk=pk, holder__in=my_accounts(request.user), status__in=PRINTABLE)
+    return render(request, "social/permit_a4.html", sv.permit_context(permit, request))
+
+
 @client_required
 def notices(request):
     from api.sync import _public_notices

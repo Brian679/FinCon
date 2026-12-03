@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -119,20 +121,25 @@ private val TARIFF = listOf(
 fun PermitsScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val permits by ctx.sdk.observe(Entities.RESOURCE_PERMITS, JsonObject.serializer()).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var printError by remember { mutableStateOf<String?>(null) }
     AppScreen("Sand & natural resource permits", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply for a permit", onClick = { ctx.go(CScreen.ApplyPermit) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
+            printError?.let { e -> item { InfoBox(e, CrdcColors.Danger) } }
             if (permits.isEmpty()) item {
                 EmptyState("No permits yet.", "")
             }
             items(permits.sortedByDescending { it.s("created_at") }.matching(listQuery), key = { it.s("id") }) { p ->
-                val active = p.s("status") == "ACTIVE"
+                val status = p.s("status")
+                val active = status == "ACTIVE"
+                val issued = status in listOf("ACTIVE", "COLLECTED", "EXPIRED", "SUSPENDED")
                 SectionCard("${p.s("permit_type_label")} – ${p.s("reference")}") {
-                    if (active) {
-                        KeyValue("Permit number", p.s("reference"))
-                        KeyValue("Valid until", prettyDate(p.s("valid_to")))
-                    }
+                    if (issued) KeyValue("Permit number", p.s("reference"))
+                    if (p.s("collection_date").isNotBlank()) KeyValue("Collection date", prettyDate(p.s("collection_date")))
+                    if (active) KeyValue("Valid until", prettyDate(p.s("valid_to")))
                     KeyValue("Site", "${p.s("location")}${p.s("ward").takeIf { it.isNotBlank() }?.let { ", ward $it" } ?: ""}")
                     KeyValue("Allowed", "${money(p.s("quantity_allowed"))} ${p.s("unit_label")}")
                     if (active) KeyValue("Taken / left", "${money(p.s("quantity_extracted"))} / ${money(p.s("quantity_left"))} ${p.s("unit_label")}")
@@ -140,10 +147,34 @@ fun PermitsScreen(ctx: CCtx) {
                     if (p.s("decision_note").isNotBlank()) KeyValue("Council note", p.s("decision_note"))
                     Row { StatusChip(p.s("status_label").ifBlank { "Waiting to send" }, p.s("status")) }
                     p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
-                    when (p.s("status")) {
-                        "APPROVED" -> if (p.s("bill").isNotBlank())
-                            PrimaryButton("Pay USD ${money(p.s("fee"))}", onClick = { ctx.go(CScreen.PayBills(listOf(p.s("bill")))) })
+                    val visits = (p["extractions"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
+                    if (visits.isNotEmpty()) {
+                        Text("Collection register", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                        visits.forEach { v ->
+                            val q = v.s("quantity").takeIf { it.isNotBlank() }?.let { "${money(it)} ${p.s("unit_label")}" } ?: ""
+                            val state = when {
+                                v.s("checked_out_at").isBlank() -> "on site"
+                                v.s("collected") == "true" -> "collected $q"
+                                else -> "not collected"
+                            }
+                            KeyValue(prettyDate(v.s("date")), "${v.s("vehicle_reg").ifBlank { "—" }} · $state")
+                        }
                     }
+                    when (status) {
+                        "APPROVED" -> if (p.s("bill").isNotBlank()) {
+                            InfoBox("Pay with EcoCash or InnBucks – the permit is issued as soon as the payment is received.")
+                            PrimaryButton("Pay USD ${money(p.s("fee"))} to get the permit", onClick = { ctx.go(CScreen.PayBills(listOf(p.s("bill")))) })
+                        }
+                        "ACTIVE" -> InfoBox("Show permit number ${p.s("reference")} to the natural resources monitor at the site.", CrdcColors.Success)
+                    }
+                    if (issued) SecondaryButton("Open / print permit (A4)", {
+                        printError = null
+                        scope.launch {
+                            runCatching { ctx.sdk.postJson("permits/${p.s("id")}/print-link/", buildJsonObject { }) }
+                                .onSuccess { r -> (r["url"] as? JsonPrimitive)?.contentOrNull?.let { uri.openUri(it) } }
+                                .onFailure { printError = userError(it) }
+                        }
+                    })
                 }
             }
         }
@@ -157,8 +188,13 @@ fun ApplyPermitScreen(ctx: CCtx) {
     var location by remember { mutableStateOf("") }
     var ward by remember { mutableStateOf("") }
     var qty by remember { mutableStateOf("") }
-    var days by remember { mutableStateOf("30") }
+    var days by remember { mutableStateOf("7") }
     var purpose by remember { mutableStateOf("") }
+    val dates = remember { nextDays(30) }
+    var collect by remember { mutableStateOf(dates.first().first) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val t = TARIFF.first { it.first == type }
     val estimate = (qty.toDoubleOrNull() ?: 0.0) * t.third.second
     AppScreen("Apply for a permit", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
@@ -167,26 +203,39 @@ fun ApplyPermitScreen(ctx: CCtx) {
             Field("Where (river, pit, forest, village) *", location, { location = it })
             Field("Ward", ward, { ward = it }, number = true)
             Field("How much (${t.third.first}) *", qty, { qty = it }, number = true)
-            Field("For how many days", days, { days = it }, number = true)
+            ChoicePicker("Date you will collect *", dates, collect) { collect = it }
+            Field("Permit valid for (days)", days, { days = it }, number = true)
             Field("What is it for?", purpose, { purpose = it }, singleLine = false, minLines = 2)
             SectionCard("Estimated fee") {
                 KeyValue("Rate", "USD ${money(t.third.second.toString())} per ${t.third.first.removeSuffix("s")}")
                 Text("USD ${money(estimate.toString())}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Green)
             }
-            PrimaryButton("Send application", enabled = location.isNotBlank() && (qty.toDoubleOrNull() ?: 0.0) > 0, onClick = {
+            InfoBox("No approval is needed: pay with EcoCash or InnBucks and the permit is issued at once.")
+            error?.let { InfoBox(it, CrdcColors.Danger) }
+            PrimaryButton(if (busy) "Sending…" else "Apply and pay", enabled = !busy && location.isNotBlank() && (qty.toDoubleOrNull() ?: 0.0) > 0, onClick = {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("permit_type", type); put("permit_type_label", t.second); put("location", location)
                     put("quantity_allowed", qty); put("unit_label", t.third.first); put("fee", estimate.toString()); put("status", "APPLIED")
+                    put("collection_date", collect)
                     put("status_label", "Waiting to send"); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
                     put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("permit.apply", "Permit: ${t.second} at $location", Entities.RESOURCE_PERMITS, id, optimistic) {
                     put("id", id); put("permit_type", type); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }
-                    put("quantity", qty); put("days", days.toIntOrNull() ?: 30); put("purpose", purpose)
+                    put("quantity", qty); put("days", days.toIntOrNull() ?: 7); put("purpose", purpose); put("collection_date", collect)
                     accounts.firstOrNull()?.let { put("holder", it.id) }
                 }
-                ctx.back()
+                busy = true; error = null
+                scope.launch {
+                    val bill = sendThenFind(ctx, Entities.RESOURCE_PERMITS, id, "bill")
+                    busy = false
+                    if (bill != null) { ctx.back(); ctx.go(CScreen.PayBills(listOf(bill))) }
+                    else {
+                        val note = ctx.sdk.store.raw(Entities.RESOURCE_PERMITS, id)?.s("local_note").orEmpty()
+                        if (note.isNotBlank() && note != "Processing") error = note else ctx.back()
+                    }
+                }
             })
         }
     }
@@ -211,4 +260,25 @@ fun NoticesScreen(ctx: CCtx) {
             items(notices.sortedByDescending { it.s("publish_from") }.matching(listQuery), key = { it.s("id") }) { n -> NoticeRow(n) }
         }
     }
+}
+
+
+/** The next [n] days as (ISO date, "Mon 7 Dec") pairs for a simple date choice. */
+fun nextDays(n: Int): List<Pair<String, String>> {
+    val tz = kotlinx.datetime.TimeZone.currentSystemDefault()
+    val today = kotlinx.datetime.Clock.System.now().toLocalDateTime(tz).date
+    val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    return (0 until n).map { i ->
+        val d = today.plus(i, kotlinx.datetime.DateTimeUnit.DAY)
+        val label = "${names[d.dayOfWeek.ordinal]} ${d.dayOfMonth} ${months[d.monthNumber - 1]} ${d.year}" +
+            (if (i == 0) " (today)" else if (i == 1) " (tomorrow)" else "")
+        d.toString() to label
+    }
+}
+
+/** Send the outbox now and return [field] of the saved record (e.g. its bill), or null if it could not be sent. */
+suspend fun sendThenFind(ctx: CCtx, entity: String, id: String, field: String): String? {
+    runCatching { ctx.sdk.sync.sync() }
+    return ctx.sdk.store.raw(entity, id)?.s(field)?.takeIf { it.isNotBlank() && it != "null" }
 }

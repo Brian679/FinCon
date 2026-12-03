@@ -121,24 +121,28 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("ema_reference", "EMA / Mines / Forestry approval no."), RField("conditions", "Conditions", "multiline")),
         line = { "${it.s("permit_type_label")} – ${it.s("holder_name")}" to "${it.s("reference")} · ${it.s("location")}, ward ${ward(it)}\n" +
             "taken ${money(it.s("quantity_extracted"))} of ${money(it.s("quantity_allowed"))} ${it.s("unit_label")} · to ${prettyDate(it.s("valid_to"))}" },
-        amount = { "$" + money(it.s("fee")) },
-        extra = { o -> listOf("Permit fee" to "USD ${money(o.s("fee"))}", "Taken so far" to "${money(o.s("quantity_extracted"))} ${o.s("unit_label")}",
+        amount = { "USD " + money(it.s("fee")) },
+        extra = { o -> listOf("Collection date" to prettyDate(o.s("collection_date")), "Permit fee" to "USD ${money(o.s("fee"))}", "Taken so far" to "${money(o.s("quantity_extracted"))} ${o.s("unit_label")}",
             "Left" to "${money(o.s("quantity_left"))} ${o.s("unit_label")}", "Captured by" to o.s("applied_by_name"), "Decided by" to o.s("decided_by_name"),
             "Decision note" to o.s("decision_note")) + o.list("extractions").map { e ->
-            "Load ${prettyDate(e.s("date"))}" to "${money(e.s("quantity"))} ${o.s("unit_label")} · ${e.s("vehicle_reg")} → ${e.s("destination")}" } },
+            "Register ${prettyDate(e.s("date"))}" to "${e.s("vehicle_reg").ifBlank { "—" }} · " + when {
+                e.s("checked_out_at").isBlank() && e.s("checked_in_at").isNotBlank() -> "on site"
+                e.s("collected") == "false" -> "not collected"
+                else -> "collected ${money(e.s("quantity"))} ${o.s("unit_label")}"
+            } + (e.s("destination").takeIf { it.isNotBlank() }?.let { " → $it" } ?: "") + (e.s("by").takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") } },
         actions = listOf(
-            RAction("Decision", "permit.decide", "permit", listOf("approve" to "Approve & bill the fee", "reject" to "Reject"),
+            RAction("Bill the fee (counter application)", "permit.decide", "permit", listOf("approve" to "Bill the fee", "reject" to "Reject"),
                 listOf(FieldSpec("unit_fee", "Fee per unit (USD) – blank keeps the applied rate", "number"), FieldSpec("note", "Comment / reason", "multiline")),
                 listOf("permits.approve")) { o, c ->
                 o.s("status") == "APPLIED" && o.s("applied_by") != c.me.id.toString() },
             RAction("Record a load / quantity taken", "extraction.record", "permit", listOf("record" to "Record"),
                 listOf(FieldSpec("quantity", "Quantity", "number"), FieldSpec("vehicle_reg", "Vehicle registration"), FieldSpec("destination", "Destination")),
-                listOf("permits.manage")) { o, _ -> o.s("status") == "ACTIVE" },
+                listOf("permits.manage", "permits.monitor")) { o, _ -> o.s("status") == "ACTIVE" },
             RAction("Suspend permit", "permit.decide", "permit", listOf("suspend" to "Suspend"), listOf(FieldSpec("note", "Reason", "multiline")),
                 listOf("permits.approve")) { o, _ -> o.s("status") == "ACTIVE" }),
         editable = { it.s("status") == "APPLIED" },
-        info = "Approval bills the permit fee (quantity × fee per unit); the permit becomes ACTIVE as soon as it is paid. Loads are checked against the " +
-            "permitted quantity – going over it is refused (issue a fine)."),
+        info = "Residents apply and pay in the app (EcoCash or InnBucks) – no approval is needed: the permit is issued as soon as it is paid. " +
+            "Monitors check each vehicle in and out against the permit number; going over the permitted quantity is refused (issue a fine)."),
     RegisterSpec("farms", Entities.FARMS, "Farmers & plots", "farmer's plot", listOf("farms.view", "farms.manage"), listOf("farms.manage"),
         listOf(RField("scheme", "Farm / scheme", "pick", ref = "trading_areas|name|kind=FARM"), RField("owner", "Farmer (council account)", "account", required = true),
             RField("farm_number", "Plot number", required = true), RField("name", "Holding name", required = true), RField("ward", "Ward", "int"),

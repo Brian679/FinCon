@@ -91,11 +91,55 @@ class ClientWebsiteParityTests(CouncilTestCase):
             self.assertContains(page, f"?bill={fine.bill_id}")
 
     def test_apply_for_a_sand_permit(self):
+        from django.utils import timezone
+
         c = self.web("resident")
-        c.post("/portal/permits/apply/", {"permit_type": "SAND", "location": "Save river", "ward": "5", "quantity": "10", "days": "30"})
+        r = c.post("/portal/permits/apply/", {"permit_type": "SAND", "location": "Save river", "ward": "5", "quantity": "10", "days": "7",
+                                              "collection_date": str(timezone.localdate())})
         p = ResourcePermit.objects.get(location="Save river")
-        self.assertEqual((p.status, p.fee), (ResourcePermit.Status.APPLIED, 30))
+        # no approval: billed straight away and the resident goes to pay it (EcoCash / InnBucks only)
+        self.assertEqual((p.status, p.fee), (ResourcePermit.Status.APPROVED, 30))
+        self.assertRedirects(r, f"/portal/pay/?bill={p.bill_id}", fetch_redirect_response=False)
+        pay = c.get(f"/portal/pay/?bill={p.bill_id}")
+        self.assertContains(pay, "InnBucks")
+        self.assertNotContains(pay, "OneMoney")
         self.assertContains(c.get("/portal/permits/"), p.reference)
+        self.assertEqual(c.get(f"/portal/permits/{p.pk}/print/").status_code, 404)      # not issued until paid
+
+    def test_building_plan_with_several_files(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from departments.models import BuildingPlan
+
+        c = self.web("resident")
+        files = [SimpleUploadedFile("floor.pdf", b"%PDF-1.4 a", "application/pdf"), SimpleUploadedFile("site.jpg", b"jpg", "image/jpeg")]
+        r = c.post("/portal/building-plans/new/", {"stand_number": "55", "location": "Checheche", "ward": "5", "development_type": "RES",
+                                                    "description": "3 rooms", "floor_area": "60", "phone": "0771111111", "files": files})
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
+        plan = BuildingPlan.objects.get(stand_number="55")
+        self.assertEqual(sorted(plan.files.values_list("name", flat=True)), ["floor.pdf", "site.jpg"])
+        self.assertTrue(plan.drawing)
+        c.post(f"/portal/building-plans/{plan.pk}/files/", {"files": [SimpleUploadedFile("deeds.pdf", b"%PDF", "application/pdf")]})
+        self.assertEqual(plan.files.count(), 3)
+        bad = c.post(f"/portal/building-plans/{plan.pk}/files/", {"files": [SimpleUploadedFile("virus.exe", b"x")]})
+        self.assertContains(bad, "virus.exe")
+        self.assertEqual(plan.files.count(), 3)
+        # the app sends several files at once; the officer sees every file
+        from rest_framework.test import APIClient
+
+        api = APIClient()
+        api.force_authenticate(User.objects.get(username="resident"))
+        res = api.post(f"/api/v1/plans/{plan.pk}/drawing/", {"file": [SimpleUploadedFile("a.png", b"p", "image/png"),
+                                                                      SimpleUploadedFile("b.png", b"p", "image/png")]}, format="multipart")
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(len(res.json()["files"]), 5)
+        staff = Client()
+        staff.force_login(next(u for u in User.objects.filter(user_type="STAFF", is_active=True) if u.has_cap("plans.view")))
+        page = staff.get(f"/staff/technical/plans/{plan.pk}/")
+        for name in ("floor.pdf", "site.jpg", "deeds.pdf", "a.png", "b.png"):
+            self.assertContains(page, name)
+        f = plan.files.get(name="deeds.pdf")
+        self.assertEqual(staff.get(f"/staff/technical/plans/{plan.pk}/files/{f.pk}/").status_code, 200)
 
     def test_edit_my_profile(self):
         c = self.web("resident")

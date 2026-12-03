@@ -283,6 +283,8 @@ def build_nav(user):
         if c("hunts.view", "hunts.manage"):
             natres += [_item("CAMPFIRE – hunting quotas", "social:quotas"), _item("CAMPFIRE – trophy hunts", "social:hunts"),
                        _item("CAMPFIRE revenue by ward", "social:campfire")]
+        if c("permits.monitor"):
+            natres.append(_item("Permit check-in / check-out", "social:permit_checks"))
         if c("permits.view", "permits.manage"):
             natres.append(_item("Sand, mining & forestry permits", "social:permits"))
         if c("wildlife.manage", "permits.manage") and c("incidents.view"):

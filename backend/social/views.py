@@ -186,14 +186,27 @@ class PermitDetail(ActionDetail):
     action_url_name = "social:permit_action"
     fields = [("Type", "permit_type"), ("Holder", "holder"), ("Ward", "ward"), ("Site", "location"), ("GPS", "gps"),
               ("Quantity allowed", "quantity_allowed"), ("Unit", "unit"), ("Fee per unit (USD)", "unit_fee"), ("Permit fee (USD)", "fee"),
-              ("Quantity taken", "quantity_extracted"), ("Quantity left", "quantity_left"), ("Valid", "valid_from"), ("Valid to", "valid_to"),
+              ("Quantity taken", "quantity_extracted"), ("Quantity left", "quantity_left"), ("Collection date", "collection_date"),
+              ("Valid", "valid_from"), ("Valid to", "valid_to"), ("Issued (paid)", "issued_at"),
               ("EMA / Mines / Forestry ref.", "ema_reference"), ("Conditions", "conditions"), ("Captured by", "applied_by"),
               ("Decided by", "decided_by"), ("Decision note", "decision_note"), ("Fee bill", "bill")]
 
     def sections(self, obj):
-        return [{"title": "Extraction log (loads checked)", "rows": [
-            (f"{e.date:%d %b %Y} – {_fmt_qty(e.quantity)} {obj.get_unit_display()}", f"{e.vehicle_reg} {e.destination} {e.notes} · {e.recorded_by or ''}")
-            for e in obj.extractions.alive()]}]
+        from django.urls import reverse
+        from django.utils.html import format_html
+
+        rows = []
+        for e in obj.extractions.alive().order_by("-checked_in_at", "-created_at"):
+            when = f"{e.date:%d %b %Y}" + (f" in {timezone.localtime(e.checked_in_at):%H:%M}" if e.checked_in_at else "") + \
+                (f" – out {timezone.localtime(e.checked_out_at):%H:%M}" if e.checked_out_at else " – still on site")
+            what = (f"{_fmt_qty(e.quantity)} {obj.get_unit_display()} collected" if e.collected and e.quantity else
+                    ("not collected" if e.checked_out_at else "checked in"))
+            rows.append((when, f"{e.vehicle_reg or '—'} · {what} · {e.destination} {e.notes} · {e.recorded_by or e.checked_in_by or ''}"))
+        out = [{"title": "Collection register (check-in / check-out)", "rows": rows or [("—", "No vehicles checked yet.")]}]
+        if obj.status in PRINTABLE:
+            out.insert(0, {"title": "Permit", "rows": [("Printable permit", format_html('<a href="{}" target="_blank">Open / print the permit (A4)</a>',
+                                                                                     reverse("social:permit_print", args=[obj.pk])))]})
+        return out
 
     def actions(self, obj):
         u = self.request.user
@@ -215,7 +228,7 @@ class PermitDetail(ActionDetail):
         return acts
 
 
-@cap_required("permits.manage", "permits.approve")
+@cap_required("permits.manage", "permits.approve", "permits.monitor")
 @require_POST
 def permit_action(request, pk):
     permit = get_object_or_404(ResourcePermit, pk=pk)
@@ -389,3 +402,74 @@ class WaterEdit(GenericUpdateView):
     form_class = forms.WaterPointForm
     required_caps = ("water.manage",)
     detail_url_name = "social:water"
+
+
+# ------------------------------------------------- printable permit, public verification, monitors' register
+PRINTABLE = (ResourcePermit.Status.ACTIVE, ResourcePermit.Status.COLLECTED, ResourcePermit.Status.EXPIRED, ResourcePermit.Status.SUSPENDED)
+
+
+@cap_required("permits.view", "permits.manage", "permits.monitor")
+def permit_print(request, pk):
+    permit = get_object_or_404(ResourcePermit.objects.alive(), pk=pk)
+    return render(request, "social/permit_a4.html", services.permit_context(permit, request))
+
+
+def permit_public(request, token):
+    """The holder's permit as a printable A4 page – opened from the client app through a short-lived signed link."""
+    from django.core import signing
+    from django.http import Http404
+
+    try:
+        pk = signing.loads(token, salt=services.PERMIT_LINK_SALT, max_age=60 * 60)
+    except signing.BadSignature:
+        raise Http404("This link has expired. Open the permit again in the app.")
+    permit = get_object_or_404(ResourcePermit.objects.alive(), pk=pk, status__in=PRINTABLE)
+    return render(request, "social/permit_a4.html", services.permit_context(permit, request))
+
+
+def permit_verify(request):
+    """Public check that a permit is genuine and current (number only; no personal details)."""
+    number = "".join(request.GET.get("number", "").split())[:40]
+    permit = ResourcePermit.objects.alive().filter(reference__iexact=number, status__in=PRINTABLE).first() if number else None
+    return render(request, "social/permit_verify.html", {"title": "Permit verification", "number": number, "p": permit,
+                                                         "status_word": services.permit_status_word(permit) if permit else ""})
+
+
+@cap_required("permits.monitor", "permits.manage")
+def permit_checks(request):
+    """Natural resources monitors: verify a permit number, check vehicles in and out and tick loads collected."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied, ValidationError
+
+    from .models import Extraction
+
+    number = (request.POST.get("number") or request.GET.get("number") or "").strip()
+    permit, problem = None, ""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "check_in":
+                permit = services.find_permit(number)
+                v = services.check_in(request.user, permit, vehicle_reg=request.POST.get("vehicle_reg", ""), notes=request.POST.get("notes", ""))
+                messages.success(request, f"Checked in on permit {permit.reference}{' – ' + v.vehicle_reg if v.vehicle_reg else ''}.")
+            elif action == "check_out":
+                visit = get_object_or_404(Extraction.objects.alive(), pk=request.POST.get("visit"))
+                collected = request.POST.get("collected") == "on"
+                v = services.check_out(request.user, visit, quantity=request.POST.get("quantity") or None, collected=collected,
+                                       destination=request.POST.get("destination", ""), notes=request.POST.get("notes", ""))
+                number = v.permit.reference
+                messages.success(request, f"Checked out – {'collected ' + format(v.quantity, 'g') + ' ' + v.permit.get_unit_display() if v.collected else 'nothing collected'}.")
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, " ".join(getattr(exc, "messages", [str(exc)])))
+        return redirect(f"{request.path}?number={number}" if number else request.path)
+    if number:
+        try:
+            permit = services.find_permit(number)
+            problem = services.permit_problem(permit)
+        except ValidationError as exc:
+            problem = exc.messages[0]
+    open_visits = Extraction.objects.alive().filter(checked_out_at__isnull=True).select_related("permit", "permit__holder").order_by("checked_in_at")
+    return render(request, "social/permit_checks.html", {
+        "title": "Permit check-in / check-out", "number": number, "permit": permit, "problem": problem,
+        "open_visits": open_visits, "register": services.register_today()[:200],
+    })

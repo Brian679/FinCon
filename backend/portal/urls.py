@@ -26,6 +26,7 @@ urlpatterns = [
     path("my-stands/", v.claims, name="claims"),
     path("building-plans/", v.plans, name="plans"),
     path("building-plans/new/", v.plan_new, name="plan_new"),
+    path("building-plans/<uuid:pk>/files/", v.plan_files, name="plan_files"),
     path("my-stands/register/", v.claim_new, name="claim_new"),
     path("letters/", v.certificates, name="certificates"),
     path("letters/request/", v.certificate_new, name="certificate_new"),
@@ -37,6 +38,7 @@ urlpatterns = [
     path("fines/find/", v.fine_find, name="fine_find"),
     path("permits/", v.permits, name="permits"),
     path("permits/apply/", v.permit_apply, name="permit_apply"),
+    path("permits/<uuid:pk>/print/", v.permit_print, name="permit_print"),
     path("notices/", v.notices, name="notices"),
     path("profile/", v.profile, name="profile"),
 ]

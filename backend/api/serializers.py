@@ -434,13 +434,18 @@ class BuildingPlanSerializer(SyncSerializer):
 
     drawing_name = serializers.SerializerMethodField()
 
+    files = serializers.SerializerMethodField()
+
     def get_drawing_name(self, obj):
         return obj.drawing.name.rsplit("/", 1)[-1] if obj.drawing else ""
+
+    def get_files(self, obj):
+        return [{"id": str(f.pk), "name": f.name, "size": f.size} for f in obj.files.alive()]
 
     class Meta:
         model = BuildingPlan
         fields = _sync_fields(BuildingPlan, ["reference", "applicant_name", "phone", "stand_number", "location", "ward", "development_type",
-                                             "description", "floor_area", "fee", "drawing_name", "bill", "bill_status", "status", "reviewed_by_id", "review_notes",
+                                             "description", "floor_area", "fee", "drawing_name", "files", "bill", "bill_status", "status", "reviewed_by_id", "review_notes",
                                              "decision_notes", "inspection_log", "due_at"])
 
 
@@ -771,12 +776,16 @@ class PermitSerializer(_NamedFKSerializer):
     class Meta:
         model = sm.ResourcePermit
         fields = _sync_fields(sm.ResourcePermit, ["reference", "permit_type", "holder", "ward", "location", "gps", "unit", "quantity_allowed",
-                                                  "unit_fee", "fee", "valid_from", "valid_to", "ema_reference", "conditions", "status", "bill",
+                                                  "unit_fee", "fee", "valid_from", "valid_to", "collection_date", "issued_at", "collected_at",
+                                                  "ema_reference", "conditions", "status", "bill",
                                                   "applied_by", "decided_by", "decision_note", "quantity_extracted", "quantity_left", "extractions"])
 
     def get_extractions(self, obj):
-        return [{"date": str(e.date), "quantity": str(e.quantity), "vehicle_reg": e.vehicle_reg, "destination": e.destination,
-                 "by": e.recorded_by.get_full_name() if e.recorded_by else ""} for e in obj.extractions.alive()]
+        return [{"id": str(e.pk), "date": str(e.date), "quantity": str(e.quantity) if e.quantity is not None else "", "vehicle_reg": e.vehicle_reg,
+                 "destination": e.destination, "checked_in_at": e.checked_in_at.isoformat() if e.checked_in_at else "",
+                 "checked_out_at": e.checked_out_at.isoformat() if e.checked_out_at else "", "collected": e.collected,
+                 "by": (e.recorded_by or e.checked_in_by).get_full_name() if (e.recorded_by or e.checked_in_by) else ""}
+                for e in obj.extractions.alive().select_related("recorded_by", "checked_in_by")]
 
 
 class FarmSerializer(_NamedFKSerializer):

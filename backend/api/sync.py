@@ -954,6 +954,27 @@ def op_extraction_record(user, p):
     return "resource_permits", s.PermitSerializer(permit).data
 
 
+def op_permit_check_in(user, p):
+    """Monitor at the site: verify the permit number and check the vehicle in."""
+    from social import services as sv
+
+    permit = sv.find_permit(p.get("number", "")) if p.get("number") else _get(s.sm.ResourcePermit, p["permit"])
+    sv.check_in(user, permit, vehicle_reg=p.get("vehicle_reg", ""), notes=p.get("notes", ""), visit_id=p.get("id"))
+    permit.refresh_from_db()
+    return "resource_permits", s.PermitSerializer(permit).data
+
+
+def op_permit_check_out(user, p):
+    """Monitor: the vehicle leaves – quantity loaded, ticked collected (or not)."""
+    from social import services as sv
+    from social.models import Extraction
+
+    visit = _get(Extraction, p["visit"])
+    sv.check_out(user, visit, quantity=p.get("quantity") or None, collected=p.get("collected", True) not in (False, "false", "0"),
+                 destination=p.get("destination", ""), notes=p.get("notes", ""))
+    return "resource_permits", s.PermitSerializer(visit.permit).data
+
+
 def op_work_action(user, p):
     wo = _regs.work_action(user, _get(s.dm.WorkOrder, p["work_order"]), p.get("action"), assigned_to=p.get("assigned_to"), notes=p.get("notes", ""),
                            materials=p.get("materials", ""), labour_days=p.get("labour_days") or None, cost=p.get("cost") or None)
@@ -979,6 +1000,8 @@ STAFF_OPS = {
     "hunt.action": op_hunt_action,
     "permit.decide": op_permit_decide,
     "extraction.record": op_extraction_record,
+    "permit.check_in": op_permit_check_in,
+    "permit.check_out": op_permit_check_out,
     "licence.apply": op_licence_apply,      # Finance captures applications at the counter / in the field
     "salary.update": op_salary_update,
     "payroll.run": op_payroll_run,
@@ -1051,7 +1074,8 @@ def op_client_permit_apply(user, p):
                                                   email=user.email, ward=user.ward, created_by=user)
             holder.portal_users.add(user)
     permit = sv.client_apply_permit(user, holder=holder, permit_type=p["permit_type"], location=p["location"], ward=p.get("ward") or None,
-                                    quantity=p["quantity"], days=int(p.get("days") or 30), permit_id=p.get("id"), purpose=p.get("purpose", ""))
+                                    quantity=p["quantity"], days=int(p.get("days") or 30), permit_id=p.get("id"), purpose=p.get("purpose", ""),
+                                    collection_date=p.get("collection_date") or None)
     return "resource_permits", s.PermitSerializer(permit).data
 
 

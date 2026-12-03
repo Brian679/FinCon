@@ -139,6 +139,7 @@ DEMO_STAFF = [
     ("social.officer", "Tapiwa", "Marufu", "SOCIAL_OFFICER"),
     ("eho", "Gift", "Matanda", "HEALTH_OFFICER"),
     ("natres.officer", "Tonderai", "Mhike", "NATURAL_RESOURCES_OFFICER"),
+    ("sand.monitor", "Farai", "Sithole", "NR_MONITOR"),
     ("engineer", "Takudzwa", "Nyathi", "ENGINEER"),
     ("tech.officer", "Prosper", "Mlambo", "TECHNICAL_OFFICER"),
 ]
@@ -1170,8 +1171,14 @@ class Command(BaseCommand):
         resident = u["resident"]
         acc = resident.client_accounts.first()
         if acc:
-            sv.client_apply_permit(resident, holder=acc, permit_type="SAND", location="Musikavanhu river, Mutema – collection point 3", quantity=6,
-                                   ward=12, days=30, purpose="Building a house – 2 loads")
+            demo = sv.client_apply_permit(resident, holder=acc, permit_type="SAND", location="Musikavanhu river, Mutema – collection point 3",
+                                          quantity=6, ward=12, days=30, purpose="Building a house – 2 loads")
+            # paid in the app (EcoCash) – issued at once, ready to show the sand monitor
+            from finance import services as fin_sv
+            from finance.models import Receipt
+
+            fin_sv.issue_receipt(u["cashier"], revenue_head=demo.bill.revenue_head, amount=str(demo.fee), account=acc, bill=demo.bill,
+                                 method=Receipt.Method.ECOCASH, reference="MP261203.0915.D04411")
         from departments.services import apply_for_stand
         from finance import services as fin
         from finance.models import Property

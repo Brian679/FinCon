@@ -420,21 +420,44 @@ def project_update(user, p, *, progress=None, status=None, note=""):
 PLAN_FILE_TYPES = (".pdf", ".jpg", ".jpeg", ".png", ".dwg", ".dxf", ".zip")
 
 
+MAX_PLAN_FILES = 20
+
+
 def attach_plan_drawing(user, plan, upload):
-    """The applicant (or a reviewing officer) uploads the building plan file."""
+    """The applicant (or a reviewing officer) uploads one file of the building plan. Any number of files can be sent
+    (drawings, site plan, title deeds, photos …) – each is kept; the first one is also the plan's main drawing."""
+    return attach_plan_files(user, plan, [upload])[0]
+
+
+def attach_plan_files(user, plan, uploads):
+    from .models import PlanFile
+
     if not ((user.is_client and plan.applicant_id == user.pk) or user.has_cap("plans.review")):
         raise PermissionDenied("You cannot add files to this plan.")
-    name = (upload.name or "").lower()
-    if not name.endswith(PLAN_FILE_TYPES):
-        raise ValidationError("Send the plan as PDF, JPG, PNG, DWG, DXF or ZIP.")
-    if upload.size > 25 * 1024 * 1024:
-        raise ValidationError("The file is larger than 25 MB.")
-    plan.drawing.save(upload.name, upload, save=False)
-    plan.save(update_fields=["drawing", "updated_at"])
-    notify([u for u in User.objects.filter(is_active=True) if u.has_cap("plans.review")], f"Plan file received: {plan.reference}",
-           f"{plan.applicant_name} uploaded {upload.name}", f"/staff/technical/plans/{plan.pk}/")
-    audit.log(AuditLog.Action.UPDATE, plan, user=user, message=f"Plan file uploaded: {upload.name}")
-    return plan
+    uploads = [u for u in uploads if u]
+    if not uploads:
+        raise ValidationError("Choose at least one file.")
+    if plan.files.alive().count() + len(uploads) > MAX_PLAN_FILES:
+        raise ValidationError(f"A plan can have at most {MAX_PLAN_FILES} files.")
+    for upload in uploads:
+        if not (upload.name or "").lower().endswith(PLAN_FILE_TYPES):
+            raise ValidationError(f"{upload.name}: send PDF, JPG, PNG, DWG, DXF or ZIP files.")
+        if upload.size > 25 * 1024 * 1024:
+            raise ValidationError(f"{upload.name} is larger than 25 MB.")
+    saved = []
+    for upload in uploads:
+        pf = PlanFile(plan=plan, name=(upload.name or "file")[:200], size=upload.size or 0, uploaded_by=user, created_by=user)
+        pf.file.save(upload.name, upload, save=False)
+        pf.save()
+        saved.append(pf)
+        if not plan.drawing:
+            plan.drawing.name = pf.file.name
+            plan.save(update_fields=["drawing", "updated_at"])
+    names = ", ".join(f.name for f in saved)
+    notify([u for u in User.objects.filter(is_active=True) if u.has_cap("plans.review")], f"Plan files received: {plan.reference}",
+           f"{plan.applicant_name} uploaded {len(saved)} file(s): {names}", f"/staff/technical/plans/{plan.pk}/")
+    audit.log(AuditLog.Action.UPDATE, plan, user=user, message=f"Plan files uploaded: {names}")
+    return saved
 
 
 

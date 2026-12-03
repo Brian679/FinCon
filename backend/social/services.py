@@ -128,7 +128,7 @@ def decide_permit(user, permit, action, note="", unit_fee=None):
 
 @transaction.atomic
 def record_extraction(user, permit, *, quantity, date=None, vehicle_reg="", destination="", notes="", extraction_id=None):
-    _require(user, "permits.manage")
+    _require(user, "permits.manage", "permits.monitor")
     permit = ResourcePermit.objects.select_for_update().get(pk=permit.pk)
     date = date or timezone.localdate()
     if permit.status != ResourcePermit.Status.ACTIVE:
@@ -141,12 +141,10 @@ def record_extraction(user, permit, *, quantity, date=None, vehicle_reg="", dest
         raise ValidationError(f"Only {permit.quantity_left:g} {permit.get_unit_display()} left on this permit – this load is over the "
                               "permitted quantity. Issue a fine for over-extraction.")
     kwargs = {"id": extraction_id} if extraction_id else {}
+    now = timezone.now()
     ex = Extraction.objects.create(permit=permit, quantity=quantity, date=date, vehicle_reg=vehicle_reg, destination=destination, notes=notes,
-                                   recorded_by=user, created_by=user, **kwargs)
-    ResourcePermit.objects.filter(pk=permit.pk).update(updated_at=timezone.now())
-    if permit.quantity_left <= permit.quantity_allowed / 10:
-        notify(users_with_cap("permits.approve"), f"Permit {permit.reference} almost used up",
-               f"{permit.quantity_left:g} {permit.get_unit_display()} left")
+                                   recorded_by=user, checked_in_by=user, checked_in_at=now, checked_out_at=now, collected=True,
+                                   created_by=user, **kwargs)
     return ex
 
 
@@ -174,9 +172,14 @@ def settle_paid_items(account):
         new = ResourcePermit.Status.ACTIVE if paid else ResourcePermit.Status.APPROVED
         if p.status != new:
             p.status = new
-            p.save(update_fields=["status", "updated_at"])
+            if paid and not p.issued_at:
+                p.issued_at = timezone.now()
+            p.save(update_fields=["status", "issued_at", "updated_at"])
             if paid:
-                notify(client_people(account), f"Permit {p.reference} is now active", f"Valid until {p.valid_to:%d %b %Y}.")
+                when = f" Collection date: {p.collection_date:%d %b %Y}." if p.collection_date else ""
+                notify(client_people(account), f"Permit {p.reference} issued",
+                       f"Your {p.get_permit_type_display().lower()} permit is paid and issued.{when} Show the permit number {p.reference} "
+                       f"to the council monitor at the site. Valid until {p.valid_to:%d %b %Y}.", f"/portal/permits/")
 
 
 # Default council fee per unit for applications made in the residents' app (the deciding officer may change it on approval).
@@ -185,22 +188,141 @@ PERMIT_TARIFF = {"SAND": ("M3", "3"), "GRAVEL": ("M3", "4"), "CLAY": ("M3", "2")
 
 
 @transaction.atomic
-def client_apply_permit(user, *, holder, permit_type, location, quantity, ward=None, days=30, permit_id=None, purpose=""):
+def client_apply_permit(user, *, holder, permit_type, location, quantity, ward=None, days=30, permit_id=None, purpose="", collection_date=None):
+    """A resident applies in the app or on the website. No approval is needed: the fee is billed at once and the
+    permit is issued as soon as it is paid (EcoCash / InnBucks)."""
     if permit_type not in PERMIT_TARIFF:
         raise ValidationError("Choose the type of permit.")
     unit, fee = PERMIT_TARIFF[permit_type]
     quantity = Decimal(str(quantity))
     if quantity <= 0:
-        raise ValidationError("Enter the quantity you want to extract.")
-    days = max(1, min(int(days), 365))
+        raise ValidationError("Enter the quantity you want to collect.")
+    if not (location or "").strip():
+        raise ValidationError("Enter where you will collect (river, pit, forest, village).")
+    days = max(1, min(int(days or 30), 365))
     today = timezone.localdate()
+    if isinstance(collection_date, str):
+        from django.utils.dateparse import parse_date
+
+        collection_date = parse_date(collection_date)
+    collection_date = collection_date or today
+    if collection_date < today:
+        raise ValidationError("The collection date cannot be in the past.")
+    if collection_date > today + timezone.timedelta(days=90):
+        raise ValidationError("Choose a collection date within the next 90 days.")
     kwargs = {"id": permit_id} if permit_id else {}
-    permit = ResourcePermit.objects.create(permit_type=permit_type, holder=holder, ward=ward, location=location, unit=unit, quantity_allowed=quantity,
-                                           unit_fee=Decimal(fee), valid_from=today, valid_to=today + timezone.timedelta(days=days),
+    permit = ResourcePermit.objects.create(permit_type=permit_type, holder=holder, ward=ward, location=location.strip(), unit=unit,
+                                           quantity_allowed=quantity, unit_fee=Decimal(fee), valid_from=collection_date,
+                                           valid_to=collection_date + timezone.timedelta(days=days - 1), collection_date=collection_date,
                                            conditions=purpose, applied_by=user, created_by=user, **kwargs)
-    notify(users_with_cap("permits.approve"), f"Permit application from the app: {permit.reference}",
-           f"{permit.get_permit_type_display()} – {holder.name}, {location} ({quantity:g} {permit.get_unit_display()})", f"/staff/social/permits/{permit.pk}/")
+    permit.bill = Bill.objects.create(account=holder, revenue_head=_head("NAT-RES"), amount=permit.fee, created_by=user,
+                                      description=f"{permit.get_permit_type_display()} permit {permit.reference}: "
+                                                  f"{quantity:g} {permit.get_unit_display()} × USD {permit.unit_fee}",
+                                      due_date=collection_date)
+    permit.status = ResourcePermit.Status.APPROVED          # awaiting payment – issued as soon as it is paid
+    permit.save(update_fields=["bill", "status", "updated_at"])
+    holder.recalculate()
     return permit
+
+
+# ------------------------------------------------- check-in / check-out register (natural resources monitors)
+def find_permit(number):
+    """The permit a holder shows the monitor at the site, by its number (e.g. NRP-2026-00012)."""
+    num = "".join((number or "").split()).upper()
+    if not num:
+        raise ValidationError("Enter the permit number.")
+    permit = ResourcePermit.objects.alive().filter(reference__iexact=num).select_related("holder").first()
+    if permit is None:
+        raise ValidationError(f"No permit with number {num}. Collecting without a permit is illegal – issue a fine.")
+    return permit
+
+
+def permit_problem(permit, today=None):
+    """Why this permit cannot be used today, or "" when it is valid (paid, in date, quantity left)."""
+    today = today or timezone.localdate()
+    if permit.status == ResourcePermit.Status.APPROVED:
+        return "This permit is not paid yet – no collection is allowed."
+    if permit.status == ResourcePermit.Status.COLLECTED:
+        return "Everything on this permit has already been collected."
+    if permit.status != ResourcePermit.Status.ACTIVE:
+        return f"This permit is {permit.get_status_display().lower()} – no collection is allowed."
+    if today < permit.valid_from:
+        return f"This permit is valid from {permit.valid_from:%d %b %Y}."
+    if today > permit.valid_to:
+        return f"This permit expired on {permit.valid_to:%d %b %Y}."
+    if permit.quantity_left <= 0:
+        return "Nothing is left on this permit."
+    return ""
+
+
+@transaction.atomic
+def check_in(user, permit, *, vehicle_reg="", notes="", visit_id=None):
+    """The monitor checks a vehicle / collector in at the site after verifying the permit number."""
+    _require(user, "permits.monitor", "permits.manage")
+    permit = ResourcePermit.objects.select_for_update().get(pk=permit.pk)
+    problem = permit_problem(permit)
+    if problem:
+        raise ValidationError(problem)
+    vehicle_reg = "".join((vehicle_reg or "").split()).upper()
+    if vehicle_reg and permit.extractions.alive().filter(checked_out_at__isnull=True, vehicle_reg=vehicle_reg).exists():
+        raise ValidationError(f"{vehicle_reg} is already checked in on this permit – check it out first.")
+    kwargs = {"id": visit_id} if visit_id else {}
+    now = timezone.now()
+    visit = Extraction.objects.create(permit=permit, date=timezone.localdate(), vehicle_reg=vehicle_reg, notes=notes, collected=False,
+                                      checked_in_at=now, checked_in_by=user, created_by=user, **kwargs)
+    ResourcePermit.objects.filter(pk=permit.pk).update(updated_at=now)
+    return visit
+
+
+@transaction.atomic
+def check_out(user, visit, *, quantity=None, collected=True, destination="", notes=""):
+    """The vehicle leaves: the monitor enters the quantity loaded and ticks it as collected (or not collected)."""
+    _require(user, "permits.monitor", "permits.manage")
+    visit = Extraction.objects.select_for_update().select_related("permit").get(pk=visit.pk)
+    if visit.checked_out_at:
+        raise ValidationError("This vehicle has already been checked out.")
+    permit = ResourcePermit.objects.select_for_update().get(pk=visit.permit_id)
+    if collected:
+        try:
+            quantity = Decimal(str(quantity))
+        except Exception:
+            raise ValidationError("Enter the quantity loaded.")
+        if quantity <= 0:
+            raise ValidationError("Enter the quantity loaded.")
+        if quantity > permit.quantity_left:
+            raise ValidationError(f"Only {permit.quantity_left:g} {permit.get_unit_display()} left on this permit – this load is over the "
+                                  "permitted quantity. Issue a fine for over-collection.")
+        visit.quantity = quantity
+    else:
+        visit.quantity = None
+    visit.collected = bool(collected)
+    visit.checked_out_at = timezone.now()
+    visit.recorded_by = user
+    visit.destination = destination or visit.destination
+    if notes:
+        visit.notes = f"{visit.notes} {notes}".strip()
+    visit.save()
+    _after_collection(permit, user)
+    return visit
+
+
+def _after_collection(permit, user):
+    permit.refresh_from_db()
+    left = permit.quantity_left
+    fields = {"updated_at": timezone.now()}
+    if left <= 0 and permit.status == ResourcePermit.Status.ACTIVE:
+        fields.update(status=ResourcePermit.Status.COLLECTED, collected_at=timezone.now())
+        notify(client_people(permit.holder), f"Permit {permit.reference} fully collected",
+               f"All {permit.quantity_allowed:g} {permit.get_unit_display()} have been collected.")
+    elif left <= permit.quantity_allowed / 10:
+        notify(users_with_cap("permits.approve"), f"Permit {permit.reference} almost used up", f"{left:g} {permit.get_unit_display()} left")
+    ResourcePermit.objects.filter(pk=permit.pk).update(**fields)
+
+
+def register_today(day=None):
+    """Every check-in / check-out on a day – the monitors' register."""
+    day = day or timezone.localdate()
+    return Extraction.objects.alive().filter(date=day).select_related("permit", "permit__holder", "checked_in_by", "recorded_by").order_by("-checked_in_at")
 
 
 def claim_fine(user, reference, id_or_phone):
@@ -219,3 +341,35 @@ def claim_fine(user, reference, id_or_phone):
     fine.account.portal_users.add(user)
     type(fine.account).objects.filter(pk=fine.account_id).update(updated_at=timezone.now())
     return fine
+
+
+PERMIT_LINK_SALT = "crdc-permit"
+
+
+def permit_status_word(permit, today=None):
+    today = today or timezone.localdate()
+    if permit.status == ResourcePermit.Status.COLLECTED:
+        return "COLLECTED"
+    if permit.status == ResourcePermit.Status.ACTIVE and permit.valid_to < today:
+        return "EXPIRED"
+    if permit.status == ResourcePermit.Status.ACTIVE:
+        return "VALID"
+    if permit.status == ResourcePermit.Status.APPROVED:
+        return "NOT PAID"
+    return permit.get_status_display().upper()
+
+
+def permit_context(permit, request):
+    """Everything the printable A4 permit shows (staff site, residents' website and the client app)."""
+    from django.conf import settings
+    from django.templatetags.static import static
+    from django.urls import reverse
+
+    from finance.models import Receipt
+
+    receipts = list(Receipt.objects.alive().filter(bill=permit.bill, status__in=Receipt.COUNTABLE).values_list("number", flat=True)) \
+        if permit.bill_id else []
+    return {"p": permit, "status_word": permit_status_word(permit), "receipts": receipts,
+            "visits": list(permit.extractions.alive().order_by("checked_in_at", "created_at")),
+            "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
+            "verify_url": request.build_absolute_uri(reverse("permit_verify")) + f"?number={permit.reference}"}

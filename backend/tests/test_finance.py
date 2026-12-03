@@ -16,7 +16,7 @@ class RevenueTests(CouncilTestCase):
         r = services.issue_receipt(self.user("cashier"), revenue_head=self.rates, amount="10", account=self.acc)
         self.acc.refresh_from_db()
         self.assertEqual(self.acc.balance, Decimal("170.00"))
-        bill = self.acc.bills.get()
+        bill = self.acc.bills.exclude(revenue_head__code="NAT-RES").get()  # (the demo sand permit bill is already paid)
         self.assertEqual(bill.status, Bill.Status.PART_PAID)
         self.assertTrue(r.number.startswith("RCT-"))
         self.assertEqual(r.received_by.username, "cashier")

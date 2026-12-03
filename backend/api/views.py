@@ -368,21 +368,22 @@ class DataReportView(AuditActorMixin, APIView):
 
 
 class PlanDrawingView(AuditActorMixin, APIView):
-    """POST multipart ``file``: the building plan (PDF / photos / DWG) for a plan the resident submitted."""
+    """POST multipart ``file`` (one or several, same field name): the building plan files (PDF / photos / DWG) for a plan
+    the resident submitted."""
     from rest_framework.parsers import MultiPartParser
 
     parser_classes = [MultiPartParser]
 
     def post(self, request, pk):
         from departments.models import BuildingPlan
-        from departments.services import attach_plan_drawing
+        from departments.services import attach_plan_files
 
         plan = get_object_or_404(BuildingPlan, pk=pk)
-        upload = request.FILES.get("file")
-        if upload is None:
-            return Response({"detail": "Choose the plan file."}, status=400)
+        uploads = request.FILES.getlist("file") + request.FILES.getlist("files")
+        if not uploads:
+            return Response({"detail": "Choose the plan files."}, status=400)
         try:
-            attach_plan_drawing(request.user, plan, upload)
+            attach_plan_files(request.user, plan, uploads)
         except (ValidationError, PermissionDenied) as exc:
             return Response({"detail": " ".join(exc.messages) if hasattr(exc, "messages") else str(exc)}, status=400)
         return Response(s.BuildingPlanSerializer(plan).data, status=201)
@@ -405,6 +406,26 @@ class LetterLinkView(AuditActorMixin, APIView):
         token = signing.dumps(str(c.pk), salt=LETTER_LINK_SALT)
         return Response({"url": request.build_absolute_uri(reverse("letter_public", args=[token]))})
 
+
+
+class PermitLinkView(AuditActorMixin, APIView):
+    """POST: a one-hour link to the printable A4 permit (opened in the phone's browser)."""
+
+    def post(self, request, pk):
+        from django.core import signing
+        from django.urls import reverse
+
+        from finance.models import ClientAccount
+        from social.models import ResourcePermit
+        from social.services import PERMIT_LINK_SALT
+        from social.views import PRINTABLE
+
+        permit = get_object_or_404(ResourcePermit.objects.alive(), pk=pk, status__in=PRINTABLE)
+        mine = ClientAccount.objects.filter(pk=permit.holder_id, portal_users=request.user).exists()
+        if not mine and not request.user.has_cap("permits.view", "permits.manage", "permits.monitor"):
+            return Response({"detail": "Not your permit."}, status=403)
+        token = signing.dumps(str(permit.pk), salt=PERMIT_LINK_SALT)
+        return Response({"url": request.build_absolute_uri(reverse("permit_public", args=[token]))})
 
 
 class MapView(AuditActorMixin, APIView):

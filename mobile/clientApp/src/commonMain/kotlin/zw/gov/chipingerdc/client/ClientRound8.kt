@@ -324,13 +324,16 @@ fun ApplyStandScreen(ctx: CCtx) {
     val areas = avail.filter { it.status == "AVAILABLE" && it.standType == type }.groupBy { it.area }
         .map { (id, l) -> id to "${l.first().areaName} – ${l.size} available" }.sortedBy { it.second }
     val fee = heads.firstOrNull { it.code == "STAND-APP" }?.defaultAmount ?: "0"
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
     AppScreen("Apply for a stand", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             ChoicePicker("Stand type", Choices.standTypes, type) { type = it; area = null }
             if (areas.isEmpty()) Empty("No stands of this type are available right now.")
             else Picker("Business centre", areas, area, { it.second }, { area = it })
-            KeyValue("Waiting-list fee", "USD ${money(fee)}")
-            PrimaryButton("Apply", enabled = area != null, onClick = {
+            KeyValue("Application fee", "USD ${money(fee)}")
+            InfoBox("Your application is submitted when the application fee is paid (EcoCash or InnBucks).")
+            PrimaryButton(if (busy) "Sending…" else "Apply and pay the fee", enabled = area != null && !busy, onClick = {
                 val id = ctx.sdk.newId()
                 val a = area!!
                 val name = a.second.substringBefore(" – ")
@@ -342,7 +345,13 @@ fun ApplyStandScreen(ctx: CCtx) {
                     put("id", id); put("stand_type", type); put("area", a.first); put("national_id", ctx.me.nationalId); put("phone", ctx.me.phone)
                 }
                 listOf(Entities.ACCOUNTS, Entities.BILLS).forEach { ctx.sdk.store.resetCursor(it) }
-                ctx.back()
+                busy = true
+                scope.launch {
+                    val bill = sendThenFind(ctx, Entities.STANDS, id, "fee_bill")
+                    busy = false
+                    ctx.back()
+                    if (bill != null) ctx.go(CScreen.PayBills(listOf(bill)))
+                }
             })
         }
     }
@@ -364,7 +373,8 @@ fun PlansScreen(ctx: CCtx) {
     val pick = rememberFilePicker { f ->
         val id = target
         if (f != null && id != null) scope.launch {
-            runCatching { uploadPlanFile(ctx.sdk, id, f) }.onSuccess { msg = "Plan file sent." to true }.onFailure { msg = userError(it) to false }
+            msg = "Sending ${f.name}…" to true
+            runCatching { uploadPlanFile(ctx.sdk, id, f) }.onSuccess { msg = "${f.name} sent." to true }.onFailure { msg = userError(it) to false }
         }
     }
     AppScreen("My building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
@@ -377,10 +387,11 @@ fun PlansScreen(ctx: CCtx) {
                 SectionCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}") {
                     KeyValue("Reference", p.reference)
                     Row { StatusChip(p.statusLabel.ifBlank { "Waiting to send" }, p.status) }
-                    KeyValue("Plan file", p.drawingName.ifBlank { "Not attached" })
+                    KeyValue("Plan files", p.files.joinToString("\n") { it.name }.ifBlank { p.drawingName.ifBlank { "None sent yet" } })
                     if (p.decisionNotes.isNotBlank()) KeyValue("Council decision", p.decisionNotes)
                     if (p.bill != null && p.billStatus != "PAID") PrimaryButton("Pay plan fee USD ${money(p.fee)}", onClick = { ctx.go(CScreen.PayBills(listOf(p.bill!!))) })
-                    if (p.drawingName.isBlank() && p.reference != "(sending)") SecondaryButton("Attach plan file", { target = p.id; pick() })
+                    if (p.reference != "(sending)") SecondaryButton(if (p.files.isEmpty() && p.drawingName.isBlank()) "Attach plan files" else "Add another file",
+                        { target = p.id; pick() })
                 }
             }
         }
@@ -395,16 +406,17 @@ fun NewPlanScreen(ctx: CCtx) {
     var type by remember { mutableStateOf("RES") }
     var description by remember { mutableStateOf("") }
     var area by remember { mutableStateOf("") }
-    var file by remember { mutableStateOf<PickedFile?>(null) }
-    val pick = rememberFilePicker { f -> if (f != null) file = f }
+    var files by remember { mutableStateOf(listOf<PickedFile>()) }
+    val pick = rememberFilePicker { f -> if (f != null && files.none { it.name == f.name }) files = files + f }
     AppScreen("Submit building plan", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             Field("Stand number", stand, { stand = it }); Field("Location", location, { location = it }); Field("Ward", ward, { ward = it }, number = true)
             ChoicePicker("Development", Choices.devTypes, type) { type = it }
             Field("Description (rooms, size, materials)", description, { description = it }, singleLine = false, minLines = 3)
             Field("Floor area (m²)", area, { area = it }, number = true)
-            KeyValue("Plan file", file?.name ?: "None chosen")
-            SecondaryButton(if (file == null) "Choose plan file (PDF / photo)" else "Choose another file", { pick() })
+            KeyValue("Plan files (${files.size})", files.joinToString("\n") { it.name }.ifBlank { "None chosen" })
+            SecondaryButton(if (files.isEmpty()) "Choose plan file (PDF / photo / DWG)" else "Add another file", { pick() })
+            if (files.isNotEmpty()) SecondaryButton("Remove the last file", { files = files.dropLast(1) })
             PrimaryButton("Submit", enabled = stand.isNotBlank() && location.isNotBlank() && description.isNotBlank(), onClick = {
                 val id = ctx.sdk.newId()
                 val opt = buildJsonObject {
@@ -415,7 +427,11 @@ fun NewPlanScreen(ctx: CCtx) {
                     put("id", id); put("stand_number", stand); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }
                     put("development_type", type); put("description", description); put("floor_area", area.ifBlank { "0" })
                 }
-                file?.let { f -> ctx.sdk.scope.launch { runCatching { ctx.sdk.sync.sync(); uploadPlanFile(ctx.sdk, id, f) } } }
+                val chosen = files
+                if (chosen.isNotEmpty()) ctx.sdk.scope.launch {
+                    runCatching { ctx.sdk.sync.sync() }
+                    chosen.forEach { f -> runCatching { uploadPlanFile(ctx.sdk, id, f) } }
+                }
                 ctx.back()
             })
         }

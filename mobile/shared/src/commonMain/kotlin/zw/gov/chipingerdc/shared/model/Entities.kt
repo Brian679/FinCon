@@ -338,7 +338,11 @@ data class BuildingPlan(val id: String, val reference: String = "", val applican
                         val description: String = "", val floorArea: String = "0", val fee: String = "0", val bill: String? = null,
                         val billStatus: String? = null, val status: String = "", val statusLabel: String = "", val reviewedById: Long? = null,
                         val reviewNotes: String = "", val decisionNotes: String = "", val inspectionLog: String = "", val dueAt: String? = null,
-                        val createdAt: String = "", val localNote: String? = null, val drawingName: String = "")
+                        val createdAt: String = "", val localNote: String? = null, val drawingName: String = "",
+                        val files: List<PlanFileInfo> = emptyList())
+
+@Serializable
+data class PlanFileInfo(val id: String = "", val name: String = "", val size: Long = 0)
 
 @Serializable
 data class Risk(val id: String, val reference: String = "", val department: String = "", val departmentLabel: String = "", val title: String = "",
@@ -510,7 +514,7 @@ object Choices {
     val leaveTypes = listOf("ANNUAL" to "Annual / vacation", "SICK" to "Sick", "MATERNITY" to "Maternity", "COMPASS" to "Compassionate",
         "STUDY" to "Study", "UNPAID" to "Unpaid")
     val taskStatuses = listOf("IN_PROGRESS" to "In progress", "DONE" to "Completed - awaiting sign-off", "CLOSED" to "Closed")
-    val mobileMoney = listOf("ECOCASH" to "EcoCash", "ONEMONEY" to "OneMoney", "INNBUCKS" to "InnBucks")
+    val mobileMoney = listOf("ECOCASH" to "EcoCash", "INNBUCKS" to "InnBucks")
     val incidentTypes = listOf("FIRE" to "Veld / structure fire", "FLOOD" to "Flood", "STORM" to "Storm / cyclone", "DROUGHT" to "Drought",
         "HWC" to "Human-wildlife conflict", "DISEASE" to "Disease outbreak", "ACCIDENT" to "Accident", "COLLAPSE" to "Structure collapse", "OTHER" to "Other")
     val incidentStatuses = listOf("REPORTED" to "Reported", "RESPONDING" to "Response under way", "CONTAINED" to "Contained – recovery",

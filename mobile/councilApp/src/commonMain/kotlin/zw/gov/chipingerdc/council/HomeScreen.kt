@@ -131,6 +131,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("fines.view")) add(Tile("Fines & penalties", Screen.Register("fines"), add = if (me.can("fines.issue")) Screen.NewFine else null))
         if (me.department != "SOCIAL") {
             if (me.can("hunts.view")) add(Tile("CAMPFIRE trophy fees", Screen.Register("trophy_hunts")))
+            if (me.can("permits.monitor")) add(Tile("Permit check-in / check-out", Screen.PermitChecks))
             if (me.can("permits.view")) add(Tile("Sand, mining & forestry permits", Screen.Register("resource_permits")))
             if (me.can("farms.view")) add(Tile("Farms", Screen.Farms))
         }
@@ -193,6 +194,7 @@ fun CouncilMenu(ctx: Ctx) {
             add(reg("CAMPFIRE – hunting quotas", "hunting_quotas", "hunts.manage"))
             add(reg("CAMPFIRE – trophy hunts", "trophy_hunts", "hunts.manage"))
         }
+        if (me.can("permits.monitor")) add(Tile("Permit check-in / check-out", Screen.PermitChecks))
         if (me.can("permits.view", "permits.manage")) add(reg("Sand, mining & forestry permits", "resource_permits", "permits.manage"))
         if (me.can("incidents.view") && !communityStaff && me.can("wildlife.manage")) add(Tile("Human-wildlife conflict & fires", Screen.Incidents, add = Screen.NewIncident))
         if (me.can("farms.view", "farms.manage")) { add(Tile("Farms", Screen.Farms)); add(reg("Farmers & plots", "farms", "farms.manage")) }

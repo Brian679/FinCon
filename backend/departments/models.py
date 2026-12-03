@@ -413,6 +413,22 @@ class CommunityActivity(SyncModel):
 # =====================================================================
 # Technical Services: development control (building plans)
 # =====================================================================
+class PlanFile(SyncModel):
+    """One of the files sent with a building plan (drawings, site plan, title deeds, photos …)."""
+
+    plan = models.ForeignKey("BuildingPlan", on_delete=models.CASCADE, related_name="files")
+    file = models.FileField(upload_to="plans/%Y/")
+    name = models.CharField(max_length=200)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return self.name
+
+
 class BuildingPlan(SyncModel):
     class DevType(models.TextChoices):
         RESIDENTIAL = "RES", "Residential house"

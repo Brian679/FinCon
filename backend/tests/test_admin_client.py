@@ -70,20 +70,89 @@ class ClientAppTests(CouncilTestCase):
         self.assertEqual(fine.status, Fine.Status.PAID)
 
     def test_sand_collector_applies_pays_and_gets_permit(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        collect = timezone.localdate() + timedelta(days=2)
         res = sync.push(self.user("resident"), [{"op_id": str(uuid.uuid4()), "type": "permit.apply", "payload": {
-            "id": str(uuid.uuid4()), "permit_type": "SAND", "location": "Rusitu river", "quantity": "10", "ward": 12, "days": 14}}])[0]
+            "id": str(uuid.uuid4()), "permit_type": "SAND", "location": "Rusitu river", "quantity": "10", "ward": 12, "days": 14,
+            "collection_date": str(collect)}}])[0]
         self.assertEqual(res["status"], "applied", res)
         p = ResourcePermit.objects.get(pk=res["record"]["id"])
-        self.assertEqual((p.unit, p.unit_fee, p.fee, p.status), ("M3", Decimal("3"), Decimal("30"), "APPLIED"))
-        sv.decide_permit(self.user("natres.officer"), p, "approve", "OK", unit_fee="2.50")
-        p.refresh_from_db()
-        self.assertEqual(p.fee, Decimal("25.00"))
+        # no approval step: billed at once, waiting only for payment
+        self.assertEqual((p.unit, p.unit_fee, p.fee, p.status), ("M3", Decimal("3"), Decimal("30"), "APPROVED"))
+        self.assertEqual((p.collection_date, p.valid_from), (collect, collect))
+        self.assertTrue(p.bill_id)
         c = self.api("resident")
-        pay = c.post("/api/v1/payments/", {"account": str(p.holder_id), "bill": str(p.bill_id), "amount": "25", "method": "ECOCASH", "phone": "0771234567"},
+        pay = c.post("/api/v1/payments/", {"account": str(p.holder_id), "bill": str(p.bill_id), "amount": "30", "method": "INNBUCKS", "phone": "0771234567"},
                      format="json")
         c.post(f"/api/v1/payments/{pay.json()['reference']}/", {"action": "confirm"}, format="json")
         p.refresh_from_db()
         self.assertEqual(p.status, "ACTIVE")
+        self.assertIsNotNone(p.issued_at)
+        # printable permit through a signed link, only for the holder
+        link = c.post(f"/api/v1/permits/{p.pk}/print-link/", {}, format="json")
+        self.assertEqual(link.status_code, 200, link.content)
+        page = self.client.get(link.json()["url"].split("testserver", 1)[-1])
+        self.assertContains(page, p.reference)
+        self.assertContains(page, "SAND EXTRACTION PERMIT")
+        self.assertEqual(self.api("tsitsi").post(f"/api/v1/permits/{p.pk}/print-link/", {}, format="json").status_code, 403)
+
+    def test_monitor_checks_in_and_out_until_collected(self):
+        from datetime import timedelta
+
+        from django.core.exceptions import ValidationError
+        from django.utils import timezone
+
+        from finance import services as fin
+
+        holder = sync.push(self.user("resident"), [{"op_id": str(uuid.uuid4()), "type": "permit.apply", "payload": {
+            "permit_type": "SAND", "location": "Save river", "quantity": "6", "collection_date": str(timezone.localdate())}}])[0]
+        p = ResourcePermit.objects.get(pk=holder["record"]["id"])
+        monitor = self.user("sand.monitor")
+        self.assertTrue(monitor.has_cap("permits.monitor"))
+        # not paid yet: the monitor refuses it
+        with self.assertRaises(ValidationError):
+            sv.check_in(monitor, p, vehicle_reg="AAA 1111")
+        fin.issue_receipt(self.user("cashier"), revenue_head=p.bill.revenue_head, amount=str(p.fee), account=p.holder, bill=p.bill)
+        p.refresh_from_db()
+        self.assertEqual(p.status, "ACTIVE")
+        # check in by permit number through the app, then check out with 4 m³ collected
+        vid = str(uuid.uuid4())
+        r = sync.push(monitor, [{"op_id": str(uuid.uuid4()), "type": "permit.check_in", "payload": {"id": vid, "number": p.reference.lower(),
+                                                                                                   "vehicle_reg": "ABZ 1234"}}])[0]
+        self.assertEqual(r["status"], "applied", r)
+        r = sync.push(monitor, [{"op_id": str(uuid.uuid4()), "type": "permit.check_out", "payload": {"visit": vid, "quantity": "4", "collected": True,
+                                                                                                    "destination": "Checheche"}}])[0]
+        self.assertEqual(r["status"], "applied", r)
+        p.refresh_from_db()
+        self.assertEqual((p.quantity_left, p.status), (Decimal("2"), "ACTIVE"))
+        # a visit with nothing collected does not count
+        v = sv.check_in(monitor, p, vehicle_reg="ABZ 1234")
+        sv.check_out(monitor, v, collected=False)
+        p.refresh_from_db()
+        self.assertEqual(p.quantity_left, Decimal("2"))
+        # more than is left is refused; the rest completes the permit
+        v = sv.check_in(monitor, p, vehicle_reg="ABZ 1234")
+        with self.assertRaises(ValidationError):
+            sv.check_out(monitor, v, quantity="3", collected=True)
+        sv.check_out(monitor, v, quantity="2", collected=True)
+        p.refresh_from_db()
+        self.assertEqual(p.status, "COLLECTED")
+        self.assertIsNotNone(p.collected_at)
+        with self.assertRaises(ValidationError):
+            sv.check_in(monitor, p, vehicle_reg="ABZ 1234")
+        # staff register page, public verification, menu item for monitors
+        c = Client()
+        c.force_login(monitor)
+        self.assertContains(c.get("/staff/social/permit-checks/?number=" + p.reference), "Collected")
+        self.assertContains(c.get("/staff/"), "Permit check-in / check-out")
+        self.assertContains(self.client.get("/verify/permit/?number=" + p.reference), "COLLECTED")
+        # a resident cannot run the register
+        with self.assertRaises(Exception):
+            sv.check_in(self.user("resident"), p)
+        self.assertGreaterEqual(p.valid_to, timezone.localdate() + timedelta(days=0))
 
     def test_new_resident_without_account_gets_one_for_permit(self):
         from accounts.models import User

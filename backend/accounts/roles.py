@@ -42,6 +42,7 @@ ROLES = {
     "SOCIAL_OFFICER": ("Community Development Officer", D.SOCIAL_SERVICES, Level.OFFICER),
     "HEALTH_OFFICER": ("Environmental Health Officer (public health & WASH)", D.SOCIAL_SERVICES, Level.OFFICER),
     "SAFETY_OFFICER": ("Public Safety & Disaster Risk Officer", D.SOCIAL_SERVICES, Level.OFFICER),
+    "NR_MONITOR": ("Natural Resources Monitor (sand & resource permits)", D.SOCIAL_SERVICES, Level.CLERK),
     # Technical services
     "ENGINEER": ("District Engineer (Head of Technical Services)", D.TECHNICAL_SERVICES, Level.HEAD),
     "TECHNICAL_OFFICER": ("Technical Officer (roads, lighting & engineering)", D.TECHNICAL_SERVICES, Level.OFFICER),
@@ -262,7 +263,7 @@ ROLE_CAPS = {
        "health.manage", "sanitation.manage", "facilities.manage"},
     # Natural resources & environment + agriculture: CAMPFIRE, human-wildlife conflict, fire management, land reclamation, permits, farms
     "NATURAL_RESOURCES_OFFICER": FINE_ISSUERS | {"activities.manage", "incidents.manage", "incidents.view", "wildlife.manage", "wildlife.view",
-                                                 "hunts.manage", "hunts.view", "permits.manage", "permits.approve", "permits.view", "farms.manage",
+                                                 "hunts.manage", "hunts.view", "permits.manage", "permits.approve", "permits.view", "permits.monitor", "farms.manage",
                                                  "farms.view"},
     # Community services, schools & clinics development, disaster risk / public safety
     "SOCIAL_OFFICER": {"activities.manage", "incidents.manage", "incidents.view", "facilities.manage",
@@ -271,6 +272,8 @@ ROLE_CAPS = {
     "HEALTH_OFFICER": FINE_ISSUERS | {"licence.inspect", "activities.manage", "incidents.view", "assets.condition", "assets.view", "water.manage",
                                       "water.view", "health.manage", "health.view", "sanitation.manage", "sanitation.view"},
     "SAFETY_OFFICER": FINE_ISSUERS | {"activities.manage", "incidents.manage", "incidents.view"},
+    # Natural resources monitors: at the river / pit they verify the permit number, check vehicles in and out and tick the load collected
+    "NR_MONITOR": FINE_ISSUERS | {"permits.view", "permits.monitor"},
     # Technical services
     "ENGINEER": HEAD_CAPS | TECH_READ | {"roads.manage", "lighting.manage", "works.manage", "works.assign", "water.view", "projects.manage", "projects.view", "plans.view", "plans.review", "plans.approve", "assets.condition", "assets.view"},
     "TECHNICAL_OFFICER": TECH_READ | {"roads.manage", "lighting.manage", "works.manage", "projects.manage", "projects.view", "plans.view", "plans.review", "assets.condition", "assets.view"},

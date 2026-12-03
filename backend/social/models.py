@@ -180,7 +180,8 @@ class ResourcePermit(SyncModel):
     class Status(models.TextChoices):
         APPLIED = "APPLIED", "Application received"
         APPROVED = "APPROVED", "Awaiting payment"
-        ACTIVE = "ACTIVE", "Active"
+        ACTIVE = "ACTIVE", "Issued – valid"
+        COLLECTED = "COLLECTED", "Collected"
         REJECTED = "REJECTED", "Rejected"
         SUSPENDED = "SUSPENDED", "Suspended"
         EXPIRED = "EXPIRED", "Expired"
@@ -197,6 +198,9 @@ class ResourcePermit(SyncModel):
     fee = models.DecimalField(**MONEY, default=ZERO, editable=False)
     valid_from = models.DateField(default=timezone.localdate)
     valid_to = models.DateField()
+    collection_date = models.DateField(null=True, blank=True, help_text="Date the holder will collect (the sand monitors expect them that day)")
+    issued_at = models.DateTimeField(null=True, blank=True, help_text="When the fee was paid and the permit issued")
+    collected_at = models.DateTimeField(null=True, blank=True, help_text="When the monitor ticked the whole quantity as collected")
     ema_reference = models.CharField(max_length=60, blank=True, help_text="EMA / Mines / Forestry Commission approval no.")
     conditions = models.TextField(blank=True, help_text="Rehabilitation, depth limits, hours …")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPLIED, db_index=True)
@@ -219,7 +223,7 @@ class ResourcePermit(SyncModel):
 
     @property
     def quantity_extracted(self):
-        return self.extractions.alive().aggregate(t=models.Sum("quantity"))["t"] or ZERO
+        return self.extractions.alive().filter(collected=True).aggregate(t=models.Sum("quantity"))["t"] or ZERO
 
     @property
     def quantity_left(self):
@@ -227,11 +231,17 @@ class ResourcePermit(SyncModel):
 
 
 class Extraction(SyncModel):
-    """A load / quantity taken under a permit, checked at the site or a road block."""
+    """The check-in / check-out register kept by the natural resources (sand) monitors: the vehicle checks in at the site
+    with the permit number, and checks out with the quantity loaded, ticked as collected."""
 
     permit = models.ForeignKey(ResourcePermit, on_delete=models.PROTECT, related_name="extractions")
     date = models.DateField(default=timezone.localdate)
-    quantity = models.DecimalField(max_digits=12, decimal_places=2, validators=POSITIVE)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, validators=POSITIVE,
+                                   help_text="Quantity loaded – entered at check-out")
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    checked_out_at = models.DateTimeField(null=True, blank=True)
+    collected = models.BooleanField(default=True, help_text="Ticked by the monitor when the load was collected")
+    checked_in_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     vehicle_reg = models.CharField(max_length=20, blank=True)
     destination = models.CharField(max_length=120, blank=True)
     notes = models.CharField(max_length=255, blank=True)

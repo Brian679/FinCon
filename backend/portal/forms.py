@@ -10,7 +10,7 @@ class PayForm(BootstrapFormMixin, forms.Form):
     account = forms.ChoiceField()
     revenue_head = forms.ModelChoiceField(queryset=RevenueHead.objects.alive().filter(is_active=True, payable_online=True), label="Paying for")
     amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=1)
-    method = forms.ChoiceField(choices=[(Receipt.Method.ECOCASH, "EcoCash"), (Receipt.Method.ONEMONEY, "OneMoney"), (Receipt.Method.INNBUCKS, "InnBucks")])
+    method = forms.ChoiceField(label="Pay with", choices=[(Receipt.Method.ECOCASH, "EcoCash"), (Receipt.Method.INNBUCKS, "InnBucks")])
     phone = forms.CharField(max_length=20, help_text="Mobile money number to receive the payment prompt")
 
     def __init__(self, *args, accounts=(), **kwargs):
@@ -64,7 +64,30 @@ class ClaimForm(BaseModelForm):
         self.fields["phone"].required = True
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"multiple": True, "accept": ".pdf,.jpg,.jpeg,.png,.dwg,.dxf,.zip"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        if isinstance(data, (list, tuple)):
+            return [super(MultipleFileField, self).clean(d, initial) for d in data if d]
+        return [super().clean(data, initial)] if data else []
+
+
+class PlanFilesForm(BootstrapFormMixin, forms.Form):
+    files = MultipleFileField(label="Plan files (you can choose several)", required=True,
+                              help_text="Drawings, site plan, title deeds, photos – PDF, JPG, PNG, DWG, DXF or ZIP, up to 25 MB each.")
+
+
 class ClientPlanForm(BaseModelForm):
+    files = MultipleFileField(label="Plan files (you can choose several)", required=False,
+                              help_text="Drawings, site plan, title deeds, photos – PDF, JPG, PNG, DWG, DXF or ZIP, up to 25 MB each.")
+
     class Meta:
         from departments.models import BuildingPlan
 
@@ -119,7 +142,8 @@ class PermitApplyForm(BootstrapFormMixin, forms.Form):
     location = forms.CharField(label="Where (river, pit, forest, village)", max_length=200)
     ward = forms.IntegerField(required=False, min_value=1, max_value=99)
     quantity = forms.DecimalField(label="How much", max_digits=12, decimal_places=2, min_value=0.01)
-    days = forms.IntegerField(label="For how many days", min_value=1, max_value=365, initial=30)
+    collection_date = forms.DateField(label="Date you will collect", widget=forms.DateInput(attrs={"type": "date"}))
+    days = forms.IntegerField(label="Permit valid for (days)", min_value=1, max_value=365, initial=7)
     purpose = forms.CharField(label="What is it for?", required=False, widget=forms.Textarea(attrs={"rows": 2}))
 
 

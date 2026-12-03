@@ -450,6 +450,16 @@ def plan_new(request):
     return render(request, "generic/form.html", {"form": form, "title": "Capture building plan submission"})
 
 
+def _plan_files_html(p):
+    files = list(p.files.alive())
+    if files:
+        return mark_safe("<br>".join(f'<a href="{reverse("departments:plan_file_one", args=[p.pk, f.pk])}" target="_blank">{escape(f.name)}</a>'
+                                     f' <span class="text-muted small">({f.size // 1024 or 1} KB)</span>' for f in files))
+    if p.drawing:
+        return mark_safe(f'<a href="{reverse("departments:plan_file", args=[p.pk])}">{escape(p.drawing.name.rsplit("/", 1)[-1])}</a>')
+    return "Not uploaded yet"
+
+
 class PlanDetail(ActionDetail):
     model = BuildingPlan
     required_caps = ("plans.view",)
@@ -457,8 +467,7 @@ class PlanDetail(ActionDetail):
     fields = [("Applicant", "applicant_name"), ("Phone", "phone"), ("Stand", "stand_number"), ("Location", "location"), ("Ward", "ward"),
               ("Development", "development_type"), ("Description", "description"), ("Floor area (m²)", "floor_area"), ("Fee", "fee"),
               ("Fee bill", lambda p: f"{p.bill.number} – {p.bill.get_status_display()}" if p.bill else "—"), ("Charter deadline", "due_at"),
-              ("Plan file", lambda p: mark_safe(f'<a href="{reverse("departments:plan_file", args=[p.pk])}">{escape(p.drawing.name.rsplit("/", 1)[-1])}</a>')
-               if p.drawing else "Not uploaded yet"),
+              ("Plan files", _plan_files_html),
               ("Reviewed by", "reviewed_by"), ("Review notes", "review_notes"), ("Decided by", "decided_by"), ("Decision", "decision_notes"),
               ("Inspections", "inspection_log")]
 
@@ -869,3 +878,13 @@ def plan_file(request, pk):
     if not plan.drawing:
         raise Http404
     return FileResponse(plan.drawing.open("rb"), as_attachment=False, filename=plan.drawing.name.rsplit("/", 1)[-1])
+
+
+@cap_required("plans.view")
+def plan_file_one(request, pk, file_pk):
+    from django.http import FileResponse
+
+    from .models import PlanFile
+
+    f = get_object_or_404(PlanFile.objects.alive(), pk=file_pk, plan_id=pk)
+    return FileResponse(f.file.open("rb"), as_attachment=False, filename=f.name)

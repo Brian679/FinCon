@@ -12,6 +12,7 @@ urlpatterns = [
     path("me/", v.MeView.as_view(), name="me"),
     path("plans/<uuid:pk>/drawing/", v.PlanDrawingView.as_view(), name="plan_drawing"),
     path("certificates/<uuid:pk>/print-link/", v.LetterLinkView.as_view(), name="letter_link"),
+    path("permits/<uuid:pk>/print-link/", v.PermitLinkView.as_view(), name="permit_link"),
     path("licences/<uuid:pk>/print-link/", v.LicenceLinkView.as_view(), name="licence_link"),
     path("attachments/", v.AttachmentUploadView.as_view(), name="attachment_upload"),
     path("attachments/<uuid:pk>/link/", v.AttachmentLinkView.as_view(), name="attachment_link"),

@@ -31,7 +31,7 @@ class SyncTests(CouncilTestCase):
         self.assertIn("projects", engineer)
         client = self.api("resident", "client").post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]
         self.assertEqual([a["name"] for a in client["accounts"]["items"]], ["Johannes Mhlanga"])
-        self.assertEqual(len(client["bills"]["items"]), 1)
+        self.assertEqual(len([b for b in client["bills"]["items"] if b["status"] != "PAID"]), 1)  # levy; the demo sand permit is paid
 
     def test_incremental_pull(self):
         c = self.api("cashier")
