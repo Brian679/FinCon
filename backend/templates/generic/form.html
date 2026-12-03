@@ -9,7 +9,7 @@
   {% include "generic/_form_fields.html" %}
   {% block form_extra %}{% endblock %}
   <div class="submit-row">
-    <input type="submit" value="Save" class="default">
+    <input type="submit" value="{{ submit_label|default:"Save" }}" class="default">
     <a href="javascript:history.back()" class="closelink">Cancel</a>
   </div>
 </form>

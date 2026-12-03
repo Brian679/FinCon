@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from django.contrib.auth import views as auth_views
@@ -330,3 +331,207 @@ def plan_new(request):
         messages.success(request, f"Plan {plan.reference} submitted. Pay the plan fee to start the review (decision within 30 working days).")
         return redirect("portal:plans")
     return render(request, "generic/form.html", {"form": form, "title": "Submit a building plan for approval"})
+
+
+# ----------------------------------------------------------------- letters & certificates (as in the client app)
+def _err(exc):
+    return " ".join(getattr(exc, "messages", [str(exc)]))
+
+
+def _stand_label(p, rented=False):
+    where = p.business_name or (p.area.name if getattr(p, "area_id", None) else "") or p.location
+    return f"Stand {p.stand_number}" + (f" · {where}" if where else "") + (" (rented)" if rented else "")
+
+
+@client_required
+def certificates(request):
+    from finance.models import CertificateRequest
+
+    items = CertificateRequest.objects.alive().filter(user=request.user).select_related("fee_bill", "property")
+    return render(request, "portal/certificates.html", {"title": "Letters & certificates", "items": items})
+
+
+@client_required
+@idempotent
+def certificate_new(request):
+    from finance.models import Property, RevenueHead, StandBeneficiary, Tenancy
+
+    user = request.user
+    owned = list(Property.objects.alive().filter(account__portal_users=user).distinct())
+    rented = [t.property for t in Tenancy.objects.filter(user=user, is_active=True).select_related("property") if t.property not in owned]
+    places = [(p, _stand_label(p)) for p in owned] + [(p, _stand_label(p, True)) for p in rented]
+    people = StandBeneficiary.objects.alive().filter(property__in=[p for p, _ in places], is_active=True).select_related("property")
+    initial = {"kind": request.GET.get("kind", "RESIDENCE"), "letter_for": "ME", "first_name": user.first_name, "last_name": user.last_name,
+               "id_number": user.national_id, "phone": user.phone}
+    form = forms.CertificateRequestForm(request.POST or None, initial=initial, places=places, people=people, user=user)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        kind = d["kind"]
+        prop = next((p for p, _ in places if str(p.pk) == d["property"]), None)
+        who = d.get("letter_for") or "ME"
+        subject = " ".join(x for x in (d["first_name"].strip(), d["last_name"].strip()) if x)
+        kw = dict(kind=kind, property=prop if kind != "BURIAL" else None, purpose=d["purpose"], address=d["address"],
+                  other_party_name=d["other_party_name"] if kind in ("CESSION", "BURIAL") else "",
+                  other_party_id=d["other_party_id"] if kind in ("CESSION", "BURIAL") else "",
+                  event_date=d["event_date"] if kind in ("CESSION", "BURIAL") else None, place=d["place"] if kind == "BURIAL" else "")
+        if kind == "RESIDENCE":
+            kw.update(subject_name=subject, subject_id=d["id_number"].strip().upper(), subject_phone=d["phone"])
+            if who == "ME":
+                kw["for_self"] = True
+            elif who == "NEW":
+                kw["subject_relationship"] = d.get("relationship") or "OTHER"
+            else:
+                kw["beneficiary"] = people.filter(pk=who).first()
+                if kw["beneficiary"] is None:
+                    form.add_error("letter_for", "Choose who the letter is for.")
+        if not form.errors:
+            try:
+                c = fin.request_certificate(user, **kw)
+            except (ValidationError, PermissionDenied) as exc:
+                form.add_error(None, _err(exc))
+            else:
+                if c.fee_bill_id:
+                    messages.success(request, f"Request {c.reference} received. Pay the fee of USD {c.fee_bill.amount:,.2f} so the council can process it.")
+                    return redirect(f"{reverse('portal:pay')}?bill={c.fee_bill_id}")
+                messages.success(request, f"Request {c.reference} received. You will be notified when it is ready.")
+                return redirect("portal:certificates")
+    heads = {h.code: h.default_amount for h in RevenueHead.objects.filter(code__in=[v[0] for v in fin.CERTIFICATES.values()], is_active=True)}
+    fees = {kind: f"{heads[v[0]]:,.2f}" for kind, v in fin.CERTIFICATES.items() if heads.get(v[0])}
+    return render(request, "portal/certificate_new.html", {"form": form, "title": "Request a letter or certificate", "fees": fees, "submit_label": "Send request",
+                                                           "no_stand": not places})
+
+
+@client_required
+def certificate_view(request, pk):
+    from finance.models import CertificateRequest
+
+    c = get_object_or_404(CertificateRequest.objects.alive(), pk=pk, user=request.user, status=CertificateRequest.Status.ISSUED)
+    return render(request, "finance/letter_a4.html", fin.letter_context(c, request))
+
+
+# ----------------------------------------------------------------- people on my stand
+@client_required
+def stand_people(request):
+    from finance.models import StandBeneficiary
+
+    stands = list(fin.stands_of(request.user))
+    people = StandBeneficiary.objects.alive().filter(property__in=stands, is_active=True).select_related("property")
+    groups = [(p, _stand_label(p), [b for b in people if b.property_id == p.pk]) for p in stands]
+    return render(request, "portal/stand_people.html", {"title": "People on my stands", "groups": groups})
+
+
+@client_required
+@idempotent
+def stand_person(request, prop, pk=None):
+    from finance.models import StandBeneficiary
+
+    stand = get_object_or_404(fin.stands_of(request.user), pk=prop)
+    person = get_object_or_404(StandBeneficiary.objects.alive(), pk=pk, property=stand, is_active=True) if pk else None
+    if request.method == "POST" and person and request.POST.get("remove"):
+        fin.remove_stand_beneficiary(request.user, person)
+        messages.success(request, f"{person.full_name} removed from stand {stand.stand_number}.")
+        return redirect("portal:stand_people")
+    form = forms.StandPersonForm(request.POST or None, instance=person)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        try:
+            b = fin.save_stand_beneficiary(request.user, stand, full_name=d["full_name"], relationship=d["relationship"], national_id=d["national_id"],
+                                           phone=d["phone"], date_of_birth=d["date_of_birth"], lives_here=d["lives_here"], notes=d["notes"],
+                                           ben_id=person.pk if person else None)
+        except (ValidationError, PermissionDenied) as exc:
+            form.add_error(None, _err(exc))
+        else:
+            messages.success(request, f"{b.full_name} saved on stand {stand.stand_number}.")
+            return redirect("portal:stand_people")
+    return render(request, "portal/stand_person.html", {"form": form, "person": person, "stand": stand,
+                                                        "title": f"{'Edit' if person else 'Add'} a person – {_stand_label(stand)}"})
+
+
+# ----------------------------------------------------------------- fines
+@client_required
+def fines(request):
+    from finance.models import Fine
+
+    items = Fine.objects.alive().filter(account__in=my_accounts(request.user)).select_related("offence", "bill").order_by("-date")
+    return render(request, "portal/fines.html", {"title": "My fines", "items": items})
+
+
+@client_required
+@idempotent
+def fine_find(request):
+    from social.services import claim_fine
+
+    form = forms.FindFineForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            fine = claim_fine(request.user, form.cleaned_data["reference"], form.cleaned_data["id_or_phone"])
+        except (ValidationError, PermissionDenied) as exc:
+            form.add_error(None, _err(exc))
+        else:
+            messages.success(request, f"Fine {fine.reference} added to your account.")
+            return redirect("portal:fines")
+    return render(request, "generic/form.html", {"form": form, "title": "Add a fine by its number", "submit_label": "Add fine"})
+
+
+# ----------------------------------------------------------------- natural-resource permits
+@client_required
+def permits(request):
+    from social.models import ResourcePermit
+
+    items = ResourcePermit.objects.alive().filter(holder__in=my_accounts(request.user)).select_related("bill")
+    return render(request, "portal/permits.html", {"title": "Sand & natural resource permits", "items": items})
+
+
+@client_required
+@idempotent
+def permit_apply(request):
+    from social import services as sv
+    from social.models import ResourcePermit
+
+    user = request.user
+    form = forms.PermitApplyForm(request.POST or None, initial={"ward": user.ward, "days": 30})
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        holder = my_accounts(user).first()
+        if holder is None:
+            holder = ClientAccount.objects.create(name=user.get_full_name() or user.username, phone=user.phone, id_number=user.national_id or "",
+                                                  email=user.email, ward=user.ward, created_by=user)
+            holder.portal_users.add(user)
+        try:
+            p = sv.client_apply_permit(user, holder=holder, permit_type=d["permit_type"], location=d["location"], ward=d["ward"],
+                                       quantity=d["quantity"], days=d["days"], purpose=d["purpose"])
+        except (ValidationError, PermissionDenied) as exc:
+            form.add_error(None, _err(exc))
+        else:
+            messages.success(request, f"Application {p.reference} received. You will be notified when it is decided, then you can pay the fee.")
+            return redirect("portal:permits")
+    tariff = {k: {"unit": dict(ResourcePermit.Unit.choices)[u], "rate": rate} for k, (u, rate) in sv.PERMIT_TARIFF.items()}
+    return render(request, "portal/permit_apply.html", {"form": form, "title": "Apply for a permit", "tariff": tariff, "submit_label": "Send application"})
+
+
+# ----------------------------------------------------------------- notices and profile
+@client_required
+def notices(request):
+    from api.sync import _public_notices
+
+    today = timezone.localdate()
+    items = _public_notices(request.user).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today)).order_by("-publish_from", "-created_at")
+    return render(request, "portal/notices.html", {"title": "Council notices", "items": items})
+
+
+@client_required
+def profile(request):
+    u = request.user
+    form = forms.ProfileForm(request.POST or None, initial={"first_name": u.first_name, "last_name": u.last_name, "phone": u.phone, "email": u.email,
+                                                           "national_id": u.national_id, "ward": u.ward})
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        for f in ("first_name", "last_name", "phone", "email", "national_id"):
+            setattr(u, f, (d[f] or "").strip())
+        u.national_id = u.national_id.upper()
+        u.ward = d["ward"]
+        u.save()
+        audit.log(AuditLog.Action.UPDATE, u, user=u, message="Updated own profile")
+        messages.success(request, "Your details have been saved.")
+        return redirect("portal:profile")
+    return render(request, "portal/profile.html", {"form": form, "title": "My profile"})

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:certificate_new' %}">+ Request a letter or certificate</a></div>
+<p class="text-muted small">Proof of residence, rates clearance, stand ownership confirmation, transfer (cession) of a stand and burial orders.</p>
+<div class="list-group shadow-sm">
+{% for c in items %}<div class="list-group-item"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ c.get_kind_display }}</strong><span class="badge {% if c.status == 'ISSUED' %}text-bg-success{% elif c.status == 'REJECTED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ c.get_status_display }}</span></div>
+<div class="small text-muted">{{ c.reference }}{% if c.subject_name %} · for {{ c.subject_name }}{% endif %}{% if c.property %} · {{ c.property }}{% elif c.address %} · {{ c.address }}{% endif %}{% if c.purpose %} · {{ c.purpose }}{% endif %}{% if c.other_party_name %} · {{ c.other_party_name }}{% endif %}</div>
+{% if c.status == 'FEE_DUE' and c.fee_bill and c.fee_bill.status != 'PAID' %}<a class="btn btn-sm btn-primary mt-2" href="{% url 'portal:pay' %}?bill={{ c.fee_bill.pk }}">Pay USD {{ c.fee_bill.outstanding|floatformat:2 }} fee</a>
+{% elif c.status == 'ISSUED' %}<div class="small">Number {{ c.number }}{% if c.valid_until %} · valid until {{ c.valid_until|date:"d M Y" }}{% endif %}</div><a class="btn btn-sm btn-success mt-2" href="{% url 'portal:certificate' c.pk %}" target="_blank">Open / print</a>
+{% elif c.status == 'REJECTED' and c.decision_note %}<div class="small text-danger">Reason: {{ c.decision_note }}</div>{% endif %}
+<div class="small text-muted">{{ c.created_at|date:"d M Y H:i" }}</div></div>
+{% empty %}<div class="list-group-item text-muted">No requests yet.</div>{% endfor %}</div>
+{% endblock %}

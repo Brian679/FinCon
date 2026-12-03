@@ -38,7 +38,8 @@ ADD_LINKS = {
     "workflow:memos": ("workflow:memo_new", None), "workflow:funds": ("workflow:fund_new", None),
     "portal:complaints": ("portal:complaint_new", None), "portal:requests": ("portal:request_new", None), "portal:licences": ("portal:licence_apply", None),
     "portal:claims": ("portal:claim_new", None), "portal:plans": ("portal:plan_new", None), "portal:stands": ("portal:stand_new", None),
-    "portal:accounts": ("portal:link", None),
+    "portal:accounts": ("portal:link", None), "portal:certificates": ("portal:certificate_new", None),
+    "portal:fines": ("portal:fine_find", None), "portal:permits": ("portal:permit_apply", None),
 }
 
 _current_user = None
@@ -71,11 +72,17 @@ def build_nav(user):
                 _item("My stands & shops", "portal:claims"),
                 _item("Pay rates / levies", "portal:pay"),
                 _item("Payment history", "portal:receipts"),
+                _item("Letters & certificates", "portal:certificates"),
+                _item("People on my stands", "portal:stand_people"),
                 _item("Licences", "portal:licences"),
+                _item("Fines", "portal:fines"),
+                _item("Sand & resource permits", "portal:permits"),
+                _item("Council notices", "portal:notices"),
                 _item("Report a problem", "portal:request_new"),
                 _item("Complaints & feedback", "portal:complaints"),
                 _item("Stand applications", "portal:stands"),
                 _item("Building plans", "portal:plans"),
+                _item("My profile", "portal:profile"),
             ]},
         ]
     c = user.has_cap

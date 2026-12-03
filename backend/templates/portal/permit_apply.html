@@ -1,0 +1,15 @@
+{% extends "generic/form.html" %}
+{% block form_extra %}<p class="help" style="font-weight:600">Estimated fee: <span id="permit-fee">USD 0.00</span> <span id="permit-rate" class="quiet"></span></p>
+{{ tariff|json_script:"permit-tariff" }}
+<script>
+(function () {
+  var f = document.querySelector("#content-main form"), t = JSON.parse(document.getElementById("permit-tariff").textContent);
+  function update() {
+    var x = t[f.elements.permit_type.value] || {rate: 0, unit: ""}, q = parseFloat(f.elements.quantity.value) || 0;
+    var l = f.querySelector(".field-quantity label"); if (l) l.textContent = "How much (" + x.unit + "):";
+    document.getElementById("permit-fee").textContent = "USD " + (q * parseFloat(x.rate)).toFixed(2);
+    document.getElementById("permit-rate").textContent = "(USD " + parseFloat(x.rate).toFixed(2) + " per " + x.unit.replace(/s$/, "").replace(/s \//, " /") + ")";
+  }
+  f.addEventListener("change", update); f.addEventListener("input", update); update();
+})();
+</script>{% endblock %}

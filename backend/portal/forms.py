@@ -70,3 +70,65 @@ class ClientPlanForm(BaseModelForm):
 
         model = BuildingPlan
         fields = ["stand_number", "location", "ward", "development_type", "description", "floor_area", "phone"]
+
+
+class CertificateRequestForm(BootstrapFormMixin, forms.Form):
+    """Same choices as the client app's "Request a letter or certificate" screen."""
+
+    from finance.models import CertificateRequest as _CR, StandBeneficiary as _SB
+
+    kind = forms.ChoiceField(label="Letter / certificate", choices=_CR.Kind.choices)
+    property = forms.ChoiceField(label="Stand", required=False)
+    letter_for = forms.ChoiceField(label="Letter for", required=False)
+    first_name = forms.CharField(label="Name", max_length=100, required=False)
+    last_name = forms.CharField(label="Surname", max_length=100, required=False)
+    id_number = forms.CharField(label="ID number", max_length=30, required=False)
+    phone = forms.CharField(max_length=30, required=False)
+    relationship = forms.ChoiceField(choices=_SB.Relationship.choices, required=False, initial="CHILD")
+    address = forms.CharField(label="Where I live (village, street, stand)", max_length=255, required=False)
+    other_party_name = forms.CharField(label="Full name", max_length=200, required=False)
+    other_party_id = forms.CharField(label="National ID", max_length=30, required=False)
+    event_date = forms.DateField(label="Date", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    place = forms.CharField(label="Cemetery", max_length=200, required=False)
+    purpose = forms.CharField(label="What it is for (bank, school, passport, sale …)", max_length=255, required=False)
+
+    def __init__(self, *args, places=(), people=(), user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["property"].choices = [("", "—")] + [(str(p.pk), label) for p, label in places]
+        me = f"Me ({user.get_full_name() or user.username})" if user else "Me"
+        self.fields["letter_for"].choices = ([("ME", me)] + [(str(b.pk), f"{b.full_name} – {b.get_relationship_display().split(' (')[0]} (stand {b.property.stand_number})")
+                                                             for b in people] + [("NEW", "Someone else on this stand")])
+
+
+class StandPersonForm(BaseModelForm):
+    class Meta:
+        from finance.models import StandBeneficiary
+
+        model = StandBeneficiary
+        fields = ["full_name", "relationship", "national_id", "phone", "date_of_birth", "lives_here", "notes"]
+        widgets = {"date_of_birth": forms.DateInput(attrs={"type": "date"})}
+
+
+class FindFineForm(BootstrapFormMixin, forms.Form):
+    reference = forms.CharField(label="Fine number", max_length=30)
+    id_or_phone = forms.CharField(label="Phone number or National ID", max_length=40)
+
+
+class PermitApplyForm(BootstrapFormMixin, forms.Form):
+    from social.models import ResourcePermit as _RP
+
+    permit_type = forms.ChoiceField(label="What do you want to collect?", choices=[c for c in _RP.PermitType.choices])
+    location = forms.CharField(label="Where (river, pit, forest, village)", max_length=200)
+    ward = forms.IntegerField(required=False, min_value=1, max_value=99)
+    quantity = forms.DecimalField(label="How much", max_digits=12, decimal_places=2, min_value=0.01)
+    days = forms.IntegerField(label="For how many days", min_value=1, max_value=365, initial=30)
+    purpose = forms.CharField(label="What is it for?", required=False, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class ProfileForm(BootstrapFormMixin, forms.Form):
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(label="Surname", max_length=150)
+    phone = forms.CharField(label="Mobile number", max_length=20)
+    email = forms.EmailField(required=False)
+    national_id = forms.CharField(label="National ID", max_length=30, required=False)
+    ward = forms.IntegerField(required=False, min_value=1, max_value=99)

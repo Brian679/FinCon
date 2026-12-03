@@ -1,0 +1,27 @@
+{% extends "generic/form.html" %}
+{% block form_intro %}{% if no_stand %}<p class="help">No stand is linked to your profile yet. A proof of residence letter can still be requested with your address; for the other letters, first <a href="{% url 'portal:claim_new' %}">register your stand</a>.</p>{% endif %}{% endblock %}
+{% block form_extra %}<p id="cert-fee" class="help" style="font-weight:600"></p>
+{{ fees|json_script:"cert-fees" }}
+<script>
+(function () {
+  var f = document.querySelector("#content-main form"), fees = JSON.parse(document.getElementById("cert-fees").textContent);
+  function row(n) { return f.querySelector(".field-" + n); }
+  function val(n) { var e = f.elements[n]; return e ? e.value : ""; }
+  function show(n, on) { var r = row(n); if (r) r.style.display = on ? "" : "none"; }
+  function label(n, t) { var r = row(n); if (r) { var l = r.querySelector("label"); if (l) l.textContent = t + ":"; } }
+  function update() {
+    var k = val("kind"), who = val("letter_for"), res = k === "RESIDENCE", other = k === "CESSION" || k === "BURIAL";
+    show("property", k !== "BURIAL");
+    ["letter_for", "first_name", "last_name", "id_number"].forEach(function (n) { show(n, res); });
+    show("phone", res && who === "NEW"); show("relationship", res && who === "NEW");
+    show("address", res && !val("property"));
+    ["other_party_name", "other_party_id", "event_date"].forEach(function (n) { show(n, other); });
+    show("place", k === "BURIAL"); show("purpose", !other);
+    label("other_party_name", k === "BURIAL" ? "Name of the deceased" : "New owner's full name");
+    label("other_party_id", k === "BURIAL" ? "Their National ID" : "New owner's National ID");
+    label("event_date", k === "BURIAL" ? "Date of death" : "Date of the agreement of sale");
+    document.getElementById("cert-fee").textContent = fees[k] ? "Fee: USD " + fees[k] : "";
+  }
+  f.addEventListener("change", update); update();
+})();
+</script>{% endblock %}
