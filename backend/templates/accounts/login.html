@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static %}
 {% block title %}Log in{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'admin/css/login.css' %}"><link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'admin/css/login.css' %}?v={{ ASSET_VERSION }}"><link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ ASSET_VERSION }}">{% endblock %}
 {% block body_class %}login{% endblock %}
 {% block usertools %}{% endblock %}
 {% block nav_breadcrumbs %}{% endblock %}

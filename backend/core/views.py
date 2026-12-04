@@ -35,7 +35,11 @@ def offline(request):
 
 
 def service_worker(request):
-    return HttpResponse(render_to_string("core/sw.js"), content_type="application/javascript")
+    from .context_processors import ASSET_VERSION
+
+    resp = HttpResponse(render_to_string("core/sw.js", {"ASSET_VERSION": ASSET_VERSION}), content_type="application/javascript")
+    resp["Cache-Control"] = "no-cache"   # browsers re-check the service worker on every visit, so updates reach them at once
+    return resp
 
 
 def manifest(request):

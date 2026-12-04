@@ -8,14 +8,14 @@
 <link rel="manifest" href="{% url 'core:manifest' %}">
 <link rel="icon" type="image/png" href="{% static 'img/icon-32.png' %}">
 <link rel="apple-touch-icon" href="{% static 'img/icon-180.png' %}">
-<link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
-<link rel="stylesheet" href="{% static 'admin/css/base.css' %}">
-<link rel="stylesheet" href="{% static 'admin/css/nav_sidebar.css' %}">
-<link rel="stylesheet" href="{% static 'admin/css/changelists.css' %}">
-<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
-<link rel="stylesheet" href="{% static 'admin/css/responsive.css' %}">
-<link rel="stylesheet" href="{% static 'css/app.css' %}">
-{% if user.is_authenticated and nav_items %}<script src="{% static 'admin/js/nav_sidebar.js' %}" defer></script>{% endif %}
+<link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}?v={{ ASSET_VERSION }}">
+<link rel="stylesheet" href="{% static 'admin/css/base.css' %}?v={{ ASSET_VERSION }}">
+<link rel="stylesheet" href="{% static 'admin/css/nav_sidebar.css' %}?v={{ ASSET_VERSION }}">
+<link rel="stylesheet" href="{% static 'admin/css/changelists.css' %}?v={{ ASSET_VERSION }}">
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}?v={{ ASSET_VERSION }}">
+<link rel="stylesheet" href="{% static 'admin/css/responsive.css' %}?v={{ ASSET_VERSION }}">
+<link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ ASSET_VERSION }}">
+{% if user.is_authenticated and nav_items %}<script src="{% static 'admin/js/nav_sidebar.js' %}?v={{ ASSET_VERSION }}" defer></script>{% endif %}
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -102,11 +102,11 @@
   </div>
   <footer id="footer" class="no-print">{{ COUNCIL.NAME }} · {{ COUNCIL.ADDRESS }} · {{ COUNCIL.PHONE }} · {{ COUNCIL.EMAIL }}</footer>
 </div>
-<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
-<script src="{% static 'js/offline.js' %}"></script>
-<script src="{% static 'js/table_search.js' %}"></script>
-<script src="{% static 'js/nav_accordion.js' %}"></script>
-<script src="{% static 'js/gps_input.js' %}"></script>
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}?v={{ ASSET_VERSION }}"></script>
+<script src="{% static 'js/offline.js' %}?v={{ ASSET_VERSION }}"></script>
+<script src="{% static 'js/table_search.js' %}?v={{ ASSET_VERSION }}"></script>
+<script src="{% static 'js/nav_accordion.js' %}?v={{ ASSET_VERSION }}"></script>
+<script src="{% static 'js/gps_input.js' %}?v={{ ASSET_VERSION }}"></script>
 {% block scripts %}{% endblock %}
 <script>
 document.addEventListener("click", function (e) {

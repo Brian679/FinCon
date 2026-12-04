@@ -33,7 +33,7 @@
 </div>
 {{ points|json_script:"map-points" }}
 <script>window.COUNCIL_MAP = {key: "{{ api_key|escapejs }}"};</script>
-<script src="{% static 'js/map_page.js' %}"></script>
+<script src="{% static 'js/map_page.js' %}?v={{ ASSET_VERSION }}"></script>
 {% else %}
 <div class="module"><iframe class="map-frame" title="Map" loading="lazy" src="{{ overview_embed }}"></iframe></div>
 <p class="quiet">No places have a GPS position yet.</p>
