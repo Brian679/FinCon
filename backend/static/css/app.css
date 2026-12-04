@@ -383,6 +383,7 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 .lp-verify { display: flex; flex-wrap: wrap; gap: 8px; max-width: 760px; }
 .lp-verify select { max-width: 260px; }
 .lp-verify input { flex: 1 1 200px; }
+@media (max-width: 767px) { .lp-nav { display: none; } .lp-hero { margin-top: 4px; } }
 @media (max-width: 900px) {
     .lp-hero { grid-template-columns: 1fr; padding: 22px; }
     #content .lp-hero h1 { font-size: 1.5rem !important; }
