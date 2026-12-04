@@ -163,53 +163,6 @@ def stand_action(request, pk):
     return redirect("departments:stand", pk=pk)
 
 
-@cap_required("stands.view", "stands.manage")
-def stand_offer(request, pk):
-    st = get_object_or_404(StandApplication.objects.alive(), pk=pk, status__in=[StandApplication.Status.APPROVED, StandApplication.Status.ALLOCATED])
-    return render(request, "departments/stand_offer_a4.html", services.stand_offer_context(st, request))
-
-
-def stand_offer_public(request, token):
-    """The applicant's offer letter as an A4 page – opened from the client app through a one-hour signed link."""
-    from django.core import signing
-    from django.http import Http404
-
-    try:
-        pk = signing.loads(token, salt=services.STAND_OFFER_SALT, max_age=60 * 60)
-    except signing.BadSignature:
-        raise Http404("This link has expired. Open the offer letter again in the app.")
-    st = get_object_or_404(StandApplication.objects.alive(), pk=pk, status__in=[StandApplication.Status.APPROVED, StandApplication.Status.ALLOCATED])
-    return render(request, "departments/stand_offer_a4.html", services.stand_offer_context(st, request))
-
-
-@cap_required("stands.view", "stands.manage")
-def stand_meetings(request):
-    """Meetings residents booked with the Growth Points office: confirm (same or another time), decline, mark held."""
-    from datetime import datetime
-
-    from .models import StandMeeting
-
-    if request.method == "POST":
-        from core.crud import run_action
-
-        m = get_object_or_404(StandMeeting.objects.alive(), pk=request.POST.get("meeting"))
-        at = None
-        if request.POST.get("date") and request.POST.get("time"):
-            try:
-                at = timezone.make_aware(datetime.strptime(f"{request.POST['date']} {request.POST['time']}", "%Y-%m-%d %H:%M"))
-            except ValueError:
-                at = None
-        run_action(request, services.answer_stand_meeting, m, request.POST.get("action"), meeting_at=at, note=request.POST.get("note", ""),
-                   success="Updated – the resident has been told.")
-        return redirect("departments:stand_meetings")
-    show = request.GET.get("show", "open")
-    qs = StandMeeting.objects.alive().select_related("application", "requested_by")
-    if show == "open":
-        qs = qs.filter(status__in=[StandMeeting.Status.REQUESTED, StandMeeting.Status.CONFIRMED]).order_by("preferred_date", "preferred_time")
-    return render(request, "departments/stand_meetings.html", {"title": "Meetings with the Growth Points office", "items": qs[:200], "show": show,
-                                                               "can_manage": request.user.has_cap("stands.manage")})
-
-
 # -------------------------------------------------------- technical services
 class ProjectList(GenericListView):
     model = Project

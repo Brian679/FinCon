@@ -4,5 +4,5 @@
 <div class="list-group shadow-sm">
 {% for n in items %}<div class="list-group-item"><strong>{{ n.title }}</strong><div style="white-space:pre-line">{{ n.body }}</div>
 <div class="small text-muted">{{ n.get_category_display }} · {% if n.ward %}ward {{ n.ward }}{% else %}whole district{% endif %} · {{ n.publish_from|date:"d M Y" }}{% if n.expires_on %} – {{ n.expires_on|date:"d M Y" }}{% endif %}</div></div>
-{% empty %}<div class="list-group-item text-muted">No notices right now.</div>{% endfor %}</div>
+{% empty %}<div class="list-group-item text-muted">No notices.</div>{% endfor %}</div>
 {% endblock %}

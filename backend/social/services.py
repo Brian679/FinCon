@@ -101,8 +101,7 @@ def decide_permit(user, permit, action, note="", unit_fee=None):
                                           due_date=timezone.localdate() + timezone.timedelta(days=14))
         permit.status = ResourcePermit.Status.APPROVED
         permit.holder.recalculate()
-        notify(client_people(permit.holder), f"Permit {permit.reference} approved – pay USD {permit.fee:,.2f}",
-               "The permit becomes active as soon as the fee is paid.")
+        notify(client_people(permit.holder), f"Permit {permit.reference} approved", f"Fee USD {permit.fee:,.2f}.")
     elif action == "reject":
         if not note:
             raise ValidationError("Give the reason for rejecting.")
@@ -178,8 +177,7 @@ def settle_paid_items(account):
             if paid:
                 when = f" Collection date: {p.collection_date:%d %b %Y}." if p.collection_date else ""
                 notify(client_people(account), f"Permit {p.reference} issued",
-                       f"Your {p.get_permit_type_display().lower()} permit is paid and issued.{when} Show the permit number {p.reference} "
-                       f"to the council monitor at the site. Valid until {p.valid_to:%d %b %Y}.", f"/portal/permits/")
+                       f"{p.get_permit_type_display()}.{when} Valid until {p.valid_to:%d %b %Y}.", "/portal/permits/")
 
 
 # Default council fee per unit for applications made in the residents' app (the deciding officer may change it on approval).

@@ -109,7 +109,6 @@ def staff_entities(user):
         "complaints": (wf.complaint_scope(user, Complaint.objects.all()), s.ComplaintSerializer),
         "service_requests": (wf.request_scope(user, ServiceRequest.objects.all()), s.ServiceRequestSerializer),
         "stands": (StandApplication.objects.exclude(status="FEE_DUE"), s.StandApplicationSerializer) if c("stands.view") else None,
-        "stand_meetings": (s.StandMeeting.objects.select_related("application"), s.StandMeetingSerializer) if c("stands.view", "stands.manage") else None,
         "available_stands": (s.AvailableStand.objects.select_related("area", "application"), s.AvailableStandSerializer) if c("stands.view") else None,
         "certificates": (_certificates_for_office(user), s.CertificateSerializer) if c("certificates.issue") else None,
         "stand_beneficiaries": (s.StandBeneficiary.objects.select_related("property__account", "added_by"), s.StandBeneficiarySerializer)
@@ -236,7 +235,6 @@ def client_entities(user):
         "complaints": (Complaint.objects.filter(client=user), s.ComplaintSerializer),
         "service_requests": (ServiceRequest.objects.filter(reporter=user), s.ServiceRequestSerializer),
         "stands": (StandApplication.objects.filter(applicant=user).select_related("area", "deposit_bill", "fee_bill"), s.StandApplicationSerializer),
-        "stand_meetings": (s.StandMeeting.objects.filter(requested_by=user).select_related("application"), s.StandMeetingSerializer),
         "available_stands": (s.AvailableStand.objects.filter(Q(status="AVAILABLE") | Q(application__applicant=user)).select_related("area"),
                              s.AvailableStandSerializer),
         "notifications": (Notification.objects.filter(recipient=user), s.NotificationSerializer),
@@ -486,21 +484,6 @@ def op_stand_create(user, p):
                               notes=p.get("notes", ""), applicant_name=p.get("applicant_name", ""), national_id=p.get("national_id", ""),
                               phone=p.get("phone", ""), app_id=p.get("id"))
     return "stands", s.StandApplicationSerializer(st).data
-
-
-def op_stand_meeting_book(user, p):
-    st = _get(StandApplication, p["application"], StandApplication.objects.filter(applicant=user) if user.is_client else None) if p.get("application") else None
-    m = dept.book_stand_meeting(user, purpose=p.get("purpose", ""), preferred_date=parse_date(p.get("preferred_date") or ""),
-                                preferred_time=_time(p.get("preferred_time")), application=st, phone=p.get("phone", ""), name=p.get("name", ""),
-                                meeting_id=p.get("id"))
-    return "stand_meetings", s.StandMeetingSerializer(m).data
-
-
-def op_stand_meeting_answer(user, p):
-    qs = s.StandMeeting.objects.alive().filter(requested_by=user) if user.is_client else s.StandMeeting.objects.alive()
-    m = _get(s.StandMeeting, p["meeting"], qs)
-    m = dept.answer_stand_meeting(user, m, p.get("action", ""), meeting_at=_dt(p.get("meeting_at")), note=p.get("note", ""))
-    return "stand_meetings", s.StandMeetingSerializer(m).data
 
 
 def _time(v):
@@ -1024,7 +1007,6 @@ def op_record_action(user, p):
 
 
 STAFF_OPS = {
-    "stand_meeting.answer": lambda user, p: op_stand_meeting_answer(user, p),
     "record.delete": lambda user, p: op_record_delete(user, p),
     "stand_beneficiary.save": lambda user, p: op_stand_beneficiary_save(user, p),
     "stand_beneficiary.remove": lambda user, p: op_stand_beneficiary_remove(user, p),
@@ -1151,8 +1133,6 @@ def op_certificate_action(user, p):
 
 
 CLIENT_OPS = {
-    "stand_meeting.book": lambda user, p: op_stand_meeting_book(user, p),
-    "stand_meeting.answer": lambda user, p: op_stand_meeting_answer(user, p),
     "licence.renew": lambda user, p: op_licence_renew(user, p),
     "record.delete": lambda user, p: op_record_delete(user, p),
     "stand_beneficiary.save": op_stand_beneficiary_save,

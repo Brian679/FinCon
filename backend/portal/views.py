@@ -2,13 +2,12 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404
 from django.utils import timezone
-from django.views.decorators.http import require_POST
 
 from django.contrib.auth import views as auth_views
 from django.urls import reverse
@@ -77,8 +76,7 @@ def register(request):
                 messages.info(request, f"Welcome! Your stand {claim.stand_number} has been sent to the council for verification "
                                        f"(reference {claim.reference}). You will be notified once it is approved.")
             return redirect("portal:dashboard")
-        messages.success(request, "Welcome! Link your council account or register your stand / shop.")
-        return redirect("portal:claims")
+        return redirect("portal:properties")
     return render(request, "portal/register.html", {"form": form, "title": "Create client account"})
 
 
@@ -89,39 +87,67 @@ def my_accounts(user):
 @client_required
 def dashboard(request):
     accounts = my_accounts(request.user)
+    places = fin.my_properties(request.user)
+    total_due = sum((p["outstanding"] for p in places), 0) + sum((b.outstanding for b in fin.other_open_bills(request.user)), 0)
     return render(request, "portal/dashboard.html", {
-        "title": "My council", "accounts": accounts,
-        "unpaid": Bill.objects.alive().filter(account__in=accounts, status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID])[:10],
-        "unpaid_ids": ",".join(str(pk) for pk in Bill.objects.alive().filter(account__in=accounts, status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID])
-                               .values_list("pk", flat=True)[:30]),
-        "receipts": Receipt.objects.alive().filter(account__in=accounts).exclude(status=Receipt.Status.VOIDED)[:5],
-        "licences": Licence.objects.alive().filter(Q(account__in=accounts) | Q(applicant=request.user)).distinct()[:5],
-        "licences_to_pay": [lic for lic in _licence_rows(request.user) if lic.to_pay],
+        "title": "Home", "places": places, "total_due": total_due, "code": "",
+        "receipts": Receipt.objects.alive().filter(account__in=accounts).exclude(status=Receipt.Status.VOIDED).select_related("revenue_head")[:5],
+        "licences": list(Licence.objects.alive().filter(Q(account__in=accounts) | Q(applicant=request.user)).distinct()),
         "complaints": Complaint.objects.alive().filter(client=request.user)[:5],
         "requests": ServiceRequest.objects.alive().filter(reporter=request.user)[:5],
     })
 
 
 @client_required
+def bills(request):
+    places = fin.my_properties(request.user)
+    others = [b for b in fin.other_open_bills(request.user) if b.outstanding > 0]
+    open_ids = [i for p in places for i in p["open_ids"].split(",") if i] + [str(b.pk) for b in others]
+    total = sum((p["outstanding"] for p in places), 0) + sum((b.outstanding for b in others), 0)
+    return render(request, "portal/bills.html", {"title": "My bills", "places": places, "others": others, "total": total,
+                                                 "all_ids": ",".join(dict.fromkeys(open_ids)), "other_ids": ",".join(str(b.pk) for b in others)})
+
+
+@client_required
+def properties(request):
+    return render(request, "portal/properties.html", {"title": "My properties", "places": fin.my_properties(request.user)})
+
+
+@client_required
+def property_detail(request, pk):
+    rows = [p for p in fin.my_properties(request.user) if p["property"].pk == pk]
+    if not rows:
+        raise Http404
+    p = rows[0]
+    licences = Licence.objects.alive().filter(property=p["property"], account=p["account"])
+    return render(request, "portal/property.html", {"title": str(p["property"]), "p": p, "licences": licences})
+
+
+@client_required
 def accounts(request):
-    return render(request, "portal/accounts.html", {"title": "My accounts", "accounts": my_accounts(request.user)})
+    return render(request, "portal/accounts.html", {"title": "Statements", "accounts": my_accounts(request.user)})
 
 
 @client_required
 def account_detail(request, pk):
     account = get_object_or_404(my_accounts(request.user), pk=pk)
-    return render(request, "portal/account_detail.html", {
-        "title": str(account), "account": account, "bills": account.bills.alive().exclude(status=Bill.Status.CANCELLED),
-        "receipts": account.receipts.alive().exclude(status=Receipt.Status.VOIDED), "properties": account.properties.alive(),
-    })
+    rows = [(b.issue_date, 0, b.number, b.description or b.revenue_head.name, b.amount, None, None)
+            for b in account.bills.alive().exclude(status=Bill.Status.CANCELLED).select_related("revenue_head")]
+    rows += [(timezone.localtime(r.created_at).date(), 1, r.number, f"Payment – {r.revenue_head.name}", None, r.base_amount or r.amount, r)
+             for r in account.receipts.alive().exclude(status=Receipt.Status.VOIDED).select_related("revenue_head")]
+    rows.sort(key=lambda x: (x[0], x[1]))
+    entries, bal = [], 0
+    for date, _o, ref, text, debit, credit, receipt in rows:
+        bal += (debit or 0) - (credit or 0)
+        entries.append({"date": date, "ref": ref, "text": text, "debit": debit, "credit": credit, "balance": bal, "receipt": receipt})
+    return render(request, "portal/account_detail.html", {"title": f"Statement {account.account_number}", "account": account, "entries": entries})
 
 
 @client_required
 def pay(request):
     accounts = list(my_accounts(request.user))
     if not accounts:
-        messages.info(request, "Register your stand or shop first.")
-        return redirect("portal:claim_new")
+        return redirect("portal:link_code")
     initial = {"phone": request.user.phone}
     bill = None
     if request.GET.get("bill"):
@@ -181,40 +207,15 @@ def receipt(request, pk):
     return render(request, "portal/receipt.html", {"r": r, "title": r.number})
 
 
-def _licence_rows(user):
-    accounts = my_accounts(user)
-    rows = []
-    for lic in Licence.objects.alive().filter(Q(account__in=accounts) | Q(applicant=user)).distinct().select_related("bill", "property"):
-        bills = fin.licence_bills(lic) if lic.status == Licence.Status.APPROVED else []
-        lic.to_pay = bills
-        lic.to_pay_total = sum((b.outstanding for b in bills), 0)
-        lic.to_pay_ids = ",".join(str(b.pk) for b in bills)
-        lic.owing = fin.licence_outstanding(lic) if bills else []
-        lic.renewable = fin.licence_can_renew(lic)
-        rows.append(lic)
-    return rows
 
 
 @client_required
 def licences(request):
-    return render(request, "portal/licences.html", {"title": "My licences", "licences": _licence_rows(request.user)})
+    accounts = my_accounts(request.user)
+    items = Licence.objects.alive().filter(Q(account__in=accounts) | Q(applicant=request.user)).distinct().select_related("property")
+    return render(request, "portal/licences.html", {"title": "Licences", "licences": items})
 
 
-@client_required
-@require_POST
-def licence_renew(request, pk):
-    lic = get_object_or_404(Licence.objects.alive(), pk=pk, account__in=my_accounts(request.user))
-    try:
-        new = fin.renew_licence(request.user, lic)
-    except (ValidationError, PermissionDenied) as exc:
-        messages.error(request, _err(exc))
-        return redirect("portal:licences")
-    bills = fin.licence_bills(new)
-    if bills:
-        messages.success(request, f"Renewal {new.number} started. Pay below and the new licence is issued straight away.")
-        return redirect(reverse("portal:pay_bills") + "?ids=" + ",".join(str(b.pk) for b in bills))
-    messages.success(request, f"Renewal {new.number} started.")
-    return redirect("portal:licences")
 
 
 @client_required
@@ -228,8 +229,8 @@ def pay_bills(request):
         bills = []
     bills = [b for b in bills if b.outstanding > 0]
     if not bills:
-        messages.info(request, "There is nothing left to pay on those bills.")
-        return redirect("portal:dashboard")
+        messages.info(request, "No outstanding bills selected.")
+        return redirect("portal:bills")
     total = sum((b.outstanding for b in bills), 0)
     error = ""
     if request.method == "POST":
@@ -244,25 +245,6 @@ def pay_bills(request):
                                                      "amount": request.POST.get("amount") or total})
 
 
-@client_required
-def licence_apply(request):
-    form = forms.ClientLicenceForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        d = form.cleaned_data
-        prop, account = fin.find_my_stand(request.user, d["stand_number"])
-        if prop is None and d["stand_number"]:
-            form.add_error("stand_number", fin.not_my_stand(d["stand_number"]).messages[0])
-        else:
-            try:
-                lic = fin.apply_licence(request.user, account=account or fin.client_own_account(request.user), licence_type=d["licence_type"],
-                                        business_name=d["business_name"], premises=d["premises"], business_activity=d["business_activity"],
-                                        ward=d["ward"], property=prop)
-            except (ValidationError, PermissionDenied) as exc:
-                form.add_error(None, _err(exc))
-            else:
-                messages.success(request, f"Application {lic.number} submitted. We will process it within 30 working days.")
-                return redirect("portal:licences")
-    return render(request, "portal/licence_apply.html", {"form": form, "title": "Apply for a licence"})
 
 
 @client_required
@@ -312,60 +294,11 @@ def request_new(request):
 @client_required
 def stands(request):
     from departments import services as dept
-    from departments.models import StandMeeting
 
     items = list(StandApplication.objects.alive().filter(applicant=request.user).select_related("fee_bill", "deposit_bill", "area"))
     for st in items:
         st.still_to_issue = dept.stand_amount_to_issue(st) if st.status == StandApplication.Status.APPROVED else 0
-    return render(request, "portal/stands.html", {"title": "My stand applications", "items": items,
-                                                  "meetings": StandMeeting.objects.alive().filter(requested_by=request.user)[:20],
-                                                  "share_pct": int(dept.stand_issue_share() * 100)})
-
-
-@client_required
-def stand_offer(request, pk):
-    from departments import services as dept
-
-    st = get_object_or_404(StandApplication.objects.alive(), pk=pk, applicant=request.user,
-                           status__in=[StandApplication.Status.APPROVED, StandApplication.Status.ALLOCATED])
-    return render(request, "departments/stand_offer_a4.html", dept.stand_offer_context(st, request))
-
-
-@client_required
-def stand_meeting_new(request):
-    from departments import services as dept
-
-    st = StandApplication.objects.alive().filter(pk=request.GET.get("application") or request.POST.get("application") or None,
-                                                 applicant=request.user).first() if (request.GET.get("application") or request.POST.get("application")) else None
-    form = forms.StandMeetingForm(request.POST or None, initial={"phone": request.user.phone,
-                                                                 "purpose": f"My stand application {st.reference}" if st else ""})
-    if request.method == "POST" and form.is_valid():
-        d = form.cleaned_data
-        try:
-            m = dept.book_stand_meeting(request.user, purpose=d["purpose"], preferred_date=d["preferred_date"], preferred_time=d["preferred_time"],
-                                        application=st, phone=d["phone"])
-        except (ValidationError, PermissionDenied) as exc:
-            form.add_error(None, _err(exc))
-        else:
-            messages.success(request, f"Meeting request {m.reference} sent. The Growth Points office will confirm the time.")
-            return redirect("portal:stands")
-    return render(request, "generic/form.html", {"form": form, "title": "Book a meeting with the Growth Points office",
-                                                 "extra_hidden": {"application": st.pk} if st else {}})
-
-
-@client_required
-@require_POST
-def stand_meeting_cancel(request, pk):
-    from departments import services as dept
-    from departments.models import StandMeeting
-
-    m = get_object_or_404(StandMeeting.objects.alive(), pk=pk, requested_by=request.user)
-    try:
-        dept.answer_stand_meeting(request.user, m, "cancel")
-        messages.success(request, "Meeting cancelled.")
-    except ValidationError as exc:
-        messages.error(request, _err(exc))
-    return redirect("portal:stands")
+    return render(request, "portal/stands.html", {"title": "Stand applications", "items": items})
 
 
 @client_required
@@ -382,10 +315,9 @@ def stand_new(request):
             form.add_error(None, _err(exc))
             return render(request, "generic/form.html", {"form": form, "title": "Apply for a stand"})
         if st.fee_bill_id:
-            messages.info(request, f"Pay the waiting-list fee of USD {st.fee_bill.amount:,.2f} to submit application {st.reference}. "
-                                   "It is submitted and you join the waiting list as soon as the fee is paid.")
-            return redirect(f"{reverse('portal:pay')}?bill={st.fee_bill_id}")
-        messages.success(request, f"Application {st.reference} submitted – you are on the waiting list.")
+            messages.info(request, f"Application {st.reference}: fee USD {st.fee_bill.amount:,.2f}.")
+            return redirect(f"{reverse('portal:pay_bills')}?ids={st.fee_bill_id}")
+        messages.success(request, f"Application {st.reference} submitted.")
         return redirect("portal:stands")
     return render(request, "generic/form.html", {"form": form, "title": "Apply for a stand"})
 
@@ -397,21 +329,6 @@ def notifications(request):
     return render(request, "portal/notifications.html", {"title": "Notifications", "items": qs})
 
 
-@client_required
-@idempotent
-def claim_new(request):
-    form = forms.ClaimForm(request.POST or None, initial={"phone": request.user.phone, "id_number": request.user.national_id})
-    if request.method == "POST" and form.is_valid():
-        d = form.cleaned_data
-        claim = fin.submit_claim(request.user, stand_number=d["stand_number"], area=d["area"], location=d["location"],
-                                 business_name=d["business_name"], id_number=d["id_number"], phone=d["phone"], claim_type=d["claim_type"],
-                                 notes=d["notes"])
-        if claim.status == claim.Status.APPROVED:
-            messages.success(request, f"Stand {claim.stand_number} matched the council register and is now linked to your account.")
-        else:
-            messages.info(request, f"Sent for verification (reference {claim.reference}). The council will check and approve it.")
-        return redirect("portal:claims")
-    return render(request, "generic/form.html", {"form": form, "title": "Register my stand / shop", "offline_capable": True})
 
 
 @client_required
@@ -424,17 +341,11 @@ def link_code(request):
         except (ValidationError, PermissionDenied) as exc:
             error = _err(exc)
         else:
-            messages.success(request, f"{claim.matched_property} has been added to your account. Its bills are below.")
-            return redirect("portal:account", pk=claim.account_id)
-    return render(request, "portal/link_code.html", {"title": "Add my stand / farm with the council code", "error": error, "code": code})
+            messages.success(request, f"{claim.matched_property} linked.")
+            return redirect("portal:property", pk=claim.matched_property_id)
+    return render(request, "portal/link_code.html", {"title": "Link a property", "error": error, "code": code})
 
 
-@client_required
-def claims(request):
-    from finance.models import AccountClaim
-
-    items = AccountClaim.objects.alive().filter(user=request.user)
-    return render(request, "portal/claims.html", {"title": "My stands & shops", "items": items, "accounts": my_accounts(request.user)})
 
 
 @client_required
@@ -547,16 +458,16 @@ def certificate_new(request):
                 form.add_error(None, _err(exc))
             else:
                 if c.status == c.Status.ISSUED:
-                    messages.success(request, f"Your {c.get_kind_display().lower()} {c.number} is ready.")
+                    messages.success(request, f"{c.get_kind_display()} {c.number} issued.")
                     return redirect("portal:certificates")
                 if c.fee_bill_id:
-                    messages.success(request, f"Request {c.reference} received. Pay the fee of USD {c.fee_bill.amount:,.2f} so the council can process it.")
-                    return redirect(f"{reverse('portal:pay')}?bill={c.fee_bill_id}")
-                messages.success(request, f"Request {c.reference} received. You will be notified when it is ready.")
+                    messages.success(request, f"Request {c.reference} submitted. Fee USD {c.fee_bill.amount:,.2f}.")
+                    return redirect(f"{reverse('portal:pay_bills')}?ids={c.fee_bill_id}")
+                messages.success(request, f"Request {c.reference} submitted.")
                 return redirect("portal:certificates")
     heads = {h.code: h.default_amount for h in RevenueHead.objects.filter(code__in=[v[0] for v in fin.CERTIFICATES.values()], is_active=True)}
     fees = {kind: f"{heads[v[0]]:,.2f}" for kind, v in fin.CERTIFICATES.items() if heads.get(v[0])}
-    return render(request, "portal/certificate_new.html", {"form": form, "title": "Request a letter or certificate", "fees": fees, "submit_label": "Send request",
+    return render(request, "portal/certificate_new.html", {"form": form, "title": "Request a letter or certificate", "fees": fees, "submit_label": "Submit",
                                                            "no_stand": not places})
 
 
@@ -576,7 +487,7 @@ def stand_people(request):
     stands = list(fin.stands_of(request.user))
     people = StandBeneficiary.objects.alive().filter(property__in=stands, is_active=True).select_related("property")
     groups = [(p, _stand_label(p), [b for b in people if b.property_id == p.pk]) for p in stands]
-    return render(request, "portal/stand_people.html", {"title": "People on my stands", "groups": groups})
+    return render(request, "portal/stand_people.html", {"title": "People on my properties", "groups": groups})
 
 
 @client_required
@@ -612,7 +523,7 @@ def fines(request):
     from finance.models import Fine
 
     items = Fine.objects.alive().filter(account__in=my_accounts(request.user)).select_related("offence", "bill").order_by("-date")
-    return render(request, "portal/fines.html", {"title": "My fines", "items": items})
+    return render(request, "portal/fines.html", {"title": "Fines", "items": items})
 
 
 @client_required
@@ -629,7 +540,7 @@ def fine_find(request):
         else:
             messages.success(request, f"Fine {fine.reference} added to your account.")
             return redirect("portal:fines")
-    return render(request, "generic/form.html", {"form": form, "title": "Add a fine by its number", "submit_label": "Add fine"})
+    return render(request, "generic/form.html", {"form": form, "title": "Find a fine", "submit_label": "Add fine"})
 
 
 # ----------------------------------------------------------------- natural-resource permits
@@ -638,7 +549,7 @@ def permits(request):
     from social.models import ResourcePermit
 
     items = ResourcePermit.objects.alive().filter(holder__in=my_accounts(request.user)).select_related("bill")
-    return render(request, "portal/permits.html", {"title": "Sand & natural resource permits", "items": items})
+    return render(request, "portal/permits.html", {"title": "Permits", "items": items})
 
 
 @client_required
@@ -662,8 +573,8 @@ def permit_apply(request):
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _err(exc))
         else:
-            messages.success(request, f"Permit {p.reference}: pay USD {p.fee:,.2f} with EcoCash or InnBucks and the permit is issued at once.")
-            return redirect(f"{reverse('portal:pay')}?bill={p.bill_id}")
+            messages.success(request, f"Permit application {p.reference} submitted. Fee USD {p.fee:,.2f}.")
+            return redirect(f"{reverse('portal:pay_bills')}?ids={p.bill_id}")
     tariff = {k: {"unit": dict(ResourcePermit.Unit.choices)[u], "rate": rate} for k, (u, rate) in sv.PERMIT_TARIFF.items()}
     return render(request, "portal/permit_apply.html", {"form": form, "title": "Apply for a permit", "tariff": tariff, "submit_label": "Send application"})
 

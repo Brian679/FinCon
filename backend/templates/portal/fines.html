@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3 flex-wrap gap-2"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:fine_find' %}">+ Add a fine by its number</a></div>
+<div class="d-flex justify-content-between mb-3 flex-wrap gap-2"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:fine_find' %}">Find a fine</a></div>
 <div class="list-group shadow-sm">
 {% for f in items %}<div class="list-group-item"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ f.reference }} – {{ f.offence }}</strong><span class="badge {% if f.status == 'ISSUED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ f.get_status_display }}</span></div>
 <div class="small text-muted">{{ f.location }} · {{ f.date|date:"d M Y" }} · USD {{ f.amount|floatformat:2 }}</div>
-{% if f.status == 'ISSUED' and f.bill and f.bill.status != 'PAID' %}<a class="btn btn-sm btn-primary mt-2" href="{% url 'portal:pay' %}?bill={{ f.bill.pk }}">Pay fine USD {{ f.bill.outstanding|floatformat:2 }}</a>{% endif %}</div>
+{% if f.bill and f.bill.outstanding > 0 %}<div class="small">Outstanding USD {{ f.bill.outstanding|floatformat:2 }}</div>{% endif %}</div>
 {% empty %}<div class="list-group-item text-muted">No fines.</div>{% endfor %}</div>
 {% endblock %}

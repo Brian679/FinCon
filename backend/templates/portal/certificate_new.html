@@ -1,5 +1,4 @@
 {% extends "generic/form.html" %}
-{% block form_intro %}{% if no_stand %}<p class="help">No stand is registered to you yet. A proof of residence letter can still be requested with your address; for the other letters, first <a href="{% url 'portal:claim_new' %}">register your stand</a>.</p>{% endif %}{% endblock %}
 {% block form_extra %}<p id="cert-fee" class="help" style="font-weight:600"></p>
 {{ fees|json_script:"cert-fees" }}
 <script>
@@ -15,10 +14,10 @@
     show("phone", res && who === "NEW"); show("relationship", res && who === "NEW");
     show("address", res && !val("stand_number"));
     ["other_party_name", "other_party_id", "event_date"].forEach(function (n) { show(n, other); });
-    show("purpose", !other);
-    label("other_party_name", "New owner's full name");
-    label("other_party_id", "New owner's National ID");
-    label("event_date", "Date of the agreement of sale");
+    show("purpose", !other); show("purpose_other", !other && val("purpose") === "Other");
+    label("other_party_name", "New owner – full name");
+    label("other_party_id", "New owner – National ID number");
+    label("event_date", "Date of agreement of sale");
     document.getElementById("cert-fee").textContent = fees[k] ? "Fee: USD " + fees[k] : "";
   }
   f.addEventListener("change", update); update();

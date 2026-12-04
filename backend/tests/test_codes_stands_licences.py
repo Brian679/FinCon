@@ -1,5 +1,5 @@
 """Shop licences paid in one go (fee + rent + levy) and renewed online; stands / farms added with the council code; stand
-applications for any area, alerts when stands come out, the offer letter, the stand number issued at half the price, meetings."""
+applications for any area, alerts when stands come out, the stand number issued at half the price."""
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -14,7 +14,7 @@ from accounts.models import User
 from api import sync
 from core.models import Notification
 from departments import services as dept
-from departments.models import AvailableStand, StandApplication, StandMeeting
+from departments.models import AvailableStand, StandApplication
 from finance import services as fin
 from finance.models import Bill, Licence, Property, RevenueHead, link_code_ok
 
@@ -55,8 +55,14 @@ class ShopLicenceTests(_Base):
         item = next(i for i in data if i["id"] == str(lic.pk))
         self.assertEqual(sorted(item["bills_to_pay"]), sorted(str(b.pk) for b in bills))
         page = self.web("resident").get("/portal/licences/")
-        self.assertContains(page, "Pay USD")
-        self.assertContains(self.web("resident").get("/portal/"), "for my licence")
+        self.assertContains(page, "Mhlanga Hardware")
+        self.assertNotContains(page, "/portal/pay/")                                # licences are paid under My bills
+        bills_page = self.web("resident").get("/portal/bills/")
+        self.assertContains(bills_page, "Shop levy")
+        self.assertContains(bills_page, bills[0].number)
+        detail = self.web("resident").get(f"/portal/my-properties/{shop.pk}/")
+        self.assertContains(detail, "Shop levy")
+        self.assertContains(detail, lic.number)
         pay = self.web("resident").get(f"/portal/pay/bills/?ids={','.join(str(b.pk) for b in bills)}")
         self.assertContains(pay, "Shop levy")
         r = self.web("resident").post("/portal/pay/bills/", {"ids": ",".join(str(b.pk) for b in bills), "method": "ECOCASH", "phone": "0771234567"})
@@ -80,11 +86,8 @@ class ShopLicenceTests(_Base):
         Licence.objects.filter(pk=lic.pk).update(status=Licence.Status.EXPIRED, expiry_date=timezone.localdate() - timedelta(days=1))
         lic.refresh_from_db()
         self.assertTrue(fin.licence_can_renew(lic))
-        r = self.web("resident").post(f"/portal/licences/{lic.pk}/renew/")
-        self.assertEqual(r.status_code, 302)
-        new = Licence.objects.get(renewal_of=lic)
+        new = fin.renew_licence(resident, lic)
         self.assertEqual(new.status, Licence.Status.APPROVED)
-        self.assertIn("/portal/pay/bills/", r["Location"])
         self.assertFalse(fin.licence_can_renew(lic))                               # only once
         res = sync.push(resident, [{"op_id": str(uuid.uuid4()), "type": "licence.renew", "payload": {"licence": str(lic.pk)}}])[0]
         self.assertEqual(res["status"], "rejected")
@@ -115,23 +118,23 @@ class CouncilCodeTests(_Base):
         c = Client()
         c.force_login(u)
         for _ in range(fin.LINK_CODE_TRIES):
-            c.post("/portal/my-stands/code/", {"code": "111111111111"})
+            c.post("/portal/my-properties/link/", {"code": "111111111111"})
         prop = Property.objects.filter(is_active=True, is_deleted=False).first()
-        page = c.post("/portal/my-stands/code/", {"code": prop.link_code})
-        self.assertContains(page, "Too many wrong codes")
+        page = c.post("/portal/my-properties/link/", {"code": prop.link_code})
+        self.assertContains(page, "Too many incorrect codes")
         old = prop.link_code
         staff = next(x for x in self.u.values() if x.is_active and x.has_cap("accounts.manage"))
         self.web(staff.username).post(f"/staff/finance/stands/{prop.pk}/", {"new_code": "1"})
         prop.refresh_from_db()
         self.assertNotEqual(prop.link_code, old)
         cache.clear()
-        page = c.post("/portal/my-stands/code/", {"code": old})
-        self.assertContains(page, "not correct")
-        r = c.post("/portal/my-stands/code/", {"code": prop.link_code})
+        page = c.post("/portal/my-properties/link/", {"code": old})
+        self.assertContains(page, "not recognised")
+        r = c.post("/portal/my-properties/link/", {"code": prop.link_code})
         self.assertEqual(r.status_code, 302)
         letters = self.web(staff.username).get(f"/staff/finance/stands/codes/?ids={prop.pk}")
         self.assertContains(letters, prop.link_code_display)
-        self.assertContains(letters, "COUNCIL CODE")
+        self.assertContains(letters, "PROPERTY CODE")
         if prop.area_id:
             self.assertContains(self.web(staff.username).get(f"/staff/finance/stands/codes/?area={prop.area_id}"), prop.link_code_display)
 
@@ -168,7 +171,7 @@ class StandApplicationTests(_Base):
         self.assertContains(form, "Any area")
         self.assertContains(form, "none yet (waiting list)")
 
-    def test_offer_letter_and_stand_number_at_half_the_price(self):
+    def test_stand_number_at_half_the_price(self):
         u = self.new_client("buyer")
         area = next(a for a, _n in dept.stand_areas("RES"))
         st = dept.apply_for_stand(u, stand_type="RES", area=area)
@@ -182,19 +185,6 @@ class StandApplicationTests(_Base):
         price = st.deposit_bill.amount
         note = Notification.objects.filter(recipient=u, title=f"Stand application {st.reference} approved").latest("created_at")
         self.assertNotIn(st.allocated_stand, note.body)                                  # the number comes with payment
-        self.assertIn("offer letter", note.body)
-        c = Client()
-        c.force_login(u)
-        letter = c.get(f"/portal/stands/{st.pk}/offer/")
-        self.assertContains(letter, "OFFER OF A RESIDENTIAL STAND")
-        self.assertContains(letter, f"{price:.2f}")
-        self.assertNotContains(letter, f"<strong>{st.allocated_stand}</strong>")
-        link = APIClient()
-        link.force_authenticate(u)
-        url = link.post(f"/api/v1/stands/{st.pk}/offer-link/", {}, format="json").data["url"]
-        self.assertContains(Client().get(url.split("testserver")[-1]), st.reference)
-        self.assertEqual(self.api("tenant").post(f"/api/v1/stands/{st.pk}/offer-link/", {}, format="json").status_code, 403)
-        self.assertContains(self.web("growthpoint").get(f"/staff/growth-points/stands/{st.pk}/offer/"), st.reference)
         # 40% paid: not yet; 50%: the stand number is issued and the balance sits on the new stand
         self._pay(st.deposit_bill, (price * Decimal("0.4")).quantize(Decimal("0.01")))
         st.refresh_from_db()
@@ -208,29 +198,6 @@ class StandApplicationTests(_Base):
         st.deposit_bill.refresh_from_db()
         self.assertEqual(st.deposit_bill.property, prop)
         self.assertGreater(st.deposit_bill.outstanding, 0)
-        self.assertIn("balance", Notification.objects.filter(recipient=u, title=f"Stand {st.allocated_stand} is yours").get().body)
+        self.assertIn("Balance", Notification.objects.filter(recipient=u, title=f"Stand {st.allocated_stand} allocated").get().body)
         self.assertTrue(gp.has_cap("stands.allocate"))
 
-    def test_book_a_meeting(self):
-        u = self.new_client("meeter")
-        monday = timezone.localdate() + timedelta(days=(7 - timezone.localdate().weekday()))
-        res = sync.push(u, [{"op_id": str(uuid.uuid4()), "type": "stand_meeting.book", "payload": {
-            "id": str(uuid.uuid4()), "purpose": "Payment plan for my stand", "preferred_date": monday.isoformat(), "preferred_time": "10:30"}}])[0]
-        self.assertEqual(res["status"], "applied", res)
-        m = StandMeeting.objects.get(pk=res["record"]["id"])
-        self.assertEqual(m.status, "REQUESTED")
-        sunday = monday - timedelta(days=1)
-        with self.assertRaises(ValidationError):
-            dept.book_stand_meeting(u, purpose="x", preferred_date=sunday)
-        page = self.web("growthpoint").get("/staff/growth-points/meetings/")
-        self.assertContains(page, "Payment plan for my stand")
-        self.web("growthpoint").post("/staff/growth-points/meetings/", {"meeting": str(m.pk), "action": "confirm", "date": monday.isoformat(),
-                                                                         "time": "11:00"})
-        m.refresh_from_db()
-        self.assertEqual(m.status, "CONFIRMED")
-        self.assertEqual(timezone.localtime(m.meeting_at).hour, 11)
-        self.assertTrue(Notification.objects.filter(recipient=u, title__startswith="Meeting confirmed").exists())
-        c = Client()
-        c.force_login(u)
-        self.assertContains(c.get("/portal/stands/"), "Payment plan for my stand")
-        self.assertIn("stand_meetings", sync.entities_for(u))

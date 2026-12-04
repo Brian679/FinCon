@@ -360,7 +360,7 @@ class FarmDetail(ActionDetail):
         if obj.property_id:
             from django.urls import reverse
 
-            out.insert(0, {"title": "Council code (the farmer adds the farm in the app with it)", "rows": [
+            out.insert(0, {"title": "Property code", "rows": [
                 (obj.property.link_code_display, "Print the code letter or issue a new code on the stand page"),
             ], "link": reverse("finance:stand", args=[obj.property_id])})
         return out

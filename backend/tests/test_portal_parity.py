@@ -21,11 +21,11 @@ class ClientWebsiteParityTests(CouncilTestCase):
     def test_every_new_page_opens_and_is_in_the_menu(self):
         c = self.web()
         home = c.get("/portal/")
-        for url in ["/portal/letters/", "/portal/letters/request/", "/portal/my-stands/people/", "/portal/fines/", "/portal/fines/find/",
+        for url in ["/portal/letters/", "/portal/letters/request/", "/portal/my-properties/people/", "/portal/fines/", "/portal/fines/find/",
                     "/portal/permits/", "/portal/permits/apply/", "/portal/notices/", "/portal/profile/"]:
             self.assertEqual(c.get(url).status_code, 200, url)
-        for label in ["Letters &amp; certificates", "People on my stands", "Fines", "Sand &amp; resource permits", "Council notices", "My profile",
-                      "Request proof of residence"]:
+        for label in ["My bills", "My properties", "Statements", "Letters &amp; certificates", "Proof of residence", "Licences", "Permits", "Fines",
+                      "Council notices", "My profile"]:
             self.assertContains(home, label)
 
     def test_proof_of_residence_for_me_then_pay_and_open_the_letter(self):
@@ -39,7 +39,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         # no approval needed: the letter is ready straight away, and only its owner can open it
         self.assertEqual(req.status, CertificateRequest.Status.ISSUED)
         self.assertRedirects(r, "/portal/letters/", fetch_redirect_response=False)
-        self.assertContains(c.get("/portal/letters/"), "Open / print")
+        self.assertContains(c.get("/portal/letters/"), "Print")
         self.assertContains(c.get(f"/portal/letters/{req.pk}/"), "Tsitsi Mapfumo")
         self.assertEqual(self.web("resident").get(f"/portal/letters/{req.pk}/").status_code, 404)
 
@@ -48,7 +48,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         house = Property.objects.get(stand_number="612")
         c = self.web()
         c.post("/portal/letters/request/", {"kind": "RESIDENCE", "stand_number": "Stand 612", "letter_for": "NEW", "first_name": "Rudo",
-                                            "last_name": "Mapfumo", "id_number": "63-123123R63", "relationship": "SIBLING", "purpose": "School"})
+                                            "last_name": "Mapfumo", "id_number": "63-123123R63", "relationship": "SIBLING", "purpose": "School enrolment"})
         self.assertTrue(StandBeneficiary.objects.filter(property=house, full_name="Rudo Mapfumo", relationship="SIBLING").exists())
         self.assertTrue(CertificateRequest.objects.filter(user=tsitsi, subject_name="Rudo Mapfumo").exists())
         # burial orders are no longer offered; a cession without the new owner shows the council's own message
@@ -61,19 +61,19 @@ class ClientWebsiteParityTests(CouncilTestCase):
     def test_people_on_my_stand_add_edit_remove(self):
         house = Property.objects.get(stand_number="612")
         c = self.web()
-        self.assertContains(c.get("/portal/my-stands/people/"), "Tafadzwa Mapfumo")
-        c.post(f"/portal/my-stands/{house.pk}/people/add/", {"full_name": "Gogo Mapfumo", "relationship": "PARENT", "lives_here": "on"})
+        self.assertContains(c.get("/portal/my-properties/people/"), "Tafadzwa Mapfumo")
+        c.post(f"/portal/my-properties/{house.pk}/people/add/", {"full_name": "Gogo Mapfumo", "relationship": "PARENT", "lives_here": "on"})
         b = StandBeneficiary.objects.get(property=house, full_name="Gogo Mapfumo")
-        c.post(f"/portal/my-stands/{house.pk}/people/{b.pk}/", {"full_name": "Gogo Mapfumo", "relationship": "PARENT", "phone": "0771000000",
+        c.post(f"/portal/my-properties/{house.pk}/people/{b.pk}/", {"full_name": "Gogo Mapfumo", "relationship": "PARENT", "phone": "0771000000",
                                                                 "lives_here": "on"})
         b.refresh_from_db()
         self.assertEqual(b.phone, "0771000000")
-        c.post(f"/portal/my-stands/{house.pk}/people/{b.pk}/", {"remove": "1"})
+        c.post(f"/portal/my-properties/{house.pk}/people/{b.pk}/", {"remove": "1"})
         b.refresh_from_db()
         self.assertFalse(b.is_active)
         # someone else's stand is not reachable
         other = Property.objects.get(stand_number="101")
-        self.assertEqual(c.get(f"/portal/my-stands/{other.pk}/people/add/").status_code, 404)
+        self.assertEqual(c.get(f"/portal/my-properties/{other.pk}/people/add/").status_code, 404)
 
     def test_find_a_fine_and_pay_it(self):
         from finance import services as fin
@@ -88,7 +88,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         page = c.get("/portal/fines/")
         self.assertContains(page, fine.reference)
         if fine.bill_id:
-            self.assertContains(page, f"?bill={fine.bill_id}")
+            self.assertContains(c.get("/portal/bills/"), fine.bill.number)
 
     def test_apply_for_a_sand_permit(self):
         from django.utils import timezone
@@ -99,8 +99,8 @@ class ClientWebsiteParityTests(CouncilTestCase):
         p = ResourcePermit.objects.get(location="Save river")
         # no approval: billed straight away and the resident goes to pay it (EcoCash / InnBucks only)
         self.assertEqual((p.status, p.fee), (ResourcePermit.Status.APPROVED, 30))
-        self.assertRedirects(r, f"/portal/pay/?bill={p.bill_id}", fetch_redirect_response=False)
-        pay = c.get(f"/portal/pay/?bill={p.bill_id}")
+        self.assertRedirects(r, f"/portal/pay/bills/?ids={p.bill_id}", fetch_redirect_response=False)
+        pay = c.get(f"/portal/pay/bills/?ids={p.bill_id}")
         self.assertContains(pay, "InnBucks")
         self.assertNotContains(pay, "OneMoney")
         self.assertContains(c.get("/portal/permits/"), p.reference)
@@ -159,7 +159,8 @@ class ClientWebsiteParityTests(CouncilTestCase):
         tsitsi = User.objects.get(username="tsitsi")
         c = self.web()
         self.assertEqual(c.get("/portal/accounts/link/").status_code, 404)
-        for url in ["/portal/", "/portal/accounts/", "/portal/letters/request/", "/portal/licences/apply/"]:
+        self.assertEqual(c.get("/portal/licences/apply/").status_code, 404)
+        for url in ["/portal/", "/portal/statements/", "/portal/bills/", "/portal/my-properties/", "/portal/letters/request/"]:
             page = c.get(url)
             self.assertNotContains(page, "/portal/accounts/link/")
             self.assertNotContains(page, "Link an account")
@@ -169,12 +170,15 @@ class ClientWebsiteParityTests(CouncilTestCase):
         self.assertContains(r, "Stand 101 is not registered to you")
         # proof of residence at a stand that is not registered to her: written as her address
         c.post("/portal/letters/request/", {"kind": "RESIDENCE", "stand_number": "999", "letter_for": "ME", "first_name": "Tsitsi",
-                                            "last_name": "Mapfumo", "id_number": "63-445566M63", "purpose": "Passport"})
+                                            "last_name": "Mapfumo", "id_number": "63-445566M63", "purpose": "Other",
+                                            "purpose_other": "Passport"})
         por = CertificateRequest.objects.get(user=tsitsi, purpose="Passport")
         self.assertEqual((por.property, por.address, por.status), (None, "Stand 999", "ISSUED"))
         # licence: typed stand number -> that stand and its account
-        c.post("/portal/licences/apply/", {"stand_number": "b20", "licence_type": "SHOP", "business_name": "Mapfumo Hardware",
-                                           "business_activity": "Hardware", "premises": "Stand B20"})
+        fin_apply = __import__("finance.services", fromlist=["apply_licence"])
+        prop, acc = fin_apply.find_my_stand(tsitsi, "b20")
+        fin_apply.apply_licence(tsitsi, account=acc, licence_type="SHOP", business_name="Mapfumo Hardware", business_activity="Hardware",
+                                premises="Stand B20", property=prop)
         lic = Licence.objects.get(applicant=tsitsi, business_name="Mapfumo Hardware", premises="Stand B20")
         self.assertEqual((lic.property.stand_number, lic.account), ("B20", lic.property.account))
         # the client app sends the typed stand number the same way

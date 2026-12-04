@@ -355,9 +355,8 @@ class Property(SyncModel):
     monthly_rates = models.DecimalField(**MONEY, default=ZERO, help_text="Monthly rates charge (USD)")
     is_council_owned = models.BooleanField(default=False, help_text="Council-owned premises let out on lease")
     is_active = models.BooleanField(default=True)
-    link_code = models.CharField("council code", max_length=12, unique=True, null=True, blank=True, editable=False,
-                                 help_text="12-digit code (like a ZESA meter number) the owner types in the app or website to add this "
-                                           "stand / farm to their account")
+    link_code = models.CharField("property code", max_length=12, unique=True, null=True, blank=True, editable=False,
+                                 help_text="12-digit code that links this property to an online account")
 
     class Meta:
         ordering = ["location", "stand_number"]

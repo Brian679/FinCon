@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from core.models import Notification, ServiceStandard
-from departments.models import AuditFinding, LeaveRequest, Project, StandApplication, StandMeeting
+from departments.models import AuditFinding, LeaveRequest, Project, StandApplication
 from finance.models import (
     Bill, BudgetLine, ClientAccount, Licence, OnlinePayment, PaymentVoucher, Property, Receipt, Requisition, RevenueHead,
 )
@@ -308,15 +308,6 @@ class StandApplicationSerializer(SyncSerializer):
 
     def get_deposit_paid(self, obj):
         return bool(obj.deposit_bill_id and obj.deposit_bill.status == "PAID")
-
-
-class StandMeetingSerializer(SyncSerializer):
-    application_reference = serializers.CharField(source="application.reference", read_only=True, default="")
-
-    class Meta:
-        model = StandMeeting
-        fields = _sync_fields(StandMeeting, ["reference", "application", "application_reference", "name", "phone", "purpose", "preferred_date",
-                                             "preferred_time", "meeting_at", "venue", "status", "office_note"])
 
 
 class ProjectSerializer(SyncSerializer):
@@ -907,15 +898,19 @@ class CertificateSerializer(SyncSerializer):
     fee_paid = serializers.SerializerMethodField()
     decided_by_name = serializers.SerializerMethodField()
     decided_by_role = serializers.SerializerMethodField()
+    holder_name = serializers.SerializerMethodField()
 
     class Meta:
         model = CertificateRequest
         fields = _sync_fields(CertificateRequest, ["reference", "number", "kind", "kind_label", "user", "account", "account_number", "account_balance",
                                                    "property", "stand_number", "property_label", "applicant_name", "national_id", "phone", "address",
                                                    "ward", "purpose", "other_party_name", "other_party_id", "event_date", "place", "beneficiary", "subject_name", "subject_id", "subject_phone",
-                                                   "subject_relationship", "fee_bill", "fee",
+                                                   "subject_relationship", "holder_name", "fee_bill", "fee",
                                                    "fee_paid", "status", "status_label", "decided_by_name", "decided_by_role", "decided_at", "decision_note", "valid_until",
                                                    "created_at"])
+
+    def get_holder_name(self, obj):
+        return obj.property.account.name if obj.property_id else (obj.account.name if obj.account_id else "")
 
     def get_property_label(self, obj):
         return str(obj.property) if obj.property_id else ""

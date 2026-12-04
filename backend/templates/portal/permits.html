@@ -1,12 +1,12 @@
 {% extends "base.html" %}{% load deletion %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3 flex-wrap gap-2"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:permit_apply' %}">+ Apply for a permit</a></div>
+<div class="d-flex justify-content-between mb-3 flex-wrap gap-2"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:permit_apply' %}">Apply for a permit</a></div>
 <div class="list-group shadow-sm">
 {% for p in items %}<div class="list-group-item"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ p.get_permit_type_display }} – {{ p.reference }}</strong><span class="badge {% if p.status == 'ACTIVE' %}text-bg-success{% elif p.status == 'REJECTED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ p.get_status_display }}</span></div>
 <div class="small text-muted">Site: {{ p.location }}{% if p.ward %}, ward {{ p.ward }}{% endif %} · allowed {{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }} · fee USD {{ p.fee|floatformat:2 }}{% if p.collection_date %} · collection {{ p.collection_date|date:"d M Y" }}{% endif %}{% if p.status == 'ACTIVE' %} · valid until {{ p.valid_to|date:"d M Y" }} · left {{ p.quantity_left|floatformat:"-2" }}{% endif %}</div>
-{% if p.decision_note %}<div class="small">Council note: {{ p.decision_note }}</div>{% endif %}
-{% if p.status == 'APPROVED' and p.bill and p.bill.status != 'PAID' %}<a class="btn btn-sm btn-primary mt-2" href="{% url 'portal:pay' %}?bill={{ p.bill.pk }}">Pay USD {{ p.bill.outstanding|floatformat:2 }} to get the permit</a>
-{% elif p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %}<a class="btn btn-sm btn-success mt-2" href="{% url 'portal:permit_print' p.pk %}" target="_blank">Open / print permit</a>{% endif %}
+{% if p.decision_note %}<div class="small">Note: {{ p.decision_note }}</div>{% endif %}
+{% if p.status == 'APPROVED' and p.bill and p.bill.outstanding > 0 %}<div class="small">Outstanding USD {{ p.bill.outstanding|floatformat:2 }}</div>
+{% elif p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %}<a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'portal:permit_print' p.pk %}" target="_blank">Print</a>{% endif %}
 <div class="text-end">{% delete_button p %}</div></div>
-{% empty %}<div class="list-group-item text-muted">No permits yet.</div>{% endfor %}</div>
+{% empty %}<div class="list-group-item text-muted">No permits.</div>{% endfor %}</div>
 {% endblock %}

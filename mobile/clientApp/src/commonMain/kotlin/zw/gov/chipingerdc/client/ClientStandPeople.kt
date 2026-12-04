@@ -36,12 +36,12 @@ fun StandPeopleScreen(ctx: CCtx, propertyId: String, title: String) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val all by ctx.sdk.observe(Entities.STAND_BENEFICIARIES, StandBeneficiary.serializer()).collectAsState(initial = emptyList())
     val list = all.filter { it.property == propertyId && it.isActive }.sortedBy { it.fullName }
-    AppScreen("Beneficiaries", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("People on this property", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             item { zw.gov.chipingerdc.shared.ui.Caption(title) }
-            item { PrimaryButton("+ Add a beneficiary", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) }
-            if (list.isEmpty()) item { Empty("No beneficiaries yet.") }
+            item { PrimaryButton("Add a person", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) }
+            if (list.isEmpty()) item { Empty("None.") }
             items(list.matching(listQuery), key = { it.id }) { b ->
                 RowCard(b.fullName, listOf(b.relationshipLabel, b.nationalId, b.phone, b.dateOfBirth?.let { "born ${prettyDate(it)}" } ?: "")
                     .filter { it.isNotBlank() }.joinToString(" · "), null, if (b.livesHere) "Lives here" else null, if (b.livesHere) "ACTIVE" else null) {
@@ -63,7 +63,7 @@ fun StandPersonScreen(ctx: CCtx, propertyId: String, id: String?) {
     var livesHere by remember { mutableStateOf(existing?.livesHere ?: true) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     val dobOk = dob.isBlank() || Regex("""\d{4}-\d{2}-\d{2}""").matches(dob)
-    AppScreen(if (id == null) "Add a beneficiary" else "Beneficiary", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen(if (id == null) "Add a person" else "Edit person", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             Field("Full name", name, { name = it })
             ChoicePicker("Relationship", Choices.relationships2, rel) { rel = it }
@@ -72,7 +72,7 @@ fun StandPersonScreen(ctx: CCtx, propertyId: String, id: String?) {
             Field("Phone", phone, { phone = it })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = livesHere, onCheckedChange = { livesHere = it })
-                Text("Lives / works at this stand")
+                Text("Resident at this property")
             }
             Field("Notes", notes, { notes = it })
             PrimaryButton("Save", enabled = name.isNotBlank() && dobOk, onClick = {
@@ -83,14 +83,14 @@ fun StandPersonScreen(ctx: CCtx, propertyId: String, id: String?) {
                     if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("notes", notes); put("is_active", true)
                     put("updated_at", ctx.sdk.nowIso())
                 }
-                ctx.sdk.enqueue("stand_beneficiary.save", "Beneficiary: $name", Entities.STAND_BENEFICIARIES, bid, opt) {
+                ctx.sdk.enqueue("stand_beneficiary.save", "Person: $name", Entities.STAND_BENEFICIARIES, bid, opt) {
                     put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel); put("national_id", nid)
                     put("phone", phone); if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("notes", notes)
                 }
                 ctx.back()
             })
             if (existing != null) SecondaryButton("Remove", {
-                ctx.sdk.enqueue("stand_beneficiary.remove", "Remove beneficiary: ${existing.fullName}", Entities.STAND_BENEFICIARIES, existing.id,
+                ctx.sdk.enqueue("stand_beneficiary.remove", "Remove person: ${existing.fullName}", Entities.STAND_BENEFICIARIES, existing.id,
                     buildJsonObject { put("id", existing.id); put("property", propertyId); put("full_name", existing.fullName); put("is_active", false) }) {
                     put("beneficiary", existing.id)
                 }

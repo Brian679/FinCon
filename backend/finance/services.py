@@ -154,12 +154,12 @@ def notify_payment(receipt, extra_users=()):
     prop = receipt.bill.property if receipt.bill_id and receipt.bill.property_id else None
     what = (f" for farm {prop.stand_number}" if prop.hectares else f" for stand {prop.stand_number}") + (f" ({prop.business_name})" if prop and prop.business_name else "") if prop else ""
     where = {Receipt.Channel.COUNTER: "at the council offices", Receipt.Channel.FIELD: "by a council revenue collector"}.get(receipt.channel, "online")
-    left = "Your account is fully paid – nothing owing." if account.balance <= 0 else f"Balance remaining: USD {account.balance:,.2f}."
+    left = "Account balance: USD 0.00." if account.balance <= 0 else f"Account balance: USD {account.balance:,.2f}."
     body = (f"Receipt {receipt.number}: {receipt.currency} {receipt.amount:,.2f}{what} paid {where} on "
             f"{timezone.localtime(receipt.created_at).strftime('%d %b %Y %H:%M')}. {left}")
     issued = [lic for lic in account.licences.alive().filter(status=Licence.Status.ISSUED, issue_date=timezone.localdate())]
     if issued:
-        body += " Licence " + ", ".join(f"{lic.number} ({lic.business_name})" for lic in issued) + " is now issued."
+        body += " Licence issued: " + ", ".join(f"{lic.number} ({lic.business_name})" for lic in issued) + "."
     sms_to = account.phone if receipt.channel in (Receipt.Channel.COUNTER, Receipt.Channel.FIELD) else ""
     return notify_client(users=client_people(account, *extra_users), phone=sms_to, subject=f"Payment received – {account.account_number}",
                          body=body, account_number=account.account_number, sent_by=receipt.received_by, campaign="Payment confirmation",
@@ -448,8 +448,7 @@ def apply_licence(user, *, account, licence_type, business_name, premises, busin
         _maybe_issue_licences(account)
         lic.refresh_from_db()
         if lic.status == Licence.Status.APPROVED:
-            notify(client_people(account, user if user.is_client else None), f"Licence {lic.number}: pay to receive it",
-                   licence_dues_message(lic))
+            notify(client_people(account, user if user.is_client else None), f"Licence {lic.number} billed", licence_dues_message(lic))
     elif needs_inspection:
         notify(users_with_cap("licence.inspect"), f"Inspection required: {lic.business_name}", lic.premises)
     else:
@@ -500,7 +499,7 @@ def licence_dues_message(lic):
     if not owing:
         return "Fully paid."
     parts = ", ".join(f"{label} USD {amt:,.2f}" for label, amt in owing)
-    return f"{lic.business_name}: still to pay {parts}. The licence is issued automatically as soon as everything is paid."
+    return f"{lic.business_name}. Outstanding: {parts}."
 
 
 @transaction.atomic
@@ -536,7 +535,7 @@ def decide_licence(user, lic, approve: bool, reason="", fee=None):
     lic.approved_by = user
     lic.status = Licence.Status.APPROVED
     if lic.fee and lic.fee > 0:
-        lic.bill = Bill.objects.create(account=lic.account, revenue_head=lic.revenue_head, amount=lic.fee,
+        lic.bill = Bill.objects.create(account=lic.account, property=lic.property, revenue_head=lic.revenue_head, amount=lic.fee,
                                        description=f"{lic.get_licence_type_display()} {lic.number} - {lic.business_name}",
                                        due_date=timezone.localdate() + timezone.timedelta(days=30), created_by=user)
     lic.save()
@@ -545,8 +544,8 @@ def decide_licence(user, lic, approve: bool, reason="", fee=None):
     _maybe_issue_licences(lic.account)
     lic.refresh_from_db()
     if lic.status == Licence.Status.APPROVED:
-        notify(client_people(lic.account, lic.applicant), f"Licence approved - please pay USD {lic.fee}",
-               f"{lic.business_name}. Pay bill {lic.bill.number if lic.bill else ''} in the app or at the council offices to receive your licence.")
+        notify(client_people(lic.account, lic.applicant), f"Licence {lic.number} approved",
+               f"{lic.business_name}. Fee USD {lic.fee:,.2f}, bill {lic.bill.number if lic.bill else ''}.")
     return lic
 
 
@@ -564,7 +563,7 @@ def _maybe_issue_licences(account):
             lic.expiry_date = licence_period(today)[1]
             lic.save()
             audit.log(AuditLog.Action.APPROVE, lic, message="Licence issued on payment of fee")
-            notify(client_people(account, lic.applicant), f"Licence issued: {lic.number}", f"{lic.business_name} - valid until {lic.expiry_date}")
+            notify(client_people(account, lic.applicant), f"Licence {lic.number} issued", f"{lic.business_name}. Valid until {lic.expiry_date:%d %b %Y}.")
 
 
 def expire_licences():
@@ -931,7 +930,7 @@ def confirm_online_payment(payment, provider_reference=""):
     payment.paid_at = timezone.now()
     payment.save()
     if payment.user_id and not payment.account.portal_users.filter(pk=payment.user_id).exists():
-        notify([payment.user], f"Payment received - receipt {receipt.number}", f"{payment.currency} {payment.amount} for {payment.account.account_number}")
+        notify([payment.user], f"Payment received – receipt {receipt.number}", f"{payment.currency} {payment.amount:,.2f}, account {payment.account.account_number}.")
     # Revenue staff see online money arrive straight away (it is already in the cashbook and on the area board).
     notify(users_with_cap("cashup.verify", "FINANCE"), f"Online payment {payment.currency} {payment.amount:,.2f} – {payment.account.name}",
            f"Receipt {receipt.number}, account {payment.account.account_number}", f"/staff/finance/receipts/{receipt.pk}/")
@@ -1202,7 +1201,7 @@ def submit_claim(user, *, stand_number, area=None, location="", business_name=""
             claim.status, claim.account, claim.decided_at = AccountClaim.Status.APPROVED, acc, timezone.now()
             claim.decision_note = "Verified automatically (details match the council register)."
             claim.save()
-            notify([user], f"Stand {prop.stand_number} linked to your account", f"Account {acc.account_number}. Your bills and licences now appear in the app.")
+            notify([user], f"Stand {prop.stand_number} linked", f"Account {acc.account_number}.")
             audit.log(AuditLog.Action.APPROVE, claim, user=user, message="Claim auto-approved: details matched register")
             return claim
     notify(users_with_cap("claims.review", "FINANCE"), f"Stand claim to verify: {claim.reference}",
@@ -1226,10 +1225,10 @@ def link_property_by_code(user, code, claim_id=None):
     from .models import AccountClaim, link_code_ok
 
     if not user.is_client:
-        raise PermissionDenied("Only residents can add a stand with a council code.")
+        raise PermissionDenied("Only residents can link a property.")
     key = f"link-code-fails:{user.pk}"
     if (cache.get(key) or 0) >= LINK_CODE_TRIES:
-        raise ValidationError("Too many wrong codes. Please wait an hour, or visit the council offices with your ID.")
+        raise ValidationError("Too many incorrect codes. Try again in one hour.")
     digits = clean_link_code(code)
     prop = None
     if link_code_ok(digits):
@@ -1237,27 +1236,27 @@ def link_property_by_code(user, code, claim_id=None):
     if prop is None:
         cache.set(key, (cache.get(key) or 0) + 1, 3600)
         if len(digits) != 12:
-            raise ValidationError("The council code has 12 digits – check the code letter and try again.")
-        raise ValidationError("That code is not correct. Check the 12 digits on your code letter and try again.")
+            raise ValidationError("A property code has 12 digits.")
+        raise ValidationError("Property code not recognised.")
     acc = prop.account
     if acc.portal_users.filter(pk=user.pk).exists():
-        raise ValidationError(f"{prop} is already on your account.")
+        raise ValidationError(f"{prop} is already linked to your profile.")
     acc.portal_users.add(user)
     kwargs = {"id": claim_id} if claim_id else {}
     claim = AccountClaim.objects.create(
         user=user, claim_type=AccountClaim.ClaimType.SHOP if prop.business_name else AccountClaim.ClaimType.OWNER, stand_number=prop.stand_number,
         area=prop.area, location=prop.location, business_name=prop.business_name, id_number=user.national_id, phone=user.phone,
-        notes="Added with the council code", status=AccountClaim.Status.APPROVED, matched_property=prop, account=acc,
-        decided_at=timezone.now(), decision_note="Added with the council code.", created_by=user, **kwargs)
-    audit.log(AuditLog.Action.APPROVE, claim, user=user, message=f"{prop} added to {user.get_full_name() or user.username} with the council code")
-    notify([user], f"{prop} added to your account", f"Account {acc.account_number}. Its bills, payments and licences now show in the app and website.")
+        notes="Linked with the property code", status=AccountClaim.Status.APPROVED, matched_property=prop, account=acc,
+        decided_at=timezone.now(), decision_note="Linked with the property code.", created_by=user, **kwargs)
+    audit.log(AuditLog.Action.APPROVE, claim, user=user, message=f"{prop} added to {user.get_full_name() or user.username} with the property code")
+    notify([user], f"{prop} linked", f"Account {acc.account_number}.")
     if acc.phone and _digits(acc.phone) != _digits(user.phone or ""):
         # tell the registered owner, in case the code letter fell into the wrong hands
         from core.messaging import notify_client
 
-        notify_client(phone=acc.phone, subject=f"{prop.stand_number}: new person linked",
-                      body=f"{user.get_full_name() or user.username} ({user.phone or 'no phone'}) added {prop} to their council app. "
-                           f"If you did not allow this, call the council.", account_number=acc.account_number)
+        notify_client(phone=acc.phone, subject=f"{prop}: account access",
+                      body=f"{user.get_full_name() or user.username} ({user.phone or '-'}) has been linked to account {acc.account_number}. "
+                           f"Report any unauthorised access to the council.", account_number=acc.account_number)
     return claim
 
 
@@ -1268,7 +1267,7 @@ def reissue_link_code(user, prop):
 
     prop.link_code = new_link_code()
     prop.save(update_fields=["link_code", "updated_at"])
-    audit.log(AuditLog.Action.UPDATE, prop, user=user, message="New council code issued")
+    audit.log(AuditLog.Action.UPDATE, prop, user=user, message="New property code issued")
     return prop
 
 
@@ -1286,7 +1285,7 @@ def decide_claim(user, claim, approve: bool, *, account=None, note="", create_ac
         claim.status = AccountClaim.Status.REJECTED
         claim.save()
         _record(claim, "Stand claim", "REJECTED", user, note)
-        notify([claim.user], f"Stand claim {claim.reference} not approved", note or "Please visit the council offices with proof of ownership.")
+        notify([claim.user], f"Request {claim.reference} not approved", note or "Proof of ownership is required at the council offices.")
         return claim
     if claim.claim_type == AccountClaim.ClaimType.RENT:
         return _approve_tenancy(user, claim, note)
@@ -1306,7 +1305,7 @@ def decide_claim(user, claim, approve: bool, *, account=None, note="", create_ac
     claim.status = AccountClaim.Status.APPROVED
     claim.save()
     _record(claim, "Stand claim", "APPROVED", user, note)
-    notify([claim.user], f"Stand {claim.stand_number} approved and linked", f"Account {account.account_number}. Your bills, payments and licences are now in the app.")
+    notify([claim.user], f"Stand {claim.stand_number} linked", f"Account {account.account_number}.")
     return claim
 
 
@@ -1336,8 +1335,7 @@ def _approve_tenancy(user, claim, note):
     claim.account, claim.status = tenant, AccountClaim.Status.APPROVED
     claim.save()
     _record(claim, "Tenancy", "APPROVED", user, note)
-    notify([claim.user], f"You are registered as the tenant at stand {prop.stand_number}",
-           f"Your own account {tenant.account_number} is used for your licence and payments. The owner's bills stay with the owner.")
+    notify([claim.user], f"Tenancy registered: stand {prop.stand_number}", f"Account {tenant.account_number}.")
     return claim
 
 
@@ -1415,7 +1413,7 @@ def _withdraw_unpaid_licences(account, user, receipt):
             lic.save()
             audit.log(AuditLog.Action.VOID, lic, user=user, message=f"Licence withdrawn: fee receipt {receipt.number} was voided")
             notify(client_people(account, lic.applicant) + users_with_cap("licence.approve", "FINANCE"),
-                   f"Licence {lic.number} suspended – fee not paid", f"Receipt {receipt.number} was cancelled. Pay the fee to restore the licence.")
+                   f"Licence {lic.number} suspended", f"Receipt {receipt.number} was cancelled. The licence fee is outstanding.")
 
 
 # ------------------------------------------------------------ fines & penalties
@@ -1455,8 +1453,7 @@ def issue_fine(user, *, offence, offender_name, location, amount=None, account=N
     from core.messaging import notify_client
 
     notify_client(users=client_people(account), phone=phone or account.phone, subject=f"Fine {fine.reference}",
-                  body=f"{offence.name} at {location} on {fine.date:%d %b %Y}: fine USD {amount:,.2f}, due by {fine.bill.due_date:%d %b %Y}. "
-                       f"Pay at the council offices, to a council collector or in the Chipinge RDC app.",
+                  body=f"{offence.name} at {location} on {fine.date:%d %b %Y}: USD {amount:,.2f}, due {fine.bill.due_date:%d %b %Y}.",
                   account_number=account.account_number, sent_by=user, campaign="Fines")
     return fine
 
@@ -1730,8 +1727,9 @@ def _issue_certificate(c, user, note=""):
     c.valid_until = timezone.localdate() + timezone.timedelta(days=days) if days else None
     c.decided_by, c.decided_at, c.decision_note = user, timezone.now(), note
     c.save()
-    notify_client(users=[c.user] if c.user_id else [], phone=c.phone, subject=f"{c.get_kind_display()} {c.number} is ready",
-                  body="Open it in the app or on the council website to print it.", account_number=c.account.account_number, sent_by=user)
+    notify_client(users=[c.user] if c.user_id else [], phone=c.phone, subject=f"{c.get_kind_display()} {c.number} issued",
+                  body=f"Reference {c.reference}." + (f" Valid until {c.valid_until:%d %b %Y}." if c.valid_until else ""),
+                  account_number=c.account.account_number, sent_by=user)
     audit.log(AuditLog.Action.APPROVE, c, user=user, message="issue" + (f": {note}" if note else " (automatic)" if user is None else ""))
     return c
 
@@ -1814,6 +1812,45 @@ def certificate_stand(user, kind, stand_number, address=""):
     raise not_my_stand(stand_number)
 
 
+OPEN_BILL = ("UNPAID", "PART")
+
+
+def my_properties(user):
+    """Every property a resident holds – owned (on a linked account), rented or leased from the council – with its
+    bills, payments and outstanding balance."""
+    from .models import Lease, Tenancy
+
+    accounts = list(user.client_accounts.alive())
+    rows, seen = [], set()
+
+    def add(prop, role, account):
+        if (prop.pk, account.pk) in seen:
+            return
+        seen.add((prop.pk, account.pk))
+        bills = list(Bill.objects.alive().filter(account=account, property=prop).exclude(status=Bill.Status.CANCELLED)
+                     .select_related("revenue_head").order_by("-issue_date", "-created_at"))
+        receipts = list(Receipt.objects.alive().filter(bill__in=bills).exclude(status=Receipt.Status.VOIDED)
+                        .select_related("revenue_head").order_by("-created_at"))
+        open_bills = [b for b in bills if b.status in OPEN_BILL and b.outstanding > 0]
+        rows.append({"property": prop, "role": role, "account": account, "bills": bills, "receipts": receipts, "open_bills": open_bills,
+                     "outstanding": sum((b.outstanding for b in open_bills), ZERO_D),
+                     "open_ids": ",".join(str(b.pk) for b in open_bills)})
+
+    for prop in Property.objects.alive().filter(account__in=accounts).select_related("account", "area").order_by("stand_number"):
+        add(prop, "Owner", prop.account)
+    for t in Tenancy.objects.filter(user=user, is_active=True, is_deleted=False).select_related("property__area", "tenant"):
+        add(t.property, "Tenant", t.tenant)
+    for lease in Lease.objects.alive().filter(lessee__in=accounts).select_related("premises__area", "lessee"):
+        add(lease.premises, f"Lease {lease.number}", lease.lessee)
+    return rows
+
+
+def other_open_bills(user):
+    """Unpaid bills that do not belong to a property: fines, permits, certificates, plan and application fees."""
+    return list(Bill.objects.alive().filter(account__in=user.client_accounts.alive(), property__isnull=True, status__in=OPEN_BILL)
+                .select_related("revenue_head", "account").order_by("due_date"))
+
+
 def stands_of(user):
     """Stands a resident may keep beneficiaries for: the ones they own and the ones they rent."""
     from .models import Tenancy
@@ -1865,7 +1902,7 @@ def remove_stand_beneficiary(user, b):
 
 
 
-LETTER_TITLES = {"RESIDENCE": ("Confirmation of residence", "letter"), "CLEARANCE": ("Rates clearance certificate", "certificate"),
+LETTER_TITLES = {"RESIDENCE": ("Proof of residence", "letter"), "CLEARANCE": ("Rates clearance certificate", "certificate"),
                  "OWNERSHIP": ("Confirmation of stand ownership", "letter"), "CESSION": ("Approval of cession (transfer) of stand", "letter"),
                  "BURIAL": ("Burial order", "order")}
 
@@ -1890,8 +1927,25 @@ def licence_context(lic, request):
 def letter_context(c, request):
     from django.templatetags.static import static
 
+    from django.urls import reverse
+
     title, noun = LETTER_TITLES[c.kind]
-    return {"c": c, "title": title, "noun": noun, "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL}
+    number = c.number or c.reference
+    return {"c": c, "title": title, "noun": noun, "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
+            "verify_url": request.build_absolute_uri(reverse("letter_verify")) + f"?number={number}",
+            "holder": c.property.account.name if c.property_id else c.account.name}
+
+
+def verify_letter(number):
+    """(letter, valid) for the public check of a letter or certificate number – no personal details beyond the name."""
+    from .models import CertificateRequest
+
+    number = (number or "").strip()[:40]
+    if not number:
+        return None, False
+    c = CertificateRequest.objects.alive().filter(number__iexact=number, status=CertificateRequest.Status.ISSUED).first()
+    valid = bool(c and (c.valid_until is None or c.valid_until >= timezone.localdate()))
+    return c, valid
 
 
 # ------------------------------------------------------- requisition tracker

@@ -24,4 +24,3 @@ class DepartmentsConfig(AppConfig):
 
         pre_save.connect(_remember_status, sender=m.AvailableStand, dispatch_uid="available-stand-was")
         post_save.connect(services._stands_came_out, sender=m.AvailableStand, dispatch_uid="available-stand-announce")
-        audit.register(m.StandMeeting)

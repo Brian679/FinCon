@@ -479,6 +479,14 @@ def licence_verify(request):
                                                             "status_word": "EXPIRED" if lic and not valid else ""})
 
 
+def letter_verify(request):
+    """Public check that a proof of residence or other council letter is genuine and still valid."""
+    number = request.GET.get("number", "").strip()[:40]
+    c, valid = services.verify_letter(number)
+    title = services.LETTER_TITLES[c.kind][0] if c else ""
+    return render(request, "finance/letter_verify.html", {"title": "Letter verification", "number": number, "c": c, "valid": valid, "kind": title})
+
+
 # ----------------------------------------------------------------- suppliers
 class SupplierList(GenericListView):
     model = Supplier
@@ -1414,7 +1422,7 @@ def stand_detail(request, pk):
     prop = get_object_or_404(Property.objects.alive().select_related("account", "area"), pk=pk)
     if request.method == "POST":
         if request.POST.get("new_code"):
-            run_action(request, services.reissue_link_code, prop, success="New council code issued – the old code no longer works.")
+            run_action(request, services.reissue_link_code, prop, success="New property code issued. The previous code is cancelled.")
         elif request.POST.get("remove"):
             b = get_object_or_404(StandBeneficiary.objects.alive(), pk=request.POST["remove"], property=prop)
             run_action(request, services.remove_stand_beneficiary, b, success="Removed.")
@@ -1452,7 +1460,7 @@ def stand_codes(request):
     else:
         qs = qs.none()
     props = list(qs.distinct().order_by("area__name", "stand_number")[:500])
-    audit.log(AuditLog.Action.EXPORT, None, user=request.user, message=f"Printed {len(props)} council code letter(s)")
+    audit.log(AuditLog.Action.EXPORT, None, user=request.user, message=f"Printed {len(props)} property code letter(s)")
     return render(request, "finance/stand_codes_a4.html", {"props": props, "logo": request.build_absolute_uri(static("img/logo.png")),
                                                           "COUNCIL": settings.COUNCIL, "today": timezone.localdate(),
                                                           "site": request.build_absolute_uri("/portal/")})

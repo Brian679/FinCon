@@ -43,6 +43,9 @@ import zw.gov.chipingerdc.shared.ui.prettyDate
 
 private val FEE_HEADS = mapOf("RESIDENCE" to "CERT-RES", "CLEARANCE" to "CERT-CLR", "OWNERSHIP" to "CERT-OWN", "CESSION" to "CESSION")
 private val NEEDS_STAND = setOf("CLEARANCE", "OWNERSHIP", "CESSION")
+/** Same list as the website. */
+private val PURPOSES = listOf("Bank account", "School enrolment", "Passport / national ID", "Employment", "Mobile line registration", "Court / legal",
+    "Utility connection", "Other")
 
 @Composable
 fun CertificatesScreen(ctx: CCtx) {
@@ -53,7 +56,7 @@ fun CertificatesScreen(ctx: CCtx) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             item { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) }
-            if (list.isEmpty()) item { Empty("No requests yet.") }
+            if (list.isEmpty()) item { Empty("No letters or certificates.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 SectionCard(c.kindLabel.ifBlank { c.kind }) {
                     Text(listOf(c.reference, c.subjectName.takeIf { it.isNotBlank() }?.let { "for $it" } ?: "", c.propertyLabel.ifBlank { c.address }, c.purpose,
@@ -62,11 +65,11 @@ fun CertificatesScreen(ctx: CCtx) {
                     Row { StatusChip(c.statusLabel.ifBlank { "Processing" }, c.status) }
                     when (c.status) {
                         "FEE_DUE" -> if (c.feeBill != null && bills.firstOrNull { it.id == c.feeBill }?.status != "PAID")
-                            PrimaryButton("Pay USD ${money(c.fee ?: "0")} fee", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(c.feeBill))) })
+                            KeyValue("Fee outstanding", "USD ${money(c.fee ?: "0")}")
                         "ISSUED" -> {
-                            KeyValue("Number", c.number)
+                            KeyValue("No.", c.number)
                             c.validUntil?.let { KeyValue("Valid until", prettyDate(it)) }
-                            PrimaryButton("Open", onClick = { ctx.go(CScreen.CertificateView(c.id)) })
+                            SecondaryButton("Print", { ctx.go(CScreen.CertificateView(c.id)) })
                         }
                         "REJECTED" -> KeyValue("Reason", c.decisionNote)
                     }
@@ -87,7 +90,9 @@ fun RequestCertificateScreen(ctx: CCtx) {
     var kind by remember { mutableStateOf("RESIDENCE") }
     var standNo by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
-    var purpose by remember { mutableStateOf("") }
+    var purposeChoice by remember { mutableStateOf("") }
+    var purposeOther by remember { mutableStateOf("") }
+    val purpose = if (purposeChoice == "Other") purposeOther.trim() else purposeChoice
     var otherName by remember { mutableStateOf("") }
     var otherId by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
@@ -115,14 +120,14 @@ fun RequestCertificateScreen(ctx: CCtx) {
     }
     AppScreen(if (kind == "RESIDENCE") "Request proof of residence" else "Request a letter or certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            ChoicePicker("Letter / certificate", Choices.certificateKinds, kind) { kind = it }
+            ChoicePicker("Document", Choices.certificateKinds, kind) { kind = it }
             Field("Stand number", standNo, { standNo = it.uppercase(); forWho = "ME" })
             when (kind) {
                 "RESIDENCE" -> {
                     val onStand = people.filter { it.property == place?.first && it.isActive }
                     val whoChoices = listOf("ME" to "Me (${ctx.me.fullName})") + onStand.map { it.id to "${it.fullName} – ${it.relationshipLabel}" } +
-                        (if (place != null) listOf("NEW" to "Someone else on this stand") else emptyList())
-                    ChoicePicker("Letter for", whoChoices, forWho) { who ->
+                        (if (place != null) listOf("NEW" to "Another person on the property") else emptyList())
+                    ChoicePicker("Issued to", whoChoices, forWho) { who ->
                         forWho = who
                         val b = onStand.firstOrNull { it.id == who }
                         when {
@@ -131,30 +136,32 @@ fun RequestCertificateScreen(ctx: CCtx) {
                             else -> { sFirst = ""; sLast = ""; sId = ""; sPhone = "" }
                         }
                     }
-                    Field("Name", sFirst, { sFirst = it })
+                    Field("First name", sFirst, { sFirst = it })
                     Field("Surname", sLast, { sLast = it })
-                    Field("ID number", sId, { sId = it.uppercase() })
+                    Field("National ID number", sId, { sId = it.uppercase() })
                     if (forWho == "NEW") {
-                        Field("Phone", sPhone, { sPhone = it })
-                        ChoicePicker("Relationship", Choices.relationships2, sRel) { sRel = it }
+                        Field("Mobile number", sPhone, { sPhone = it })
+                        ChoicePicker("Relationship to holder", Choices.relationships2, sRel) { sRel = it }
                     }
-                    if (typed.isBlank()) Field("Where I live (village, street)", address, { address = it })
-                    Field("What it is for (bank, school, passport …)", purpose, { purpose = it })
+                    if (typed.isBlank()) Field("Residential address", address, { address = it })
                 }
-                "CLEARANCE", "OWNERSHIP" -> Field("What it is for (sale, bank loan …)", purpose, { purpose = it })
                 "CESSION" -> {
-                    Field("New owner's full name", otherName, { otherName = it })
-                    Field("New owner's National ID", otherId, { otherId = it })
-                    Field("Date of the agreement of sale (YYYY-MM-DD)", date, { date = it })
+                    Field("New owner – full name", otherName, { otherName = it })
+                    Field("New owner – National ID number", otherId, { otherId = it })
+                    Field("Date of agreement of sale (YYYY-MM-DD)", date, { date = it })
                 }
             }
+            if (kind != "CESSION") {
+                ChoicePicker("Purpose", listOf("" to "—") + PURPOSES.map { it to it }, purposeChoice) { purposeChoice = it }
+                if (purposeChoice == "Other") Field("Purpose (other)", purposeOther, { purposeOther = it })
+            }
             fee?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Fee", "USD ${money(it)}") }
-            PrimaryButton("Send request", enabled = ok, onClick = {
+            PrimaryButton("Submit", enabled = ok, onClick = {
                 val id = ctx.sdk.newId()
                 val label = Choices.certificateKinds.first { it.first == kind }.second
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("kind", kind); put("kind_label", label); put("purpose", purpose)
-                    put("address", address); put("other_party_name", otherName); put("status", if (kind == "RESIDENCE") "PROCESSING" else "FEE_DUE"); put("status_label", if (kind == "RESIDENCE") "Being issued" else "Processing")
+                    put("address", address); put("other_party_name", otherName); put("status", if (kind == "RESIDENCE") "PROCESSING" else "FEE_DUE"); put("status_label", "Submitting")
                     put("property_label", if (typed.isNotBlank()) "Stand $typed" else ""); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
                     put("subject_name", "${sFirst.trim()} ${sLast.trim()}".trim())
                 }

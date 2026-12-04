@@ -122,7 +122,7 @@ def act_on_complaint(user, c, action, *, note="", assignee=None, department=None
             raise ValidationError("Already acknowledged.")
         c.acknowledged_at = now
         c.status = Complaint.Status.ACKNOWLEDGED
-        notify([c.client], f"We received your {c.get_kind_display().lower()} {c.reference}", note or "It is being attended to.")
+        notify([c.client], f"{c.get_kind_display()} {c.reference} received", note or c.subject)
     elif action == "assign":
         if assignee is None:
             raise ValidationError("Choose an officer.")
@@ -191,7 +191,7 @@ def act_on_request(user, sr, action, *, note="", assignee=None):
         sr.status = ServiceRequest.Status.RESOLVED
         sr.resolution = note
         sr.resolved_at = timezone.now()
-        notify([sr.reporter], f"Your report {sr.reference} has been resolved", note)
+        notify([sr.reporter], f"Report {sr.reference} resolved", note)
     elif action == "reject":
         sr.status = ServiceRequest.Status.REJECTED
         sr.resolution = note

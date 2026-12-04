@@ -16,6 +16,9 @@
   .sign { margin-top: 42px; display: flex; justify-content: space-between; align-items: flex-end; }
   .sign .line { border-top: 1px solid #111; width: 70mm; padding-top: 4px; font-size: 11pt; }
   .stamp { width: 42mm; height: 30mm; border: 1px dashed #888; color: #888; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+  table.facts { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 11.5pt; }
+  table.facts th, table.facts td { border: 1px solid #999; padding: 5px 8px; text-align: left; vertical-align: top; }
+  table.facts th { width: 38%; background: #f2f5f2; font-weight: bold; }
   .foot { position: absolute; left: 18mm; right: 18mm; bottom: 12mm; border-top: 1px solid #bbb; padding-top: 5px; font-size: 8.5pt; color: #555; text-align: center; }
   .print { text-align: center; margin: 10px; font-family: Arial, sans-serif; }
   .print button { background: #205067; color: #fff; border: 0; padding: 10px 22px; font-size: 14px; border-radius: 4px; cursor: pointer; }
@@ -23,7 +26,7 @@
                  .foot { position: fixed; left: 0; right: 0; bottom: 0; } }
 </style></head>
 <body>
-<div class="print"><button onclick="window.print()">Print / save as PDF (A4)</button></div>
+<div class="print"><button onclick="window.print()">Print</button></div>
 <div class="sheet">
   <div class="head">
     <img src="{{ logo }}" alt="">
@@ -38,11 +41,19 @@
   <p>TO WHOM IT MAY CONCERN</p>
   <h1>{{ title|upper }}</h1>
   {% if c.kind == 'RESIDENCE' %}
-  <p>This is to certify that <strong>{{ c.subject_name|default:c.applicant_name }}</strong>, holder of National Identity Number
-    <strong>{{ c.subject_id|default:c.national_id }}</strong>, is a bona fide resident of <strong>{{ c.address }}</strong>{% if c.ward %}, Ward {{ c.ward }}{% endif %},
-    Chipinge District, which falls under the jurisdiction of {{ COUNCIL.NAME }}.</p>
-  {% if c.purpose %}<p>This letter is issued at the request of the above-named person for the purpose of: <strong>{{ c.purpose }}</strong>.</p>{% endif %}
-  <p>Any assistance rendered to the above-named person will be greatly appreciated.</p>
+  <p>This is to certify that the person named below is a resident within the area of jurisdiction of {{ COUNCIL.NAME }}, according to the
+    records of Council.</p>
+  <table class="facts">
+    <tr><th>Full name</th><td>{{ c.subject_name|default:c.applicant_name }}</td></tr>
+    <tr><th>National ID number</th><td>{{ c.subject_id|default:c.national_id }}</td></tr>
+    <tr><th>Residential address</th><td>{{ c.address }}</td></tr>
+    {% if c.property %}<tr><th>Property</th><td>{{ c.property }}</td></tr>
+    <tr><th>Registered holder</th><td>{{ holder }}{% if c.subject_relationship %} ({{ c.subject_name }}: {{ c.subject_relationship|lower }}){% endif %}</td></tr>{% endif %}
+    {% if c.ward %}<tr><th>Ward</th><td>{{ c.ward }}</td></tr>{% endif %}
+    <tr><th>District</th><td>Chipinge, Manicaland Province</td></tr>
+    {% if c.purpose %}<tr><th>Purpose</th><td>{{ c.purpose }}</td></tr>{% endif %}
+  </table>
+  <p>This letter is issued at the request of the above-named person and confirms residence only. It does not confirm ownership of any property.</p>
   {% elif c.kind == 'CLEARANCE' %}
   <p>This is to certify that all rates, levies and other charges due to {{ COUNCIL.NAME }} in respect of <strong>{{ c.property }}</strong>,
     account number <strong>{{ c.account.account_number }}</strong> in the name of <strong>{{ c.property.account.name }}</strong>, have been paid in full
@@ -62,10 +73,11 @@
   <p>Applicant: {{ c.applicant_name }}, National Identity Number {{ c.national_id }}.</p>
   {% endif %}
   {% if c.valid_until %}<p>This {{ noun }} is valid until <strong>{{ c.valid_until|date:"d F Y" }}</strong>.</p>{% endif %}
+  {% if c.kind == 'RESIDENCE' %}<p>Yours faithfully,</p>{% endif %}
   <div class="sign">
     <div class="line">{{ c.decided_by.get_full_name|default:"" }}<br><small>{{ c.decided_by.get_role_display|default:"" }}</small><br><small>For: Chief Executive Officer</small></div>
     <div class="stamp">Council date stamp</div>
   </div>
-  <div class="foot">Verify this {{ noun }} with the council quoting number {{ c.number|default:c.reference }} · {{ COUNCIL.NAME }} – {{ COUNCIL.CHARTER }}</div>
+  <div class="foot">Verify this {{ noun }} at {{ verify_url }} · {{ COUNCIL.NAME }}</div>
 </div>
 </body></html>

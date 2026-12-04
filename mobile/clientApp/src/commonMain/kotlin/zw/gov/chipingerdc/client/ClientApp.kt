@@ -41,20 +41,19 @@ sealed interface CScreen {
     data object Receipts : CScreen
     data class Receipt(val id: String) : CScreen
     data object Licences : CScreen
-    data object ApplyLicence : CScreen
     data object Problems : CScreen
     data object ReportProblem : CScreen
     data object Feedback : CScreen
     data object NewFeedback : CScreen
     data object Stands : CScreen
     data object ApplyStand : CScreen
-    data class BookMeeting(val applicationId: String? = null, val about: String = "") : CScreen
     data object Notifications : CScreen
     data object Charter : CScreen
     data object Settings : CScreen
     data object MyProfile : CScreen
     data object MyStands : CScreen
-    data object RegisterStand : CScreen
+    data object LinkProperty : CScreen
+    data class PropertyDetail(val propertyId: String, val accountId: String) : CScreen
     data object Plans : CScreen
     data object NewPlan : CScreen
     data object ChangePassword : CScreen
@@ -129,7 +128,6 @@ fun ClientRouter(ctx: CCtx, profileOpen: Boolean = false, menuOpen: Boolean = fa
         items = listOf(
             ProfileItem("Notifications", n) { ctx.go(CScreen.Notifications) },
             ProfileItem("My profile") { ctx.go(CScreen.MyProfile) },
-            ProfileItem("Statements") { ctx.go(CScreen.Statements) },
             ProfileItem("Client Charter") { ctx.go(CScreen.Charter) },
             ProfileItem("Settings") { ctx.go(CScreen.Settings) },
             ProfileItem("Log out", danger = true) { ctx.sdk.logout() },
@@ -183,20 +181,19 @@ private fun ClientScreens(ctx: CCtx) {
         CScreen.Receipts -> ReceiptsScreen(ctx)
         is CScreen.Receipt -> ReceiptScreen(ctx, s.id)
         CScreen.Licences -> LicencesScreen(ctx)
-        CScreen.ApplyLicence -> ApplyLicenceScreen(ctx)
         CScreen.Problems -> ProblemsScreen(ctx)
         CScreen.ReportProblem -> ReportProblemScreen(ctx)
         CScreen.Feedback -> FeedbackScreen(ctx)
         CScreen.NewFeedback -> NewFeedbackScreen(ctx)
         CScreen.Stands -> StandsScreen(ctx)
         CScreen.ApplyStand -> ApplyStandScreen(ctx)
-        is CScreen.BookMeeting -> BookMeetingScreen(ctx, s.applicationId, s.about)
         CScreen.Notifications -> NotificationsScreen(ctx)
         CScreen.Charter -> CharterScreen(ctx)
         CScreen.Settings -> AppSettingsScreen(ctx)
         CScreen.MyProfile -> ProfileScreen(ctx)
         CScreen.MyStands -> MyStandsScreen(ctx)
-        CScreen.RegisterStand -> RegisterStandScreen(ctx)
+        CScreen.LinkProperty -> LinkPropertyScreen(ctx)
+        is CScreen.PropertyDetail -> PropertyScreen(ctx, s.propertyId, s.accountId)
         CScreen.Plans -> PlansScreen(ctx)
         CScreen.NewPlan -> NewPlanScreen(ctx)
         CScreen.ChangePassword -> ChangePasswordScreen(ctx.sdk, ctx::back)

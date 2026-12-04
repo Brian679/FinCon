@@ -168,8 +168,8 @@ def plan_action(user, plan, action, note=""):
     applicant = plan.applicant
     notify_client(users=[applicant] if applicant else [], phone=plan.phone, email=applicant.email if applicant else "", sent_by=user,
                   subject=f"Building plan {plan.reference}: {plan.get_status_display()}", campaign="Building plans",
-                  body=note or {"APPROVED": "Your building plan has been approved. You may start building.",
-                                "REJECTED": "Your plan was returned – see the council's notes in the app."}.get(plan.status, "Your plan has moved to the next stage."))
+                  body=note or {"APPROVED": f"Stand {plan.stand_number}, {plan.location}.",
+                                "REJECTED": f"Stand {plan.stand_number}, {plan.location}."}.get(plan.status, f"Stand {plan.stand_number}, {plan.location}."))
     return plan
 
 
@@ -288,8 +288,7 @@ def apply_for_stand(user, *, stand_type, preferred_location="", ward=None, notes
                                               due_date=timezone.localdate() + timezone.timedelta(days=30))
             st.save(update_fields=["fee_bill", "updated_at"])
             acc.recalculate()
-            notify([user], f"Stand application {st.reference} saved – pay USD {fee:,.2f} to submit it",
-                   "Your application is submitted and you join the waiting list as soon as the waiting-list fee is paid.")
+            notify([user], f"Stand application {st.reference}", f"Application fee USD {fee:,.2f}, bill {st.fee_bill.number}.")
         else:
             _join_waiting_list(st)
         return st
@@ -307,12 +306,8 @@ def _join_waiting_list(st):
     st.status, st.joined_waiting_list_at = StandApplication.Status.RECEIVED, timezone.now()
     st.save(update_fields=["status", "joined_waiting_list_at", "updated_at"])
     if st.applicant_id:
-        free = AvailableStand.objects.alive().filter(status=AvailableStand.Status.AVAILABLE, stand_type=st.stand_type)
-        now = (" Stands are available there now." if st.area_id and free.filter(area=st.area).exists() else
-               " There are no stands there yet – you will be told as soon as stands come out." if st.area_id else
-               " You will be told when stands come out in any area.")
-        notify([st.applicant], f"You are on the stand waiting list – number {st.waiting_position}",
-               f"{st.get_stand_type_display()} stand, {st.preferred_location}.{now}")
+        notify([st.applicant], f"Stand application {st.reference}: waiting list No. {st.waiting_position}",
+               f"{st.get_stand_type_display()} stand, {st.preferred_location}.")
     managers = [u for u in get_user_model().objects.filter(is_active=True) if u.has_cap("stands.allocate")]
     notify(managers, f"New stand application on the waiting list: {st.reference}", f"{st.applicant_name} – {st.preferred_location}",
            f"/staff/growth-points/stands/{st.pk}/")
@@ -362,15 +357,14 @@ def announce_new_stands(area, stand_type):
         if st.area_id == area.pk or (st.area_id is None and place and place != ANY_AREA
                                      and (place.lower() in area.name.lower() or area.name.lower() in place.lower())):
             subject = f"Stands now available in {area.name}"
-            body = f"{stands} came out in {area.name}, the area you chose.{pos} The Growth Points office will contact you with an offer."
+            body = f"{stands} available in {area.name}.{pos}"
         elif st.area_id is None and place in ("", ANY_AREA):
             subject = f"New stands in {area.name}"
-            body = f"{stands} came out in {area.name}. You applied for any area, so you can be offered one there.{pos}"
+            body = f"{stands} available in {area.name}.{pos}"
         else:
             wanted = st.area.name if st.area_id else place
             subject = f"New stands in {area.name} (not your chosen area)"
-            body = (f"{stands} came out in {area.name}. You are waiting for {wanted}. If {area.name} suits you, "
-                    f"book a meeting with the Growth Points office or apply for {area.name}.")
+            body = f"{stands} available in {area.name}. Your application is for {wanted}.{pos}"
         notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, subject=subject, body=body,
                       campaign="New stands", link="/portal/stands/")
         told += 1
@@ -392,89 +386,6 @@ def _stands_came_out(sender, instance, created, **kwargs):
     cache.set(key, 1, 60 * 60 * 24)
     area, kind = instance.area, instance.stand_type
     transaction.on_commit(lambda: announce_new_stands(area, kind))
-
-
-STAND_OFFER_SALT = "crdc-stand-offer"
-
-
-def stand_offer_context(st, request):
-    """Everything the A4 offer letter shows: the stand, its price, what to pay before the number is issued, and the terms."""
-    from django.templatetags.static import static
-
-    av = AvailableStand.objects.filter(application=st).select_related("area").first()
-    bill = st.deposit_bill
-    price = bill.amount if bill else (av.price if av else Decimal(0))
-    share = stand_issue_share()
-    return {
-        "st": st, "av": av, "bill": bill, "price": price, "paid": bill.amount_paid if bill else Decimal(0),
-        "balance": bill.outstanding if bill else Decimal(0), "share_pct": int(share * 100),
-        "to_issue": (price * share).quantize(Decimal("0.01")), "still_to_issue": stand_amount_to_issue(st) if bill else Decimal(0),
-        "issued": st.status == StandApplication.Status.ALLOCATED, "title": "Offer of a stand",
-        "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
-        "pay_by": bill.due_date if bill else None,
-    }
-
-
-def book_stand_meeting(user, *, purpose, preferred_date, preferred_time=None, application=None, name="", phone="", meeting_id=None):
-    """A resident asks for a meeting with the Growth Points office."""
-    from .models import StandMeeting
-
-    if preferred_date is None or preferred_date < timezone.localdate():
-        raise ValidationError("Choose a date from today onwards.")
-    if preferred_date.weekday() >= 5:
-        raise ValidationError("The office is open Monday to Friday – choose a weekday.")
-    if not (purpose or "").strip():
-        raise ValidationError("Say what the meeting is about.")
-    if application is not None and user.is_client and application.applicant_id != user.pk:
-        raise PermissionDenied("This is not your application.")
-    kwargs = {"id": meeting_id} if meeting_id else {}
-    m = StandMeeting.objects.create(requested_by=user if user.is_client else None, application=application, purpose=purpose.strip()[:255],
-                                    name=name or user.get_full_name() or user.username, phone=phone or user.phone or "",
-                                    preferred_date=preferred_date, preferred_time=preferred_time, created_by=user, **kwargs)
-    managers = [u for u in get_user_model().objects.filter(is_active=True) if u.has_cap("stands.manage")]
-    notify(managers, f"Meeting requested: {m.name}", f"{m.purpose} – {preferred_date:%d %b}{f' {preferred_time:%H:%M}' if preferred_time else ''}",
-           f"/staff/growth-points/meetings/")
-    if user.is_client:
-        notify([user], f"Meeting request {m.reference} sent", "The Growth Points office will confirm the time.")
-    return m
-
-
-def answer_stand_meeting(user, m, action, *, meeting_at=None, note=""):
-    """confirm (at the time asked for, or another time), decline, held or cancel."""
-    from core.messaging import notify_client
-
-    from .models import StandMeeting
-
-    if action == "cancel" and user.is_client and m.requested_by_id == user.pk:
-        if m.status not in (StandMeeting.Status.REQUESTED, StandMeeting.Status.CONFIRMED):
-            raise ValidationError("This meeting can no longer be cancelled.")
-        m.status = StandMeeting.Status.CANCELLED
-        m.save()
-        return m
-    _need(user, "stands.manage")
-    if action == "confirm":
-        if meeting_at is None:
-            from datetime import datetime, time
-
-            meeting_at = timezone.make_aware(datetime.combine(m.preferred_date, m.preferred_time or time(9, 0)))
-        m.status, m.meeting_at = StandMeeting.Status.CONFIRMED, meeting_at
-        when = timezone.localtime(meeting_at)
-        notify_client(users=[m.requested_by] if m.requested_by_id else [], phone="" if m.requested_by_id else m.phone, sent_by=user,
-                      subject=f"Meeting confirmed: {when:%a %d %b %Y, %H:%M}",
-                      body=f"{m.venue}. About: {m.purpose}." + (f" {note}" if note else ""))
-    elif action == "decline":
-        m.status = StandMeeting.Status.DECLINED
-        notify_client(users=[m.requested_by] if m.requested_by_id else [], phone="" if m.requested_by_id else m.phone, sent_by=user,
-                      subject=f"Meeting request {m.reference} not possible", body=note or "Please choose another day or call the office.")
-    elif action == "held":
-        m.status = StandMeeting.Status.HELD
-    elif action == "cancel":
-        m.status = StandMeeting.Status.CANCELLED
-    else:
-        raise ValidationError("Unknown action.")
-    m.office_note, m.handled_by = note or m.office_note, user
-    m.save()
-    return m
 
 
 def stand_action(user, st, action, *, stand="", note="", deposit=None, price=None):
@@ -523,10 +434,9 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
             share = stand_issue_share()
             notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user, campaign="Stand allocation",
                           subject=f"Stand application {st.reference} approved",
-                          body=f"A {st.get_stand_type_display().lower()} stand in {st.area or st.preferred_location}"
-                               f"{f' ({av.size_sqm:,.0f} m²)' if av and av.size_sqm else ''} is reserved for you. It costs USD {amount:,.2f}. "
-                               f"Pay at least USD {(amount * share).quantize(Decimal('0.01')):,.2f} ({share * 100:.0f}%) in the app or at the council "
-                               f"offices and your stand number is issued. Your offer letter is in the app under Stand applications.",
+                          body=f"{st.get_stand_type_display()} stand, {st.area or st.preferred_location}"
+                               f"{f', {av.size_sqm:,.0f} m²' if av and av.size_sqm else ''}. Price USD {amount:,.2f}. "
+                               f"Stand number issued on payment of USD {(amount * share).quantize(Decimal('0.01')):,.2f} ({share * 100:.0f}%).",
                           link="/portal/stands/")
         else:
             _issue_stand(st, user)
@@ -535,7 +445,7 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
         AvailableStand.objects.filter(application=st, status=AvailableStand.Status.RESERVED).update(status=AvailableStand.Status.AVAILABLE,
                                                                                                     application=None)
         notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user,
-                      subject=f"Stand application {st.reference} not approved", body=note or "Contact the Growth Points office for details.")
+                      subject=f"Stand application {st.reference} not approved", body=note or "Growth Points office.")
     else:
         raise ValidationError("Unknown action.")
     if note:
@@ -570,11 +480,10 @@ def _issue_stand(st, user=None):
         balance = bill.outstanding
         if prop is not None and bill.property_id is None:
             type(bill).objects.filter(pk=bill.pk).update(property=prop, updated_at=timezone.now())   # the balance shows on the new stand
-    owe = (f" The balance of USD {balance:,.2f} is on the stand's bills – pay it off in the app or at the council offices."
-           if balance > 0 else "")
+    owe = f" Balance USD {balance:,.2f}." if balance > 0 else ""
     notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user, campaign="Stand allocation",
-                  subject=f"Stand {st.allocated_stand} is yours",
-                  body=f"Stand {st.allocated_stand}, {st.area or st.preferred_location} has been issued to you. It now appears under My stands.{owe}")
+                  subject=f"Stand {st.allocated_stand} allocated",
+                  body=f"Stand {st.allocated_stand}, {st.area or st.preferred_location}. Application {st.reference}.{owe}")
 
 
 @transaction.atomic

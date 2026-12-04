@@ -7,7 +7,7 @@
 {% else %}
 <div class="card shadow-sm" style="max-width:640px"><div class="card-body">
 <p>Delete <strong>{{ obj }}</strong>?</p>
-<p class="text-muted small mb-3">{% if bills %}Its unpaid bill{{ bills|pluralize }} ({{ bills|join:", " }}) will be cancelled. {% endif %}It disappears from every list and from the apps at their next sync. The audit trail keeps a record of who deleted it.</p>
+{% if bills %}<p class="small mb-3">Unpaid bill{{ bills|pluralize }} {{ bills|join:", " }} will be cancelled.</p>{% endif %}
 <form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
 <button class="btn btn-danger">Yes, delete</button> <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a></form>
 </div></div>

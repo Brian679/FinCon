@@ -353,25 +353,6 @@ class FineClaimView(AuditActorMixin, APIView):
         return Response({"fine": s.FineSerializer(fine).data, "account": s.ClientAccountSerializer(fine.account).data})
 
 
-class StandOfferLinkView(AuditActorMixin, APIView):
-    """POST: a one-hour link to the printable A4 offer letter for an approved stand application."""
-
-    def post(self, request, pk):
-        from django.core import signing
-        from django.urls import reverse
-
-        from departments.models import StandApplication
-        from departments.services import STAND_OFFER_SALT
-
-        st = get_object_or_404(StandApplication.objects.alive(), pk=pk, status__in=["APPROVED", "ALLOCATED"])
-        if request.user.is_client and st.applicant_id != request.user.pk:
-            return Response({"detail": "Not your application."}, status=403)
-        if not request.user.is_client and not request.user.has_cap("stands.view", "stands.manage"):
-            return Response({"detail": "Not permitted."}, status=403)
-        token = signing.dumps(str(st.pk), salt=STAND_OFFER_SALT)
-        return Response({"url": request.build_absolute_uri(reverse("stand_offer_public", args=[token]))})
-
-
 class LinkCodeView(AuditActorMixin, APIView):
     """Client app: add a stand / farm with its 12-digit council code (like a ZESA meter number)."""
 

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block usertools %}{% endblock %}{% block nav_breadcrumbs %}{% endblock %}
+{% block content %}
+<h1>Letter verification</h1>
+<form method="get" class="mb-3" style="max-width:420px"><div class="input-group"><input class="form-control" name="number" value="{{ number }}" placeholder="Letter number" aria-label="Letter number"><button class="btn btn-primary">Verify</button></div></form>
+{% if number %}{% if c %}
+<div class="module" style="max-width:640px"><h2>{{ c.number }}</h2><table class="w-100">
+<tr><th>Status</th><td>{% if valid %}<span class="badge text-bg-success">VALID</span>{% else %}<span class="badge text-bg-danger">EXPIRED</span>{% endif %}</td></tr>
+<tr><th>Document</th><td>{{ kind }}</td></tr>
+<tr><th>Name</th><td>{{ c.subject_name|default:c.applicant_name }}</td></tr>
+<tr><th>Issued</th><td>{{ c.decided_at|default:c.created_at|date:"d F Y" }}</td></tr>
+{% if c.valid_until %}<tr><th>Valid until</th><td>{{ c.valid_until|date:"d F Y" }}</td></tr>{% endif %}</table></div>
+{% else %}<p class="errornote">No letter with this number has been issued.</p>{% endif %}{% endif %}
+{% endblock %}

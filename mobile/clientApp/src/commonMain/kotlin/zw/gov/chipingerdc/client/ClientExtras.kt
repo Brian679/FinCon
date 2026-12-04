@@ -58,20 +58,18 @@ private fun JsonObject.list(k: String) = (this[k] as? JsonArray)?.map { it.jsonO
 fun FinesScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val fines by ctx.sdk.observe(Entities.FINES, JsonObject.serializer()).collectAsState(initial = emptyList())
-    AppScreen("My fines", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Find a fine by its number", onClick = { ctx.go(CScreen.FindFine) }) }
+    AppScreen("Fines", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Find a fine", onClick = { ctx.go(CScreen.FindFine) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (fines.isEmpty()) item {
-                EmptyState("No fines.", "", "Add a fine by its number") { ctx.go(CScreen.FindFine) }
+                EmptyState("No fines.", "")
             }
             items(fines.sortedByDescending { it.s("date") }.matching(listQuery), key = { it.s("id") }) { f ->
                 SectionCard("${f.s("reference")} – ${f.s("offence_name").substringBefore(" (")}") {
                     KeyValue("Where", f.s("location")); KeyValue("Date", prettyDate(f.s("date")))
                     KeyValue("Amount", "USD ${money(f.s("amount"))}")
                     Row { StatusChip(f.s("status_label"), when (f.s("status")) { "ISSUED" -> "UNPAID"; "COURT" -> "URGENT"; else -> f.s("status") }) }
-                    if (f.s("status") == "ISSUED" && f.s("bill").isNotBlank())
-                        PrimaryButton("Pay fine USD ${money(f.s("amount"))}", onClick = { ctx.go(CScreen.PayBills(listOf(f.s("bill")))) })
                 }
             }
         }
@@ -85,7 +83,7 @@ fun FindFineScreen(ctx: CCtx) {
     var key by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    AppScreen("Add a fine", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Find a fine", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             Field("Fine number", ref, { ref = it.uppercase() })
             Field("Phone number or National ID", key, { key = it })
@@ -124,13 +122,13 @@ fun PermitsScreen(ctx: CCtx) {
     val scope = rememberCoroutineScope()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var printError by remember { mutableStateOf<String?>(null) }
-    AppScreen("Sand & natural resource permits", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply for a permit", onClick = { ctx.go(CScreen.ApplyPermit) }) }
+    AppScreen("Permits", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Apply for a permit", onClick = { ctx.go(CScreen.ApplyPermit) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             printError?.let { e -> item { InfoBox(e, CrdcColors.Danger) } }
             if (permits.isEmpty()) item {
-                EmptyState("No permits yet.", "")
+                EmptyState("No permits.", "")
             }
             items(permits.sortedByDescending { it.s("created_at") }.matching(listQuery), key = { it.s("id") }) { p ->
                 val status = p.s("status")
@@ -144,8 +142,8 @@ fun PermitsScreen(ctx: CCtx) {
                     KeyValue("Allowed", "${money(p.s("quantity_allowed"))} ${p.s("unit_label")}")
                     if (active) KeyValue("Taken / left", "${money(p.s("quantity_extracted"))} / ${money(p.s("quantity_left"))} ${p.s("unit_label")}")
                     KeyValue("Fee", "USD ${money(p.s("fee"))}")
-                    if (p.s("decision_note").isNotBlank()) KeyValue("Council note", p.s("decision_note"))
-                    Row { StatusChip(p.s("status_label").ifBlank { "Waiting to send" }, p.s("status")) }
+                    if (p.s("decision_note").isNotBlank()) KeyValue("Note", p.s("decision_note"))
+                    Row { StatusChip(p.s("status_label").ifBlank { "Submitting" }, p.s("status")) }
                     p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
                     val visits = (p["extractions"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
                     if (visits.isNotEmpty()) {
@@ -160,17 +158,10 @@ fun PermitsScreen(ctx: CCtx) {
                             KeyValue(prettyDate(v.s("date")), "${v.s("vehicle_reg").ifBlank { "—" }} · $state")
                         }
                     }
-                    when (status) {
-                        "APPROVED" -> if (p.s("bill").isNotBlank()) {
-                            InfoBox("Pay with EcoCash or InnBucks – the permit is issued as soon as the payment is received.")
-                            PrimaryButton("Pay USD ${money(p.s("fee"))} to get the permit", onClick = { ctx.go(CScreen.PayBills(listOf(p.s("bill")))) })
-                        }
-                        "ACTIVE" -> InfoBox("Show permit number ${p.s("reference")} to the natural resources monitor at the site.", CrdcColors.Success)
-                    }
                     if (p.s("can_delete") == "true") zw.gov.chipingerdc.shared.ui.DeleteButton("permit application ${p.s("reference")}") {
                         ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}")
                     }
-                    if (issued) SecondaryButton("Open / print permit (A4)", {
+                    if (issued) SecondaryButton("Print", {
                         printError = null
                         scope.launch {
                             runCatching { ctx.sdk.postJson("permits/${p.s("id")}/print-link/", buildJsonObject { }) }
@@ -202,26 +193,25 @@ fun ApplyPermitScreen(ctx: CCtx) {
     val estimate = (qty.toDoubleOrNull() ?: 0.0) * t.third.second
     AppScreen("Apply for a permit", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            ChoicePicker("What do you want to collect?", TARIFF.map { it.first to it.second }, type) { type = it }
-            Field("Where (river, pit, forest, village) *", location, { location = it })
+            ChoicePicker("Resource", TARIFF.map { it.first to it.second }, type) { type = it }
+            Field("Site *", location, { location = it })
             Field("Ward", ward, { ward = it }, number = true)
-            Field("How much (${t.third.first}) *", qty, { qty = it }, number = true)
-            ChoicePicker("Date you will collect *", dates, collect) { collect = it }
-            Field("Permit valid for (days)", days, { days = it }, number = true)
-            Field("What is it for?", purpose, { purpose = it }, singleLine = false, minLines = 2)
-            SectionCard("Estimated fee") {
+            Field("Quantity (${t.third.first}) *", qty, { qty = it }, number = true)
+            ChoicePicker("Collection date *", dates, collect) { collect = it }
+            Field("Validity (days)", days, { days = it }, number = true)
+            Field("Purpose", purpose, { purpose = it }, singleLine = false, minLines = 2)
+            SectionCard("Fee") {
                 KeyValue("Rate", "USD ${money(t.third.second.toString())} per ${t.third.first.removeSuffix("s")}")
                 Text("USD ${money(estimate.toString())}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Green)
             }
-            InfoBox("No approval is needed: pay with EcoCash or InnBucks and the permit is issued at once.")
             error?.let { InfoBox(it, CrdcColors.Danger) }
-            PrimaryButton(if (busy) "Sending…" else "Apply and pay", enabled = !busy && location.isNotBlank() && (qty.toDoubleOrNull() ?: 0.0) > 0, onClick = {
+            PrimaryButton(if (busy) "Submitting…" else "Submit", enabled = !busy && location.isNotBlank() && (qty.toDoubleOrNull() ?: 0.0) > 0, onClick = {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("permit_type", type); put("permit_type_label", t.second); put("location", location)
                     put("quantity_allowed", qty); put("unit_label", t.third.first); put("fee", estimate.toString()); put("status", "APPLIED")
                     put("collection_date", collect)
-                    put("status_label", "Waiting to send"); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
+                    put("status_label", "Submitting"); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
                     put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("permit.apply", "Permit: ${t.second} at $location", Entities.RESOURCE_PERMITS, id, optimistic) {
@@ -259,7 +249,7 @@ fun NoticesScreen(ctx: CCtx) {
     AppScreen("Council notices", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            if (notices.isEmpty()) item { EmptyState("No notices right now.", "") }
+            if (notices.isEmpty()) item { EmptyState("No notices.", "") }
             items(notices.sortedByDescending { it.s("publish_from") }.matching(listQuery), key = { it.s("id") }) { n -> NoticeRow(n) }
         }
     }

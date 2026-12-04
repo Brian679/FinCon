@@ -91,14 +91,8 @@ private fun letterBody(x: Certificate): List<AnnotatedString> {
     fun AnnotatedString.Builder.b(t: String) = withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(t) }
     val council = "Chipinge Rural District Council"
     return when (x.kind) {
-        "RESIDENCE" -> listOfNotNull(
-            para {
-                append("This is to certify that "); b(x.subjectName.ifBlank { x.applicantName }); append(", holder of National Identity Number ")
-                b(x.subjectId.ifBlank { x.nationalId }); append(", is a bona fide resident of "); b(x.address)
-                x.ward?.let { append(", Ward $it") }; append(", Chipinge District, which falls under the jurisdiction of $council.")
-            },
-            if (x.purpose.isNotBlank()) para { append("This letter is issued at the request of the above-named person for the purpose of: "); b(x.purpose); append(".") } else null,
-            para { append("Any assistance rendered to the above-named person will be greatly appreciated.") },
+        "RESIDENCE" -> listOf(
+            para { append("This is to certify that the person named below is a resident within the area of jurisdiction of $council, according to the records of Council.") },
         )
         "CLEARANCE" -> listOfNotNull(
             para {
@@ -138,7 +132,7 @@ fun CertificateViewScreen(ctx: CCtx, id: String) {
         val x = c ?: return@AppScreen Empty("Not found")
         Column(Modifier.fillMaxWidth().background(Color(0xFFE9E9E9)).verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(horizontal = 12.dp)) { PrimaryButton("Print / save as PDF (A4)", busy = busy, onClick = {
+            Box(Modifier.padding(horizontal = 12.dp)) { PrimaryButton("Print", busy = busy, onClick = {
                 busy = true
                 scope.launch {
                     runCatching {
@@ -150,15 +144,15 @@ fun CertificateViewScreen(ctx: CCtx, id: String) {
             }) }
             error?.let { Box(Modifier.padding(12.dp)) { InfoBox(it, CrdcColors.Danger) } }
             Spacer(Modifier.height(10.dp))
-            A4Letter(x, Modifier.padding(horizontal = 8.dp))
+            A4Letter(x, Modifier.padding(horizontal = 8.dp), ctx.sdk.session.baseUrl)
         }
     }
 }
 
 @Composable
-fun A4Letter(x: Certificate, modifier: Modifier = Modifier) {
+fun A4Letter(x: Certificate, modifier: Modifier = Modifier, verifyUrl: String = "") {
     val (title, noun) = when (x.kind) {
-        "RESIDENCE" -> "CONFIRMATION OF RESIDENCE" to "letter"; "CLEARANCE" -> "RATES CLEARANCE CERTIFICATE" to "certificate"
+        "RESIDENCE" -> "PROOF OF RESIDENCE" to "letter"; "CLEARANCE" -> "RATES CLEARANCE CERTIFICATE" to "certificate"
         "OWNERSHIP" -> "CONFIRMATION OF STAND OWNERSHIP" to "letter"; "CESSION" -> "APPROVAL OF CESSION (TRANSFER) OF STAND" to "letter"
         "BURIAL" -> "BURIAL ORDER" to "order"; else -> x.kindLabel.uppercase() to "letter"
     }
@@ -208,11 +202,41 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier) {
                     Text(para, Modifier.fillMaxWidth(), style = base.copy(textAlign = TextAlign.Justify))
                     Spacer(Modifier.height(px(11f)))
                 }
+                if (x.kind == "RESIDENCE") {
+                    val facts = listOfNotNull(
+                        "Full name" to x.subjectName.ifBlank { x.applicantName },
+                        "National ID number" to x.subjectId.ifBlank { x.nationalId },
+                        "Residential address" to x.address,
+                        x.propertyLabel.takeIf { it.isNotBlank() }?.let { "Property" to it },
+                        x.holderName.takeIf { it.isNotBlank() && x.property != null }?.let {
+                            "Registered holder" to it + (x.subjectRelationship.takeIf { r -> r.isNotBlank() }?.let { r -> " (${x.subjectName}: ${r.lowercase()})" } ?: "")
+                        },
+                        x.ward?.let { "Ward" to it.toString() },
+                        "District" to "Chipinge, Manicaland Province",
+                        x.purpose.takeIf { it.isNotBlank() }?.let { "Purpose" to it },
+                    )
+                    val cell = base.copy(fontSize = fs(15.3f), lineHeight = fs(21f))
+                    Column(Modifier.fillMaxWidth().drawBehind { drawRect(Color(0xFF999999), style = Stroke(width = 1f)) }) {
+                        facts.forEachIndexed { i, (k2, v) ->
+                            if (i > 0) Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.5.dp)).background(Color(0xFF999999)))
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(k2, Modifier.width(px(250f)).background(Color(0xFFF2F5F2)).padding(horizontal = px(8f), vertical = px(5f)),
+                                    style = cell.copy(fontWeight = FontWeight.Bold))
+                                Text(v, Modifier.weight(1f).padding(horizontal = px(8f), vertical = px(5f)), style = cell)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(px(14f)))
+                    Text("This letter is issued at the request of the above-named person and confirms residence only. It does not confirm ownership of any property.",
+                        Modifier.fillMaxWidth(), style = base.copy(textAlign = TextAlign.Justify))
+                    Spacer(Modifier.height(px(11f)))
+                }
                 x.validUntil?.let {
                     Text(buildAnnotatedString { append("This $noun is valid until "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(months(it)) }; append(".") },
                         style = base)
                     Spacer(Modifier.height(px(11f)))
                 }
+                if (x.kind == "RESIDENCE") Text("Yours faithfully,", style = base)
                 Spacer(Modifier.height(px(31f)))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.width(px(265f))) {
@@ -233,7 +257,8 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier) {
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.5.dp)).background(Color(0xFFBBBBBB)))
                 Spacer(Modifier.height(px(5f)))
-                Text("Verify this $noun with the council quoting number $number · Chipinge Rural District Council – Client Charter 2026-2030",
+                Text(if (verifyUrl.isNotBlank()) "Verify this $noun at ${verifyUrl.trimEnd('/')}/verify/letter/?number=$number · Chipinge Rural District Council"
+                     else "Verify this $noun quoting number $number · Chipinge Rural District Council",
                     Modifier.fillMaxWidth(), style = base.copy(fontSize = fs(11.3f), lineHeight = fs(17f), color = Grey, textAlign = TextAlign.Center))
             }
         }

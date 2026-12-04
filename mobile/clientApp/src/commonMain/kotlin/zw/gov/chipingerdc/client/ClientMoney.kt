@@ -95,7 +95,7 @@ fun buildPlaces(accounts: List<ClientAccount>, props: List<Property>, rented: Li
     val fineList = due.filter { it.id in fineBills }
     if (fineList.isNotEmpty()) out += Place("fines", "FINES", "Fines", "${fineList.size} unpaid", fineList)
     val other = take { true }
-    if (other.isNotEmpty()) out += Place("other", "OTHER", "Other charges", "Licences, applications, permits, letters", other)
+    if (other.isNotEmpty()) out += Place("other", "OTHER", "Other bills", "${other.size} outstanding", other)
     return out
 }
 
@@ -164,9 +164,9 @@ fun PayBillsScreen(ctx: CCtx, ids: List<String>) {
                     }
                 }
             }
-            Field("Amount to pay (USD)", amount, { amount = it; edited = true }, number = true)
-            ChoicePicker("Pay with", Choices.mobileMoney, method) { method = it }
-            Field("Mobile money number", phone, { phone = it })
+            Field("Amount (USD)", amount, { amount = it; edited = true }, number = true)
+            ChoicePicker("Payment method", Choices.mobileMoney, method) { method = it }
+            Field("Mobile number", phone, { phone = it })
             error?.let { InfoBox(it, CrdcColors.Danger) }
             PrimaryButton("Pay USD ${money(pay.toString())}", busy = busy,
                 enabled = chosen.isNotEmpty() && phone.isNotBlank() && pay >= 1 && pay <= total + 0.001, onClick = {
@@ -196,13 +196,12 @@ fun StatementsScreen(ctx: CCtx) {
     val accounts by ctx.sdk.observe(Entities.ACCOUNTS, ClientAccount.serializer()).collectAsState(initial = emptyList())
     AppScreen("Statements", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            if (accounts.isEmpty()) item { Empty("No council account linked yet.") }
+            if (accounts.isEmpty()) item { Empty("No accounts.") }
             items(accounts, key = { it.id }) { a ->
-                RowCard(a.name, a.accountNumber, if (a.balance.num() > 0) "USD ${money(a.balance)}" else "Paid up", a.statusLabel, a.status) {
+                RowCard(a.name, a.accountNumber, "USD ${money(a.balance)}", a.statusLabel, a.status) {
                     ctx.go(CScreen.Account(a.id))
                 }
             }
-            item { SecondaryButton("Add my stand / farm with council code", { ctx.go(CScreen.RegisterStand) }) }
         }
     }
 }
@@ -220,17 +219,15 @@ fun AccountScreen(ctx: CCtx, id: String) {
         val lines = (bills.filter { it.account == acc.id && it.status != "CANCELLED" }.map { Triple(it.issueDate, it.description, it.amount.num()) } +
             receipts.filter { it.account == acc.id && it.status != "VOIDED" }.map { Triple(it.createdAt.take(10), "Payment ${it.number} – ${it.revenueHeadName}", -it.amount.num()) })
             .sortedBy { it.first }
-        val unpaid = bills.filter { it.account == acc.id && it.isDue() }
         ScrollColumn {
             SectionCard(acc.name) {
                 KeyValue("Account no.", acc.accountNumber)
                 KeyValue("Balance", "USD ${money(acc.balance)}")
                 props.filter { it.account == acc.id }.forEach { KeyValue("Stand ${it.standNumber}", it.businessName.ifBlank { it.areaName.ifBlank { it.location } }) }
             }
-            if (unpaid.isNotEmpty()) PrimaryButton("Pay USD ${money(unpaid.sumOf { it.outstanding.num() }.toString())}", onClick = { ctx.go(CScreen.PayBills(unpaid.map { it.id })) })
             SectionCard("Statement") {
                 var running = 0.0
-                if (lines.isEmpty()) Text("Nothing yet.", color = CrdcColors.Muted)
+                if (lines.isEmpty()) Text("No transactions.", color = CrdcColors.Muted)
                 lines.forEach { (date, what, amt) ->
                     running += amt
                     RowCard(what, prettyDate(date), (if (amt < 0) "–" else "") + "USD ${money(kotlin.math.abs(amt).toString())}", "Bal. USD ${money(running.toString())}",

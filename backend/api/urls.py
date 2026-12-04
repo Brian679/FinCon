@@ -21,7 +21,6 @@ urlpatterns = [
     path("reports/data/", v.DataReportView.as_view(), name="report_data"),
     path("fines/claim/", v.FineClaimView.as_view(), name="fine_claim"),
     path("stands/link-code/", v.LinkCodeView.as_view(), name="link_code"),
-    path("stands/<uuid:pk>/offer-link/", v.StandOfferLinkView.as_view(), name="stand_offer_link"),
     path("reports/executive/", v.ExecutiveView.as_view(), name="report_executive"),
     path("audit/", v.AuditTrailView.as_view(), name="audit"),
     path("contracts/", v.ContractsView.as_view(), name="contracts"),

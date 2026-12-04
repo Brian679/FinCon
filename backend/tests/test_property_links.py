@@ -48,7 +48,7 @@ class StandWaitingListTests(CouncilTestCase):
         av.refresh_from_db()
         self.assertEqual((st.status, av.status, st.allocated_stand), ("ALLOCATED", "SOLD", av.stand_number))
         self.assertTrue(Property.objects.filter(stand_number=av.stand_number, account=st.account, area=area).exists())   # on the applicant's account
-        self.assertTrue(Notification.objects.filter(recipient=u, title=f"Stand {av.stand_number} is yours").exists())
+        self.assertTrue(Notification.objects.filter(recipient=u, title=f"Stand {av.stand_number} allocated").exists())
         with self.assertRaises(ValidationError):
             dept.apply_for_stand(User.objects.get(username="tenant"), stand_type="RES", preferred_location="again")   # already applied (seed)
 

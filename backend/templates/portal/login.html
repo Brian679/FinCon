@@ -14,6 +14,6 @@
   <div class="form-row">{{ form.password.errors }}{{ form.password.label_tag }} {{ form.password }}<input type="hidden" name="next" value="{{ next }}"></div>
   <div class="submit-row"><input type="submit" value="Log in"></div>
 </form>
-<p class="login-foot">No account yet? <a href="{% url 'portal:register' %}">Create one – it is free</a>.</p>
+<p class="login-foot"><a href="{% url 'portal:register' %}">Create an account</a></p>
 </div>
 {% endblock %}

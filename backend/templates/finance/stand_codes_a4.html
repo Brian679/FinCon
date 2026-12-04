@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Council code letters ({{ props|length }})</title>
+<title>Property code letters ({{ props|length }})</title>
 <style>
   @page { size: A4; margin: 18mm; }
   * { box-sizing: border-box; }
@@ -35,22 +35,17 @@
       <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}</div></div></div>
   <div class="ref"><div>Account: <strong>{{ p.account.account_number }}</strong></div><div>{{ today|date:"d F Y" }}</div></div>
   <p>To: <strong>{{ p.account.name }}</strong>{% if p.account.phone %} ({{ p.account.phone }}){% endif %}</p>
-  <h1>COUNCIL CODE FOR YOUR {% if p.hectares or p.land_use == 'AGR' %}FARM{% else %}STAND{% endif %}</h1>
+  <h1>PROPERTY CODE</h1>
   <table class="d">
     <tr><th>{% if p.hectares or p.land_use == 'AGR' %}Farm / plot{% else %}Stand number{% endif %}</th><td>{{ p.stand_number }}</td></tr>
     <tr><th>Place</th><td>{{ p.area|default:p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}</td></tr>
     <tr><th>Use</th><td>{{ p.get_land_use_display }}{% if p.hectares %} · {{ p.hectares }} ha{% endif %}{% if p.business_name %} · {{ p.business_name }}{% endif %}</td></tr>
     <tr><th>Registered owner</th><td>{{ p.account.name }}</td></tr>
   </table>
-  <div class="code"><div class="lbl">COUNCIL CODE</div><div class="num">{{ p.link_code_display }}</div></div>
-  <p>Use this code to see and pay the bills for this {% if p.hectares or p.land_use == 'AGR' %}farm{% else %}stand{% endif %} on your phone, like a ZESA meter number:</p>
-  <ol>
-    <li>Open the {{ COUNCIL.SHORT_NAME|default:"council" }} app (or the website {{ site }}) and log in or register.</li>
-    <li>Choose <strong>Add my stand / farm</strong> and type the 12-digit council code above.</li>
-    <li>The {% if p.hectares or p.land_use == 'AGR' %}farm{% else %}stand{% endif %} is added to your account at once. Its rates, levies, rent and licences appear and can be paid with EcoCash or InnBucks.</li>
-  </ol>
-  <p class="warn">Keep this code private. Anyone with the code can see this account's bills. If the letter is lost, ask the council for a new code – the old one then stops working.</p>
-  <div class="foot">{{ COUNCIL.NAME }} · Council code letter · {{ p.account.account_number }} / {{ p.stand_number }}</div>
+  <div class="code"><div class="lbl">PROPERTY CODE</div><div class="num">{{ p.link_code_display }}</div></div>
+  <p>This code links the property above to an online account in the {{ COUNCIL.SHORT_NAME|default:"council" }} app and at {{ site }} (My properties › Link a property).</p>
+  <p class="warn">This code is confidential. A lost code is replaced on request; the previous code is then cancelled.</p>
+  <div class="foot">{{ COUNCIL.NAME }} · Property code letter · {{ p.account.account_number }} / {{ p.stand_number }}</div>
 </div>
 {% endfor %}
 </body></html>

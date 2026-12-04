@@ -36,10 +36,9 @@ ADD_LINKS = {
     "registers:land_list": ("registers:land_new", "land.manage"), "registers:engagements_list": ("registers:engagements_new", "engagements.manage"),
     "registers:notices_list": ("registers:notices_new", "notices.manage"), "registers:audits_list": ("registers:audits_new", "auditplan.manage"),
     "workflow:memos": ("workflow:memo_new", None), "workflow:funds": ("workflow:fund_new", None),
-    "portal:complaints": ("portal:complaint_new", None), "portal:requests": ("portal:request_new", None), "portal:licences": ("portal:licence_apply", None),
-    "portal:claims": ("portal:claim_new", None), "portal:plans": ("portal:plan_new", None), "portal:stands": ("portal:stand_new", None),
-    "portal:accounts": ("portal:claim_new", None), "portal:certificates": ("portal:certificate_new", None),
-    "portal:fines": ("portal:fine_find", None), "portal:permits": ("portal:permit_apply", None),
+    "portal:complaints": ("portal:complaint_new", None), "portal:requests": ("portal:request_new", None),
+    "portal:properties": ("portal:link_code", None), "portal:plans": ("portal:plan_new", None), "portal:stands": ("portal:stand_new", None),
+    "portal:certificates": ("portal:certificate_new", None), "portal:fines": ("portal:fine_find", None), "portal:permits": ("portal:permit_apply", None),
 }
 
 _current_user = None
@@ -67,22 +66,30 @@ def build_nav(user):
     if user.is_client:
         return [
             {"title": "My council", "items": [
-                _item("Dashboard", "portal:dashboard"),
-                _item("My accounts & bills", "portal:accounts"),
-                _item("My stands & shops", "portal:claims"),
-                _item("Pay rates / levies", "portal:pay"),
+                _item("Home", "portal:dashboard"),
+            ]},
+            {"title": "Payments", "items": [
+                _item("My bills", "portal:bills"),
                 _item("Payment history", "portal:receipts"),
-                _item("Letters & certificates", "portal:certificates"),
-                _item("People on my stands", "portal:stand_people"),
-                _item("Licences", "portal:licences"),
-                _item("Fines", "portal:fines"),
-                _item("Sand & resource permits", "portal:permits"),
-                _item("Council notices", "portal:notices"),
-                _item("Report a problem", "portal:request_new"),
-                _item("Complaints & feedback", "portal:complaints"),
+                _item("Statements", "portal:accounts"),
+            ]},
+            {"title": "My property", "items": [
+                _item("My properties", "portal:properties"),
                 _item("Stand applications", "portal:stands"),
                 _item("Building plans", "portal:plans"),
-                _item("My profile", "portal:profile"),
+            ]},
+            {"title": "Licences & permits", "items": [
+                _item("Licences", "portal:licences"),
+                _item("Permits", "portal:permits"),
+                _item("Fines", "portal:fines"),
+            ]},
+            {"title": "Letters & certificates", "items": [
+                _item("Proof of residence", "portal:certificates"),
+            ]},
+            {"title": "Help & feedback", "items": [
+                _item("Report a problem", "portal:requests"),
+                _item("Feedback", "portal:complaints"),
+                _item("Council notices", "portal:notices"),
             ]},
         ]
     c = user.has_cap
@@ -304,7 +311,6 @@ def build_nav(user):
         if c("stands.manage"):
             gp.append(_item("Housing & stand allocation", "departments:stands"))
             gp.append(_item("Stands Available – by Business Centre", "registers:available_list"))
-            gp.append(_item("Meetings booked by residents", "departments:stand_meetings"))
         if c("leases.view"):
             gp.append(_item("Council premises leases", "finance:leases"))
         if c("plans.view") and dept == D.GROWTH_POINTS:

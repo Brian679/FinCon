@@ -57,7 +57,7 @@
 <button class="btn btn-warning">Send reminders</button>
 </div></div>{% endif %}
 <div class="card shadow-sm mt-3 no-print"><div class="card-body">
-<h2 class="h6">Council codes</h2>
+<h2 class="h6">Property codes</h2>
 <p class="small text-muted mb-2">Print a code letter (one A4 page per stand) to hand to each owner. They type the 12-digit code in the app or website and the stand, its bills and licences are added to their account straight away.</p>
 <button class="btn btn-outline-primary" formaction="{% url 'finance:stand_codes' %}" formmethod="get" formtarget="_blank">Print code letters for ticked stands</button>
 <a class="btn btn-outline-primary" target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}&show=unregistered">… for all not yet on the app</a>

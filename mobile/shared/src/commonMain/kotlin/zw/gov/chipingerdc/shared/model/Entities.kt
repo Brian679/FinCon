@@ -19,7 +19,6 @@ object Entities {
     const val COMPLAINTS = "complaints"
     const val SERVICE_REQUESTS = "service_requests"
     const val STANDS = "stands"
-    const val STAND_MEETINGS = "stand_meetings"
     const val PROJECTS = "projects"
     const val AUDIT_FINDINGS = "audit_findings"
     const val LEAVE = "leave"
@@ -218,13 +217,6 @@ data class StandApplication(
 )
 
 /** A meeting a resident booked with the Growth Points office. */
-@Serializable
-data class StandMeeting(
-    val id: String, val reference: String = "", val application: String? = null, val applicationReference: String = "", val name: String = "",
-    val phone: String = "", val purpose: String = "", val preferredDate: String = "", val preferredTime: String? = null, val meetingAt: String? = null,
-    val venue: String = "", val status: String = "", val statusLabel: String = "", val officeNote: String = "", val localNote: String? = null,
-)
-
 /** A surveyed stand the council can allocate (Growth Point Manager's register). */
 @Serializable
 data class AvailableStand(
@@ -290,7 +282,7 @@ data class Certificate(
     val statusLabel: String = "", val decidedByName: String = "", val decidedAt: String? = null, val decisionNote: String = "",
     val validUntil: String? = null, val createdAt: String = "", val localNote: String? = null,
     val beneficiary: String? = null, val subjectName: String = "", val subjectId: String = "", val subjectPhone: String = "",
-    val subjectRelationship: String = "", val decidedByRole: String = "",
+    val subjectRelationship: String = "", val decidedByRole: String = "", val holderName: String = "",
 )
 
 /** A person connected to a stand / house / shop / farm (the owner's children, spouse, relatives, shop manager …). */
