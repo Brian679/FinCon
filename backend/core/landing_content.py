@@ -1,4 +1,17 @@
 """Public information shown on the residents' website landing page (mirrors the council's own website)."""
+from django.conf import settings
+
+IMAGE_DIR = "img/landing"
+IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def landing_images():
+    """Photos in static/img/landing: hero-*.jpg rotate behind the banner, band.jpg sits behind Online services."""
+    folder = settings.BASE_DIR / "static" / IMAGE_DIR
+    files = sorted(f.name for f in folder.iterdir() if f.suffix.lower() in IMAGE_TYPES) if folder.is_dir() else []
+    hero = [f"{IMAGE_DIR}/{f}" for f in files if f.lower().startswith("hero")]
+    band = next((f"{IMAGE_DIR}/{f}" for f in files if f.lower().startswith("band")), None)
+    return {"hero_images": hero, "band_image": band or (hero[1] if len(hero) > 1 else (hero[0] if hero else None))}
 
 SERVICES = [
     ("💳", "Pay bills", "Rates, levies, lease rentals and licence fees by EcoCash, OneMoney, InnBucks or card."),

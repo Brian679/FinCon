@@ -16,7 +16,6 @@ from .models import AuditLog, Department, Notification, ServiceStandard
 def landing(request):
     if request.user.is_authenticated:
         return redirect("accounts:home")
-    from accounts.forms import LoginForm
     from core import landing_content as lc
     from departments.models import PublicNotice
 
@@ -24,7 +23,7 @@ def landing(request):
     notices = PublicNotice.objects.alive().filter(is_published=True, publish_from__lte=today) \
         .filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))[:6]
     return render(request, "core/landing.html", {"standards": ServiceStandard.objects.all(), "notices": notices,
-                                                 "login_form": LoginForm(request), "title": "Home", "services": lc.SERVICES,
+                                                 "title": "Home", **lc.landing_images(), "services": lc.SERVICES,
                                                  "departments": lc.DEPARTMENTS, "requirements": lc.REQUIREMENTS,
                                                  "payment_methods": lc.PAYMENT_METHODS, "faqs": lc.FAQS})
 

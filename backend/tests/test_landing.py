@@ -17,10 +17,11 @@ class LandingPageTests(CouncilTestCase):
         r = self.c.get("/")
         for text in ("About the council", "Vision", "Mission", "Core values", "Mandate", "Departments and committees", "Technical Services",
                      "Permits and licences – requirements", "Fees and timelines", "Ways to pay", "Help centre", "office hours",
-                     "Verify a council document", "Checheche Growth Point", "Rates due 31 January", 'action="/portal/login/"',
+                     "Verify a council document", "Checheche Growth Point", "Rates due 31 January", 'href="/portal/login/"',
                      "Create an account", 'href="/portal/register/"'):
             self.assertContains(r, text)
         self.assertNotContains(r, "Withdrawn notice")
+        self.assertNotContains(r, 'name="password"')
 
     def test_log_in_from_the_landing_page(self):
         self.c.get("/")

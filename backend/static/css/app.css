@@ -343,7 +343,7 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 .lp-nav { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; padding: 8px 0 14px; border-bottom: 1px solid var(--hairline-color); margin-bottom: 18px; }
 .lp-nav a { color: var(--crdc-green-dark); font-weight: 600; font-size: 0.9rem; text-decoration: none; }
 .lp-nav a:hover { color: var(--crdc-green); text-decoration: underline; }
-.lp-hero { display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: center; padding: 32px; border-radius: 10px; color: #fff;
+.lp-hero { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 420px; padding: 40px; border-radius: 10px; color: #fff;
     background: linear-gradient(135deg, var(--crdc-green-dark) 0%, var(--crdc-green) 70%, #2f8f4a 100%); border-bottom: 5px solid var(--crdc-gold); }
 #content .lp-hero h1 { color: #fff !important; font-size: 2.1rem !important; font-weight: 700 !important; margin: 10px 0 6px; }
 .lp-btn-green { background: var(--crdc-green); color: #fff !important; border: 0; }
@@ -352,9 +352,6 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 .lp-vision { font-style: italic; color: var(--crdc-gold) !important; font-weight: 600; }
 .lp-logo { width: 72px; height: 72px; object-fit: contain; background: #fff; border-radius: 50%; padding: 6px; }
 .lp-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.lp-login { color: var(--body-fg); border: 0; }
-.lp-login-title { font-size: 1.15rem; font-weight: 700; color: var(--crdc-green-dark); margin-bottom: 12px; }
-.lp-hero .lp-login p { color: var(--body-quiet-color); font-size: 0.875rem; }
 .lp-btn { display: inline-block; padding: 10px 22px; border-radius: 6px; font-weight: 700; text-align: center; text-decoration: none !important; border: 2px solid transparent; }
 .lp-btn-gold { background: var(--crdc-gold); color: #1d2a12 !important; }
 .lp-btn-gold:hover { background: #e0b020; }
@@ -389,5 +386,12 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 @media (max-width: 900px) {
     .lp-hero { grid-template-columns: 1fr; padding: 22px; }
     #content .lp-hero h1 { font-size: 1.5rem !important; }
-    .lp-hero-text .lp-cta { display: none; }
 }
+
+.lp-hero > .lp-hero-text { position: relative; z-index: 2; max-width: 720px; }
+.lp-slide { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.5s ease; z-index: 0; }
+.lp-slide.on { opacity: 1; }
+.lp-hero.has-photos::after { content: ""; position: absolute; inset: 0; z-index: 1;
+    background: linear-gradient(90deg, rgba(16,70,34,.92) 0%, rgba(21,92,43,.75) 45%, rgba(21,92,43,.25) 100%); }
+.lp-band.has-photo { position: relative; margin-top: 26px; padding: 28px; border-radius: 10px; background: linear-gradient(rgba(255,255,255,.86), rgba(255,255,255,.86)), var(--band-img) center / cover fixed; }
+@media (max-width: 900px) { .lp-hero { min-height: 0; padding: 26px 22px; } .lp-hero.has-photos::after { background: rgba(16,70,34,.82); } }
