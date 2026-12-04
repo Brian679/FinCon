@@ -436,14 +436,6 @@ def permit_public(request, token):
     return render(request, "social/permit_a4.html", services.permit_context(permit, request))
 
 
-def permit_verify(request):
-    """Public check that a permit is genuine and current (number only; no personal details)."""
-    number = "".join(request.GET.get("number", "").split())[:40]
-    permit = ResourcePermit.objects.alive().filter(reference__iexact=number, status__in=PRINTABLE).first() if number else None
-    return render(request, "social/permit_verify.html", {"title": "Permit verification", "number": number, "p": permit,
-                                                         "status_word": services.permit_status_word(permit) if permit else ""})
-
-
 @cap_required("permits.monitor", "permits.manage")
 def permit_checks(request):
     """Natural resources monitors: verify a permit number, check vehicles in and out and tick loads collected."""

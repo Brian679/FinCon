@@ -7,5 +7,5 @@
 <tr><td>Account</td><td class="text-end">{{ r.account.account_number }}</td></tr><tr><td>Received from</td><td class="text-end">{{ r.payer_name }}</td></tr>
 <tr><td>For</td><td class="text-end">{{ r.revenue_head.name }}</td></tr><tr class="fw-bold"><td>AMOUNT</td><td class="text-end">{{ r.currency }} {{ r.amount|floatformat:2 }}</td></tr>
 <tr><td>Method</td><td class="text-end">{{ r.get_method_display }} {{ r.reference }}</td></tr><tr><td>Balance after payment</td><td class="text-end">USD {{ r.account.balance|floatformat:2 }}</td></tr></table>
-</div></div><div class="text-center mt-3 no-print"><button class="btn btn-primary" onclick="window.print()">Print / save PDF</button></div>
+<div class="text-center small mt-2 text-muted">Verify this receipt at {{ request.scheme }}://{{ request.get_host }}{% url 'receipt_verify' %}?number={{ r.number }}</div></div></div><div class="text-center mt-3 no-print"><button class="btn btn-primary" onclick="window.print()">Print / save PDF</button></div>
 {% endblock %}

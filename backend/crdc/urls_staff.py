@@ -16,9 +16,11 @@ urlpatterns = [
     path("staff/", include("payroll.urls")),
     path("staff/", include("departments.urls")),
     path("api/v1/", include("api.urls")),
-    path("verify/permit/", __import__("social.views", fromlist=["permit_verify"]).permit_verify, name="permit_verify"),
-    path("verify/licence/", __import__("finance.views", fromlist=["licence_verify"]).licence_verify, name="licence_verify"),
-    path("verify/letter/", __import__("finance.views", fromlist=["letter_verify"]).letter_verify, name="letter_verify"),
+    path("verify/", __import__("core.verify", fromlist=["verify"]).verify, name="verify"),
+    path("verify/permit/", __import__("core.verify", fromlist=["x"]).permit_verify, name="permit_verify"),
+    path("verify/licence/", __import__("core.verify", fromlist=["x"]).licence_verify, name="licence_verify"),
+    path("verify/letter/", __import__("core.verify", fromlist=["x"]).letter_verify, name="letter_verify"),
+    path("verify/receipt/", __import__("core.verify", fromlist=["x"]).receipt_verify, name="receipt_verify"),
 ]
 
 handler403 = "core.views.permission_denied"

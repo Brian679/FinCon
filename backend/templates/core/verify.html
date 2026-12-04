@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Verify a document{% endblock %}
+{% block nav_breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="vf">
+  <h1>Verify a council document</h1>
+  <p class="vf-lead">Check that a permit, licence, letter or receipt was issued by {{ COUNCIL.NAME }}.</p>
+  <nav class="vf-tabs" aria-label="Document type">
+    {% for k, label, ph in kinds %}<a href="?type={{ k }}" class="{% if k == kind %}on{% endif %}"{% if k == kind %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  <form method="get" action="{% url 'verify' %}" class="vf-form">
+    <input type="hidden" name="type" value="{{ kind }}">
+    <label class="visually-hidden" for="vf-number">{{ placeholder }}</label>
+    <input id="vf-number" name="number" value="{{ number }}" placeholder="{{ placeholder }}" autocomplete="off" autocapitalize="characters" required>
+    <button type="submit">Verify</button>
+  </form>
+
+  {% if number %}
+    {% if result %}
+    <div class="vf-result {% if result.valid %}ok{% else %}bad{% endif %}">
+      <div class="vf-banner">
+        <span class="vf-icon" aria-hidden="true">{% if result.valid %}&#10003;{% else %}&#10005;{% endif %}</span>
+        <div><div class="vf-status">{{ result.status }}</div><div class="vf-sub">{{ result.title }} · {{ result.number }}</div></div>
+      </div>
+      <table class="vf-table">{% for k, v in result.rows %}<tr><th scope="row">{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>
+      <p class="vf-foot">Checked on {% now "d F Y, H:i" %}</p>
+    </div>
+    {% else %}
+    <div class="vf-result bad">
+      <div class="vf-banner"><span class="vf-icon" aria-hidden="true">&#10005;</span>
+        <div><div class="vf-status">NOT FOUND</div><div class="vf-sub">No {{ kind_label|lower }} numbered “{{ number }}” has been issued by the council.</div></div></div>
+      <p class="vf-foot">Check the number on the document and try again. If it is still not found, the document is not genuine.</p>
+    </div>
+    {% endif %}
+  {% endif %}
+  <p class="vf-back"><a href="/">← Back to home</a></p>
+</div>
+{% endblock %}

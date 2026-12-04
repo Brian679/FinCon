@@ -1,5 +1,6 @@
 """Public information shown on the residents' website landing page (mirrors the council's own website)."""
 from django.conf import settings
+from django.utils.safestring import mark_safe
 
 IMAGE_DIR = "img/landing"
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
@@ -13,17 +14,33 @@ def landing_images():
     band = next((f"{IMAGE_DIR}/{f}" for f in files if f.lower().startswith("band")), None)
     return {"hero_images": hero, "band_image": band or (hero[1] if len(hero) > 1 else (hero[0] if hero else None))}
 
+# Line icons (24×24, stroke) – crisp on every phone, unlike emoji
+ICONS = {
+    "pay": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+    "home": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    "doc": '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    "plan": '<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>',
+    "permit": '<path d="M3 17h2l2-6h10l2 6h2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M8 11l1-4h6l1 4"/>',
+    "check": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    "fault": '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+    "talk": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+    "stand": '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+}
+
+QUICK_LINKS = [
+    ("pay", "Pay bills", "Rates, levies, leases and licences", "portal:bills"),
+    ("permit", "Apply for a permit", "Sand, gravel, firewood and more", "portal:permits"),
+    ("check", "Verify a document", "Permits, licences, letters, receipts", "verify"),
+    ("fault", "Report a problem", "Water, roads, refuse, lights", "portal:requests"),
+]
+
 SERVICES = [
-    ("💳", "Pay bills", "Rates, levies, lease rentals and licence fees by EcoCash, OneMoney, InnBucks or card."),
-    ("🏠", "My properties", "Link your stand or farm with its property code and see its balance and statements."),
-    ("🧾", "Statements and receipts", "Every bill and payment on your account, with printable receipts."),
-    ("📐", "Building plans", "Submit building plans for appraisal and follow their progress."),
-    ("📍", "Stand applications", "Apply for a residential, commercial or institutional stand."),
-    ("⛏️", "Natural resources permits", "Sand, gravel, clay, firewood, thatch and timber permits, issued once paid."),
-    ("🪪", "Licences and fines", "Your business licences, expiry dates and any fines."),
-    ("📄", "Proof of residence", "Request a proof of residence letter that can be verified online."),
-    ("🛠️", "Report a problem", "Water, roads, refuse, street lights and other service faults."),
-    ("💬", "Feedback", "Complaints, compliments and suggestions to the council."),
+    ("home", "My properties", "Balances and statements for every stand or farm you hold."),
+    ("doc", "Statements and receipts", "Every bill and payment, with printable receipts."),
+    ("stand", "Stand applications", "Apply for a residential, commercial or institutional stand."),
+    ("plan", "Building plans", "Submit plans for appraisal and follow their progress."),
+    ("doc", "Proof of residence", "Request a letter that can be verified online."),
+    ("talk", "Feedback", "Complaints, compliments and suggestions to the council."),
 ]
 
 DEPARTMENTS = [
@@ -36,38 +53,24 @@ DEPARTMENTS = [
     ("Legal Services", "By-laws, contracts, leases, enforcement and the council's legal matters."),
 ]
 
-REQUIREMENTS = [
-    ("Building plan approval", ["Building plans drawn to scale (site plan, floor plan, elevations and sections)",
-                                "Proof of ownership or lease of the stand", "National ID of the owner",
-                                "Plan appraisal fee"]),
-    ("Business licence", ["National ID or company registration documents", "Address and description of the premises",
-                          "Health certificate for food premises", "Zoning compliance for home-based businesses",
-                          "Licence fee according to the tariff"]),
-    ("Food vendor permit", ["National ID", "Medical (food handler's) certificate", "Approved trading site",
-                            "Compliance with health and safety standards", "Permit fee"]),
-    ("Natural resources permit", ["Resource, site and quantity", "Collection date, vehicle registration and driver",
-                                  "EMA / Mines / Forestry Commission approval where required", "Permit fee, paid before collection"]),
-]
-
-PAYMENT_METHODS = ["Online through your account (EcoCash, OneMoney, InnBucks, card)", "EcoCash and OneMoney", "Card / swipe at council offices",
-                   "Cash at council offices", "ZIPIT and bank transfer", "Paynow"]
-
 FAQS = [
     ("What are the council's office hours?", "Monday to Friday, 08:00 to 17:00. The offices are closed on weekends and public holidays."),
-    ("Where are the council offices?", "The head office is at 858 E.D. Mnangagwa Street, Chipinge. There is a sub-office at Checheche Growth Point."),
-    ("How do I create an online account?", ("Select Create an account, enter your name, mobile number and a password. "
-                                           "You can then link your property using the 12-digit property code on your bill.")),
-    ("Where do I find my property code?", "The property code is printed on your bill and statement. The council office can also provide it."),
-    ("How can I pay my rates, levies or licence fees?", ("Online through your account, by EcoCash, OneMoney, InnBucks, card, ZIPIT, "
-                                                        "bank transfer or Paynow, or at any council office.")),
-    ("How do I apply for a building permit?", ("Submit your building plans online under Building plans or at the council offices. "
-                                              "Technical Services appraises the plans and inspects the building at each stage.")),
-    ("How do I obtain a business licence?", ("Apply at the council offices with the required documents. Once issued, the licence and its "
-                                            "renewal bills appear in your account.")),
-    ("How do I apply for a residential stand?", "Apply online under Stand applications. You are notified when a stand is allocated."),
-    ("What do I need to set up a food stall?", ("A food vendor permit, a food handler's medical certificate, compliance with health and "
-                                               "safety standards and payment of the applicable fees.")),
-    ("How do I report a burst pipe, pothole or uncollected refuse?", "Log in and select Report a problem, or contact the nearest council office."),
-    ("How do I get proof of residence?", "Request it online under Letters & certificates. Each letter carries a number that can be verified on this website."),
-    ("How do I check that a permit, licence or letter is genuine?", "Enter its number under Verify a council document on this page."),
+    ("How can I pay my rates, levies or licence fees?", "Online through your account by EcoCash, OneMoney, InnBucks or card, "
+                                                        "or at any council office by cash, swipe, ZIPIT or bank transfer."),
+    ("Where do I find my property code?", "The 12-digit property code is printed on your bill and statement. The council office can also provide it."),
+    ("How do I apply for a building permit?", "Submit your building plans online under Building plans or at the council offices. "
+                                              "Technical Services appraises the plans and inspects the building at each stage."),
+    ("How do I obtain a business licence?", "Apply at the council offices with your ID or company documents, premises details and, for food "
+                                            "premises, a health certificate. Licence bills then appear in your account."),
+    ("How do I check that a document is genuine?", "Open Verify a document, choose the document type and enter the number printed on it."),
 ]
+
+
+def icon(name):
+    return mark_safe(f'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" '
+                     f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[name]}</svg>')
+
+
+def context():
+    return {"quick_links": [(icon(i), t, d, u) for i, t, d, u in QUICK_LINKS], "services": [(icon(i), t, d) for i, t, d in SERVICES],
+            "departments": DEPARTMENTS, "faqs": FAQS, **landing_images()}

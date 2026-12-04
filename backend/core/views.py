@@ -21,11 +21,9 @@ def landing(request):
 
     today = timezone.localdate()
     notices = PublicNotice.objects.alive().filter(is_published=True, publish_from__lte=today) \
-        .filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))[:6]
+        .filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))[:3]
     return render(request, "core/landing.html", {"standards": ServiceStandard.objects.all(), "notices": notices,
-                                                 "title": "Home", **lc.landing_images(), "services": lc.SERVICES,
-                                                 "departments": lc.DEPARTMENTS, "requirements": lc.REQUIREMENTS,
-                                                 "payment_methods": lc.PAYMENT_METHODS, "faqs": lc.FAQS})
+                                                 "title": "Home", **lc.context()})
 
 
 def charter(request):

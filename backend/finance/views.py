@@ -468,25 +468,6 @@ def licence_public(request, token):
     return render(request, "finance/licence_a4.html", services.licence_context(lic, request))
 
 
-def licence_verify(request):
-    """Public check that a licence displayed at a shop is genuine and current (number only; no personal details)."""
-    from django.utils import timezone as tz
-
-    number = request.GET.get("number", "").strip()[:40]
-    lic = Licence.objects.alive().filter(number__iexact=number, status__in=[Licence.Status.ISSUED, Licence.Status.EXPIRED]).first() if number else None
-    valid = bool(lic and lic.status == Licence.Status.ISSUED and lic.expiry_date and lic.expiry_date >= tz.localdate())
-    return render(request, "finance/licence_verify.html", {"title": "Licence verification", "number": number, "lic": lic, "valid": valid,
-                                                            "status_word": "EXPIRED" if lic and not valid else ""})
-
-
-def letter_verify(request):
-    """Public check that a proof of residence or other council letter is genuine and still valid."""
-    number = request.GET.get("number", "").strip()[:40]
-    c, valid = services.verify_letter(number)
-    title = services.LETTER_TITLES[c.kind][0] if c else ""
-    return render(request, "finance/letter_verify.html", {"title": "Letter verification", "number": number, "c": c, "valid": valid, "kind": title})
-
-
 # ----------------------------------------------------------------- suppliers
 class SupplierList(GenericListView):
     model = Supplier

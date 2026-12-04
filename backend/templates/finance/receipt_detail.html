@@ -20,6 +20,7 @@
     <tr><td>Cashier</td><td class="text-end">{% if r.received_by %}{{ r.received_by.get_full_name|default:r.received_by.username }}{% else %}{{ r.get_channel_display }}{% endif %}</td></tr>
   </table>
   <div class="text-center small mt-2">Thank you for paying promptly.<br><em>Proactive · Integrity · Teamwork · Transparency · Accountability</em></div>
+  <div class="text-center small mt-2 text-muted">Verify this receipt at {{ request.scheme }}://{{ request.get_host }}{% url 'receipt_verify' %}?number={{ r.number }}</div>
 </div></div></div>
 <div class="col-lg-6 no-print">
   {% if r.status == 'VALID' and 'receipt.void_request' in user.capabilities or r.status == 'VALID' and 'receipt.void_approve' in user.capabilities %}
