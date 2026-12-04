@@ -169,7 +169,7 @@ class StandApplicationTests(_Base):
         # the website form offers every area, with how many stands each has
         form = self.web("resident").get("/portal/stands/new/")
         self.assertContains(form, "Any area")
-        self.assertContains(form, "none yet (waiting list)")
+        self.assertContains(form, "none available")
 
     def test_stand_number_at_half_the_price(self):
         u = self.new_client("buyer")
