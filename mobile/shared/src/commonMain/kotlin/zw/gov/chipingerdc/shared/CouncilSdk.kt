@@ -93,6 +93,16 @@ class CouncilSdk(driverFactory: DatabaseDriverFactory, val app: AppKind, default
         return opId
     }
 
+    /**
+     * Delete a record (the server applies the council's rules; if it refuses, the record comes back at the next sync and
+     * the reason shows with the other refused changes). The record disappears from lists at once.
+     */
+    fun deleteRecord(entity: String, id: String, summary: String): String {
+        val current = store.raw(entity, id) ?: buildJsonObject { put("id", id) }
+        val gone = JsonObject(current + ("is_deleted" to kotlinx.serialization.json.JsonPrimitive(true)))
+        return enqueue("record.delete", summary, entity, id, gone) { put("entity", entity); put("id", id) }
+    }
+
     /** Mark an existing record as having a queued change, with a note shown in the UI. */
     fun markPending(entity: String, id: String, note: String, changes: Map<String, String> = emptyMap()) {
         val current = store.raw(entity, id) ?: return

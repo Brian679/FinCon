@@ -184,6 +184,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
     val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
     val me = ctx.me
     AppScreen("Letter", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.CORRESPONDENCE, id)
         val c = cc ?: return@AppScreen Empty("Record not found.")
         val canRoute = c.localNote == null && c.status in OPEN_LETTER &&
             (c.addressedTo == me.id || c.assignedTo == me.id || me.can("correspondence.manage") || me.isCeo || (me.isHead && c.department == me.department))
@@ -290,6 +291,9 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                             ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Processing")
                             ctx.sdk.enqueue("phone_message.done", "Phone message ${m.callerName}", Entities.PHONE_MESSAGES, m.id) { put("id", m.id); put("note", "Called back") }
                         })
+                    if (m.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("message from ${m.callerName}") {
+                        ctx.sdk.deleteRecord(Entities.PHONE_MESSAGES, m.id, "Delete phone message ${m.callerName}")
+                    }
                 }
             }
         }

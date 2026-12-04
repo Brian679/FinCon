@@ -319,7 +319,7 @@ class Farm(SyncModel):
             self.ward = self.ward or self.scheme.ward
         place = self.location or "Farms"
         if self.property_id is None:
-            existing = Property.objects.filter(location=place, stand_number=self.farm_number).first()
+            existing = Property.objects.filter(location=place, stand_number=self.farm_number, is_deleted=False).first()
             self.property = existing or Property.objects.create(
                 account=self.owner, location=place, stand_number=self.farm_number, ward=self.ward, land_use=Property.LandUse.AGRICULTURAL,
                 hectares=self.hectares, business_name="", area_id=self.scheme_id, created_by=self.created_by)

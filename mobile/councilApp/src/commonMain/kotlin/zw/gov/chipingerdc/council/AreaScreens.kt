@@ -178,6 +178,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
         else -> rows
     }
     AppScreen(area?.name ?: "Business centre", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.TRADING_AREAS, areaId)
         ListScreen {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,6 +269,7 @@ fun ClaimsScreen(ctx: Ctx) {
 fun ClaimDetailScreen(ctx: Ctx, id: String) {
     val c by ctx.sdk.observeOne(Entities.CLAIMS, id, AccountClaim.serializer()).collectAsState(initial = null)
     AppScreen("Stand claim", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.CLAIMS, id)
         val cl = c ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(cl.reference) {

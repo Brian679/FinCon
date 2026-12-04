@@ -398,7 +398,7 @@ class FundsList(GenericListView):
 def fund_form(request, pk=None):
     req = None
     if pk:
-        req = get_object_or_404(FundsRequest, pk=pk, requested_by=request.user, status__in=[FundsRequest.Status.DRAFT, FundsRequest.Status.RETURNED])
+        req = get_object_or_404(FundsRequest.objects.alive(), pk=pk, requested_by=request.user, status__in=[FundsRequest.Status.DRAFT, FundsRequest.Status.RETURNED])
     form = forms.FundsRequestForm(request.POST or None, request.FILES or None, instance=req, user=request.user)
     formset = forms.LineFormSet(request.POST or None, instance=req or FundsRequest())
     if request.method == "POST" and form.is_valid() and formset.is_valid():

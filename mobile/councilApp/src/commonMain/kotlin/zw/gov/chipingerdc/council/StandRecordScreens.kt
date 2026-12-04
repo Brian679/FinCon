@@ -68,6 +68,7 @@ fun StandRecordScreen(ctx: Ctx, id: String) {
     val people by ctx.sdk.observe(Entities.STAND_BENEFICIARIES, StandBeneficiary.serializer()).collectAsState(initial = emptyList())
     val accounts by ctx.sdk.observe(Entities.ACCOUNTS, ClientAccount.serializer()).collectAsState(initial = emptyList())
     AppScreen("Stand", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.PROPERTIES, id)
         val p = prop ?: return@AppScreen Empty("Record not found.")
         val owner = accounts.firstOrNull { it.id == p.account }
         val mine = people.filter { it.property == p.id && it.isActive }.sortedBy { it.fullName }

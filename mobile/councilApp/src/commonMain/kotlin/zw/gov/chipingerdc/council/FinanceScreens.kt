@@ -236,6 +236,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
     val receipts by sdk.observe(Entities.RECEIPTS, Receipt.serializer()).collectAsState(initial = emptyList())
     val props by sdk.observe(Entities.PROPERTIES, Property.serializer()).collectAsState(initial = emptyList())
     AppScreen("Account", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.ACCOUNTS, id)
         val acc = a ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(acc.name) {
@@ -297,6 +298,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
     var notes by remember { mutableStateOf("") }
     var fee by remember { mutableStateOf("") }
     AppScreen("Licence", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.LICENCES, id)
         val lic = l ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${lic.licenceTypeLabel} – ${lic.number}") {

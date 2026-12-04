@@ -167,6 +167,9 @@ fun PermitsScreen(ctx: CCtx) {
                         }
                         "ACTIVE" -> InfoBox("Show permit number ${p.s("reference")} to the natural resources monitor at the site.", CrdcColors.Success)
                     }
+                    if (p.s("can_delete") == "true") zw.gov.chipingerdc.shared.ui.DeleteButton("permit application ${p.s("reference")}") {
+                        ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}")
+                    }
                     if (issued) SecondaryButton("Open / print permit (A4)", {
                         printError = null
                         scope.launch {

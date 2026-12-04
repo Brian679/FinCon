@@ -225,7 +225,7 @@ def property_type(request, pk):
 @cap_required("accounts.manage")
 @require_POST
 def property_add(request, pk):
-    account = get_object_or_404(ClientAccount, pk=pk)
+    account = get_object_or_404(ClientAccount.objects.alive(), pk=pk)
     form = forms.PropertyForm(request.POST)
     if form.is_valid():
         prop = form.save(commit=False)
@@ -247,7 +247,7 @@ def property_add(request, pk):
 @cap_required("billing.run")
 @require_POST
 def bill_add(request, pk):
-    account = get_object_or_404(ClientAccount, pk=pk)
+    account = get_object_or_404(ClientAccount.objects.alive(), pk=pk)
     form = forms.BillForm(request.POST)
     if form.is_valid():
         d = form.cleaned_data
@@ -260,7 +260,7 @@ def bill_add(request, pk):
 
 @cap_required("accounts.manage", "finance.view_all")
 def account_statement_csv(request, pk):
-    account = get_object_or_404(ClientAccount, pk=pk)
+    account = get_object_or_404(ClientAccount.objects.alive(), pk=pk)
     log_export(request, f"statement {account.account_number}")
     resp = HttpResponse(content_type="text/csv")
     resp["Content-Disposition"] = f'attachment; filename="statement-{account.account_number}.csv"'
@@ -430,7 +430,7 @@ class LicenceDetail(GenericDetailView):
 @cap_required("licence.inspect")
 @require_POST
 def licence_inspect(request, pk):
-    lic = get_object_or_404(Licence, pk=pk)
+    lic = get_object_or_404(Licence.objects.alive(), pk=pk)
     run_action(request, services.inspect_licence, lic, request.POST.get("decision") == "pass", request.POST.get("comment", ""), success="Inspection recorded.")
     return redirect("finance:licence", pk=pk)
 
@@ -438,7 +438,7 @@ def licence_inspect(request, pk):
 @cap_required("licence.approve")
 @require_POST
 def licence_decide(request, pk):
-    lic = get_object_or_404(Licence, pk=pk)
+    lic = get_object_or_404(Licence.objects.alive(), pk=pk)
     fee = request.POST.get("fee") or None
     run_action(request, services.decide_licence, lic, request.POST.get("decision") == "approve", request.POST.get("comment", ""),
                fee=Decimal(fee) if fee else None, success="Decision recorded.")
@@ -447,7 +447,7 @@ def licence_decide(request, pk):
 
 @cap_required("licence.view")
 def licence_certificate(request, pk):
-    lic = get_object_or_404(Licence, pk=pk, status=Licence.Status.ISSUED)
+    lic = get_object_or_404(Licence.objects.alive(), pk=pk, status=Licence.Status.ISSUED)
     log_export(request, f"licence certificate {lic.number}")
     return render(request, "finance/licence_a4.html", services.licence_context(lic, request))
 
@@ -528,7 +528,7 @@ class RequisitionList(GenericListView):
 
 @staff_required
 def requisition_form(request, pk=None):
-    req = get_object_or_404(Requisition, pk=pk, requested_by=request.user, status=Requisition.Status.DRAFT) if pk else None
+    req = get_object_or_404(Requisition.objects.alive(), pk=pk, requested_by=request.user, status=Requisition.Status.DRAFT) if pk else None
     form = forms.RequisitionForm(request.POST or None, instance=req, department=request.user.department)
     formset = forms.ItemFormSet(request.POST or None, instance=req or Requisition())
     if request.method == "POST" and form.is_valid() and formset.is_valid():
@@ -578,7 +578,7 @@ class RequisitionDetail(GenericDetailView):
 @staff_required
 @require_POST
 def requisition_action(request, pk):
-    req = get_object_or_404(Requisition, pk=pk)
+    req = get_object_or_404(Requisition.objects.alive(), pk=pk)
     action = request.POST.get("action")
     if action == "submit":
         run_action(request, services.submit_requisition, req, success="Submitted.")
@@ -1160,7 +1160,7 @@ class LeaseDetail(GenericDetailView):
 @cap_required("leases.manage")
 @require_POST
 def lease_status(request, pk):
-    lease = get_object_or_404(Lease, pk=pk)
+    lease = get_object_or_404(Lease.objects.alive(), pk=pk)
     new = request.POST.get("status")
     if new in (Lease.Status.TERMINATED, Lease.Status.EXPIRED):
         lease.status = new
@@ -1414,7 +1414,7 @@ def stand_detail(request, pk):
     prop = get_object_or_404(Property.objects.alive().select_related("account", "area"), pk=pk)
     if request.method == "POST":
         if request.POST.get("remove"):
-            b = get_object_or_404(StandBeneficiary, pk=request.POST["remove"], property=prop)
+            b = get_object_or_404(StandBeneficiary.objects.alive(), pk=request.POST["remove"], property=prop)
             run_action(request, services.remove_stand_beneficiary, b, success="Removed.")
         else:
             run_action(request, services.save_stand_beneficiary, prop, full_name=request.POST.get("full_name", ""),

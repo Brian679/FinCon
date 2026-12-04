@@ -70,6 +70,9 @@ fun CertificatesScreen(ctx: CCtx) {
                         }
                         "REJECTED" -> KeyValue("Reason", c.decisionNote)
                     }
+                    if (c.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("request ${c.reference}") {
+                        ctx.sdk.deleteRecord(Entities.CERTIFICATES, c.id, "Delete ${c.kindLabel} ${c.reference}")
+                    }
                 }
             }
         }

@@ -51,6 +51,7 @@ fun CertificatesToIssueScreen(ctx: Ctx) {
 fun CertificateDetailScreen(ctx: Ctx, id: String) {
     val cert by ctx.sdk.observeOne(Entities.CERTIFICATES, id, Certificate.serializer()).collectAsState(initial = null)
     AppScreen("Letter / certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.CERTIFICATES, id)
         val c = cert ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${c.reference} – ${c.kindLabel}") {

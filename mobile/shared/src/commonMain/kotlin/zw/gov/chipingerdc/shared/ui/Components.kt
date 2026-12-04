@@ -443,6 +443,15 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onCo
     )
 }
 
+/** A red "Delete" button that asks first. [what] names the item, e.g. "complaint CMP-2026-00012". */
+@Composable
+fun DeleteButton(what: String, label: String = "Delete", modifier: Modifier = Modifier.fillMaxWidth(), onDelete: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    AdminButton(label, { asking = true }, CrdcColors.Danger, true, false, modifier)
+    if (asking) ConfirmDialog("Delete $what?", "This cannot be undone. It disappears from your lists and the council's records show who deleted it.",
+        "Delete", onDelete) { asking = false }
+}
+
 /** Approve / reject panel (submit-row with a default and a delete-style button). */
 @Composable
 fun DecisionPanel(title: String, approveText: String = "Approve", rejectText: String = "Reject", onDecide: (approve: Boolean, comment: String) -> Unit) {

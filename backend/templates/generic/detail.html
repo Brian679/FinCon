@@ -1,10 +1,11 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load deletion %}
 {% block content %}
 <h1>{{ title }}{% if status_text %} &nbsp;<span class="badge text-bg-{{ status_badge }}">{{ status_text }}</span>{% endif %}</h1>
 <ul class="object-tools no-print">
   {% block header_buttons %}{% endblock %}
   {% if edit_url %}<li><a href="{{ edit_url }}" class="changelink">Change</a></li>{% endif %}
   <li><a href="javascript:window.print()">Print</a></li>
+  {% delete_url object list_url as del_url %}{% if del_url %}<li><a href="{{ del_url }}" class="deletelink text-danger">Delete</a></li>{% endif %}
 </ul>
 <div class="row g-4">
   <div class="col-xl-7">

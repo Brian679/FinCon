@@ -366,7 +366,7 @@ VIEWS = {k: _views(k) for k in SPECS}
 @cap_required("works.manage", "works.view", "works.assign")
 @require_POST
 def works_action(request, pk):
-    wo = get_object_or_404(WorkOrder, pk=pk)
+    wo = get_object_or_404(WorkOrder.objects.alive(), pk=pk)
     run_action(request, work_action, request.user, wo, request.POST.get("action"), assigned_to=request.POST.get("assigned_to"),
                notes=request.POST.get("notes", ""), materials=request.POST.get("materials", ""), labour_days=request.POST.get("labour_days") or None,
                cost=request.POST.get("cost") or None, success="Work order updated.")
@@ -376,7 +376,7 @@ def works_action(request, pk):
 @cap_required("records.manage")
 @require_POST
 def records_action(request, pk):
-    rf = get_object_or_404(RecordFile, pk=pk)
+    rf = get_object_or_404(RecordFile.objects.alive(), pk=pk)
     run_action(request, record_action, request.user, rf, request.POST.get("action"), borrower=request.POST.get("borrower"),
                due_back=request.POST.get("due_back") or None, success="Registry updated.")
     return redirect("registers:records", pk=pk)

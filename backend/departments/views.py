@@ -84,7 +84,7 @@ def leave_decide(request, pk):
 
     from . import leave
 
-    lv = get_object_or_404(LeaveRequest, pk=pk)
+    lv = get_object_or_404(LeaveRequest.objects.alive(), pk=pk)
     if request.POST.get("decision") == "cancel":
         run_action(request, leave.cancel, request.user, lv, success="Leave application cancelled.")
     else:
@@ -157,7 +157,7 @@ class StandDetail(GenericDetailView):
 def stand_action(request, pk):
     from core.crud import run_action
 
-    st = get_object_or_404(StandApplication, pk=pk)
+    st = get_object_or_404(StandApplication.objects.alive(), pk=pk)
     run_action(request, services.stand_action, request.user, st, request.POST.get("action"), stand=request.POST.get("stand", ""),
                note=request.POST.get("note", ""), price=request.POST.get("price") or None, success="Updated – the applicant has been notified.")
     return redirect("departments:stand", pk=pk)
@@ -247,7 +247,7 @@ class FindingDetail(GenericDetailView):
 @staff_required
 @require_POST
 def finding_action(request, pk):
-    f = get_object_or_404(AuditFinding, pk=pk)
+    f = get_object_or_404(AuditFinding.objects.alive(), pk=pk)
     u = request.user
     action = request.POST.get("action")
     if action == "respond":
@@ -363,7 +363,7 @@ class IncidentDetail(ActionDetail):
 @cap_required("incidents.manage")
 @require_POST
 def incident_action(request, pk):
-    inc = get_object_or_404(Incident, pk=pk)
+    inc = get_object_or_404(Incident.objects.alive(), pk=pk)
     run_action(request, services.update_incident, inc, status=request.POST.get("status") or None, response=request.POST.get("response", ""),
                households_affected=request.POST.get("households_affected") or None, success="Incident updated.")
     return redirect("departments:incident", pk=pk)
@@ -417,7 +417,7 @@ class ActivityDetail(ActionDetail):
 @staff_required
 @require_POST
 def activity_action(request, pk):
-    act = get_object_or_404(CommunityActivity, pk=pk)
+    act = get_object_or_404(CommunityActivity.objects.alive(), pk=pk)
     a = request.POST.get("action")
     if a == "report":
         run_action(request, services.report_activity, act, report=request.POST.get("report", ""), participants=request.POST.get("participants") or 0,
@@ -490,7 +490,7 @@ class PlanDetail(ActionDetail):
 @staff_required
 @require_POST
 def plan_action(request, pk):
-    plan = get_object_or_404(BuildingPlan, pk=pk)
+    plan = get_object_or_404(BuildingPlan.objects.alive(), pk=pk)
     run_action(request, services.plan_action, plan, request.POST.get("action"), request.POST.get("note", ""), success="Plan updated.")
     return redirect("departments:plan", pk=pk)
 
@@ -557,7 +557,7 @@ class AssetDetail(ActionDetail):
 @staff_required
 @require_POST
 def asset_action(request, pk):
-    a = get_object_or_404(Asset, pk=pk)
+    a = get_object_or_404(Asset.objects.alive(), pk=pk)
     run_action(request, services.report_asset_condition, a, condition=request.POST.get("condition"), note=request.POST.get("work_done", ""),
                work_done=request.POST.get("work_done", ""), cost=request.POST.get("cost") or 0, performed_by=request.POST.get("performed_by", ""),
                success="Asset updated.")
@@ -643,7 +643,7 @@ class MeetingDetail(ActionDetail):
 @cap_required("meetings.manage")
 @require_POST
 def resolution_add(request, pk):
-    meeting = get_object_or_404(CouncilMeeting, pk=pk)
+    meeting = get_object_or_404(CouncilMeeting.objects.alive(), pk=pk)
     form = forms.ResolutionForm(request.POST)
     if form.is_valid():
         r = form.save(commit=False)
@@ -698,7 +698,7 @@ class ResolutionDetail(ActionDetail):
 @staff_required
 @require_POST
 def resolution_action(request, pk):
-    r = get_object_or_404(Resolution, pk=pk)
+    r = get_object_or_404(Resolution.objects.alive(), pk=pk)
     run_action(request, services.update_resolution, r, status=request.POST.get("status"), note=request.POST.get("note", ""), success="Updated.")
     return redirect("departments:resolution", pk=pk)
 
@@ -752,7 +752,7 @@ class TicketDetail(ActionDetail):
 @staff_required
 @require_POST
 def ticket_action(request, pk):
-    t = get_object_or_404(ICTTicket, pk=pk)
+    t = get_object_or_404(ICTTicket.objects.alive(), pk=pk)
     run_action(request, services.ticket_action, t, request.POST.get("action"), request.POST.get("note", ""), success="Ticket updated.")
     return redirect("departments:ticket", pk=pk)
 
@@ -874,7 +874,7 @@ def department_overview(request):
 def plan_file(request, pk):
     from django.http import FileResponse, Http404
 
-    plan = get_object_or_404(BuildingPlan, pk=pk)
+    plan = get_object_or_404(BuildingPlan.objects.alive(), pk=pk)
     if not plan.drawing:
         raise Http404
     return FileResponse(plan.drawing.open("rb"), as_attachment=False, filename=plan.drawing.name.rsplit("/", 1)[-1])

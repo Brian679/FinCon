@@ -176,6 +176,7 @@ fun PayslipDetailScreen(ctx: Ctx, id: String) {
     val ps by ctx.sdk.observeOne(Entities.PAYSLIPS, id, Payslip.serializer()).collectAsState(initial = null)
     val banks by ctx.sdk.observe(Entities.BANK_ACCOUNTS, BankAccount.serializer()).collectAsState(initial = emptyList())
     AppScreen("Payslip", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.PAYSLIPS, id)
         val s = ps ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${s.reference} · ${s.period}") {

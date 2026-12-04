@@ -19,7 +19,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
-from core.models import Notification, ServiceStandard
+from core import deletion
+from core.models import Notification, ServiceStandard, SyncModel
 from departments.models import AuditFinding, LeaveRequest, Project, StandApplication
 from finance import services as fin
 from finance.models import (
@@ -289,6 +290,12 @@ def pull(user, cursors: dict, limit=PAGE):
         has_more = len(rows) > limit
         rows = rows[:limit]
         items = serializer(rows, many=True).data
+        if rows and issubclass(qs.model, SyncModel):
+            # the apps show Delete only where the council's rules allow it (core/deletion.py)
+            label = qs.model._meta.label
+            if label not in deletion.NEVER and (label in deletion.RULES or label in deletion.MANAGE):
+                for obj, item in zip(rows, items):
+                    item["can_delete"] = deletion.may_offer(user, obj)
         new_cursor = (rows[-1].updated_at.isoformat() if has_updated else None) if rows else (cursors or {}).get(name)
         out[name] = {"items": items, "cursor": new_cursor, "has_more": has_more}
     return {"server_time": timezone.now().isoformat(), "entities": out}
@@ -988,6 +995,7 @@ def op_record_action(user, p):
 
 
 STAFF_OPS = {
+    "record.delete": lambda user, p: op_record_delete(user, p),
     "stand_beneficiary.save": lambda user, p: op_stand_beneficiary_save(user, p),
     "stand_beneficiary.remove": lambda user, p: op_stand_beneficiary_remove(user, p),
     "certificate.action": lambda user, p: op_certificate_action(user, p),
@@ -1113,6 +1121,7 @@ def op_certificate_action(user, p):
 
 
 CLIENT_OPS = {
+    "record.delete": lambda user, p: op_record_delete(user, p),
     "stand_beneficiary.save": op_stand_beneficiary_save,
     "stand_beneficiary.remove": op_stand_beneficiary_remove,
     "certificate.request": op_certificate_request,
@@ -1125,6 +1134,32 @@ CLIENT_OPS = {
     "stand.create": op_stand_create,
     "notification.read": op_notification_read,
 }
+
+
+def op_record_delete(user, p):
+    """Delete any record the user may delete (same rules as the websites). ``entity`` is the app's list name."""
+    if p.get("entity") == "plan_files":                     # one file of a building plan (the plan re-syncs without it)
+        from departments.models import PlanFile
+
+        f = PlanFile.objects.filter(pk=p.get("id")).select_related("plan").first()
+        if f is None:
+            raise ValidationError("It has already been deleted.")
+        if not f.is_deleted:
+            deletion.delete(user, f)
+        f.plan.refresh_from_db()
+        return "building_plans", s.BuildingPlanSerializer(f.plan).data
+    ents = entities_for(user)
+    if p.get("entity") not in ents:
+        raise ValidationError("This cannot be deleted.")
+    model = ents[p["entity"]][0].model
+    serializer = ents[p["entity"]][1]
+    obj = model.objects.filter(pk=p.get("id")).first() if p.get("id") else None
+    if obj is None:
+        raise ValidationError("It has already been deleted.")
+    if not obj.is_deleted:
+        deletion.delete(user, obj)
+        obj.refresh_from_db()
+    return p["entity"], serializer(obj).data
 
 
 def push(user, operations, device_id=""):

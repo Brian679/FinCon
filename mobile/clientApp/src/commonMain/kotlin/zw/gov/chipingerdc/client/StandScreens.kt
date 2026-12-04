@@ -87,8 +87,11 @@ fun MyStandsScreen(ctx: CCtx) {
             item { Text("My registration requests", fontSize = 13.sp, color = CrdcColors.Muted) }
             if (claims.isEmpty()) item { Empty("No requests.") }
             items(claims, key = { it.id }) { c ->
-                RowCard("Stand ${c.standNumber} · ${c.areaName.ifBlank { c.location }}", "${c.reference} · ${c.businessName}\n${c.decisionNote}", null,
-                    c.statusLabel, c.status, c.localNote)
+                androidx.compose.foundation.layout.Column {
+                    RowCard("Stand ${c.standNumber} · ${c.areaName.ifBlank { c.location }}", "${c.reference} · ${c.businessName}\n${c.decisionNote}", null,
+                        c.statusLabel, c.status, c.localNote)
+                    if (c.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("request ${c.reference}") { sdk.deleteRecord(Entities.CLAIMS, c.id, "Delete request ${c.reference}") }
+                }
             }
         }
     }

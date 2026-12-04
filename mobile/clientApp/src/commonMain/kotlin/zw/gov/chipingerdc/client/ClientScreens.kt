@@ -294,6 +294,9 @@ fun LicencesScreen(ctx: CCtx) {
                         if (feeOwed && l.bill != null) PrimaryButton("Pay licence fee USD ${money(l.fee)}", onClick = { l.bill?.let { ctx.go(CScreen.PayBills(listOf(it))) } })
                         else if (total > 0) PrimaryButton("Pay what is owing USD ${money(total.toString())}", onClick = { ctx.go(CScreen.Accounts) })
                     }
+                    if (l.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("licence application ${l.number}") {
+                        ctx.sdk.deleteRecord(Entities.LICENCES, l.id, "Delete licence application ${l.number}")
+                    }
                 }
             }
         }
@@ -360,7 +363,10 @@ fun ProblemsScreen(ctx: CCtx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("Nothing reported yet.") }
             items(list.matching(listQuery), key = { it.id }) { s ->
-                RowCard(s.categoryLabel, "${s.reference} · ${s.location}\n${s.resolution}", null, s.statusLabel, s.status, s.localNote)
+                androidx.compose.foundation.layout.Column {
+                    RowCard(s.categoryLabel, "${s.reference} · ${s.location}\n${s.resolution}", null, s.statusLabel, s.status, s.localNote)
+                    if (s.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("report ${s.reference}") { ctx.sdk.deleteRecord(Entities.SERVICE_REQUESTS, s.id, "Delete report ${s.reference}") }
+                }
             }
         }
     }
@@ -411,8 +417,13 @@ fun NotificationsScreen(ctx: CCtx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { n ->
-                RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
-                    if (!n.isRead) ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
+                androidx.compose.foundation.layout.Column {
+                    RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
+                        if (!n.isRead) ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
+                    }
+                    zw.gov.chipingerdc.shared.ui.DeleteButton("this notification", "Delete", androidx.compose.ui.Modifier) {
+                        ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification")
+                    }
                 }
             }
         }

@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load deletion %}
 {% block content %}
-<h1 class="h4">{{ sr.reference }} – {{ sr.get_category_display }} <span class="badge text-bg-secondary">{{ sr.get_status_display }}</span>{% if sr.is_overdue %} <span class="badge text-bg-danger">Past charter deadline</span>{% endif %}</h1>
+<h1 class="h4">{{ sr.reference }} – {{ sr.get_category_display }} <span class="badge text-bg-secondary">{{ sr.get_status_display }}</span>{% if sr.is_overdue %} <span class="badge text-bg-danger">Past charter deadline</span>{% endif %} {% delete_button sr "/staff/requests/" %}</h1>
 <div class="row g-3"><div class="col-lg-7"><div class="card shadow-sm"><div class="card-body">
 <dl class="row mb-0">
 <dt class="col-sm-4 fw-normal text-muted">Location</dt><dd class="col-sm-8">{{ sr.location }}{% if sr.ward %} · Ward {{ sr.ward }}{% endif %}{% if sr.latitude %} · <a href="https://www.openstreetmap.org/?mlat={{ sr.latitude }}&mlon={{ sr.longitude }}#map=17/{{ sr.latitude }}/{{ sr.longitude }}" target="_blank" rel="noopener">map</a>{% endif %}</dd>

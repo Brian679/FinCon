@@ -184,10 +184,15 @@ fun NotificationsScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { n ->
-                RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
-                    if (!n.isRead) {
-                        ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "Processing", mapOf())
-                        ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
+                androidx.compose.foundation.layout.Column {
+                    RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
+                        if (!n.isRead) {
+                            ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "Processing", mapOf())
+                            ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
+                        }
+                    }
+                    zw.gov.chipingerdc.shared.ui.DeleteButton("this notification", "Delete", androidx.compose.ui.Modifier) {
+                        ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification")
                     }
                 }
             }
@@ -257,6 +262,7 @@ fun CharterScreen(ctx: Ctx) {
 fun LeaveDetailScreen(ctx: Ctx, id: String) {
     val l by ctx.sdk.observeOne(Entities.LEAVE, id, LeaveRequest.serializer()).collectAsState(initial = null)
     AppScreen("Leave application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.LEAVE, id)
         val lv = l ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${lv.employeeName.ifBlank { ctx.me.fullName }} – ${lv.leaveTypeLabel}") {

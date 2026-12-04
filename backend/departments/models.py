@@ -1149,7 +1149,7 @@ class FuelIssue(SyncModel):
 
     @property
     def km_per_litre(self):
-        prev = FuelIssue.objects.filter(vehicle_id=self.vehicle_id, odometer__lt=self.odometer).order_by("-odometer").first()
+        prev = FuelIssue.objects.filter(vehicle_id=self.vehicle_id, odometer__lt=self.odometer, is_deleted=False).order_by("-odometer").first()
         if prev is None or not self.litres:
             return None
         return round((self.odometer - prev.odometer) / float(self.litres), 1)
@@ -1189,7 +1189,7 @@ class SupplierQuotation(SyncModel):
             self.supplier_name = self.supplier.name
         super().save(*args, **kwargs)
         if self.selected:   # only one selected quotation per purchase
-            others = SupplierQuotation.objects.filter(requisition_id=self.requisition_id, funds_request_id=self.funds_request_id, selected=True)
+            others = SupplierQuotation.objects.filter(requisition_id=self.requisition_id, funds_request_id=self.funds_request_id, selected=True, is_deleted=False)
             others.exclude(pk=self.pk).update(selected=False, updated_at=timezone.now())
 
 
@@ -1253,7 +1253,7 @@ class Applicant(SyncModel):
         if self.score is not None and self.score > 100:
             raise ValidationError({"score": "The score is a percentage (0–100)."})
         if self.status == self.Status.APPOINTED and self.vacancy_id:
-            taken = Applicant.objects.filter(vacancy_id=self.vacancy_id, status=self.Status.APPOINTED).exclude(pk=self.pk).count()
+            taken = Applicant.objects.filter(vacancy_id=self.vacancy_id, status=self.Status.APPOINTED, is_deleted=False).exclude(pk=self.pk).count()
             if taken >= self.vacancy.positions:
                 raise ValidationError({"status": "All positions for this vacancy are already filled."})
 

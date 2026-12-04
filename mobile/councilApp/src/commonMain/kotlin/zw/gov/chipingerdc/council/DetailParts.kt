@@ -68,6 +68,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
     val me = ctx.me
     val rr by ctx.sdk.observeOne(Entities.FUNDS_REQUESTS, id, FundsRequest.serializer()).collectAsState(initial = null)
     AppScreen("Request for funds", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.FUNDS_REQUESTS, id)
         val r = rr ?: return@AppScreen Empty("Record not found.")
         val mine = r.requestedBy == me.id
         ScrollColumn {
@@ -176,6 +177,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
 fun RequisitionDetailScreen(ctx: Ctx, id: String) {
     val r by ctx.sdk.observeOne(Entities.REQUISITIONS, id, Requisition.serializer()).collectAsState(initial = null)
     AppScreen("Requisition", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.REQUISITIONS, id)
         val req = r ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(req.number) {

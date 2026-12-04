@@ -84,7 +84,7 @@ def run_payroll(user, year: int, month: int):
     made = 0
     first_day = date(int(year), int(month), 1)
     for p in SalaryProfile.objects.alive().filter(is_active=True, employee__is_active=True).select_related("employee"):
-        if Payslip.objects.filter(employee=p.employee, year=year, month=month).exists():
+        if Payslip.objects.filter(employee=p.employee, year=year, month=month, is_deleted=False).exists():
             continue
         r = apply_tax(p, on=first_day)      # the ZIMRA table in force for that month
         Payslip.objects.create(employee=p.employee, year=year, month=month, currency=p.currency, grade=p.grade, basic_salary=p.basic_salary,

@@ -157,7 +157,7 @@ class PaymentView(AuditActorMixin, APIView):
             except (ValidationError, PermissionDenied, RuntimeError) as exc:
                 return Response({"detail": " ".join(exc.messages) if hasattr(exc, "messages") else str(exc)}, status=400)
             return Response(s.OnlinePaymentSerializer(p).data, status=201)
-        account = get_object_or_404(ClientAccount, pk=request.data.get("account"))
+        account = get_object_or_404(ClientAccount.objects.alive(), pk=request.data.get("account"))
         bill = Bill.objects.filter(pk=request.data.get("bill"), account=account).first() if request.data.get("bill") else None
         head = RevenueHead.objects.filter(pk=request.data.get("revenue_head")).first() if request.data.get("revenue_head") else None
         try:
@@ -378,7 +378,7 @@ class PlanDrawingView(AuditActorMixin, APIView):
         from departments.models import BuildingPlan
         from departments.services import attach_plan_files
 
-        plan = get_object_or_404(BuildingPlan, pk=pk)
+        plan = get_object_or_404(BuildingPlan.objects.alive(), pk=pk)
         uploads = request.FILES.getlist("file") + request.FILES.getlist("files")
         if not uploads:
             return Response({"detail": "Choose the plan files."}, status=400)

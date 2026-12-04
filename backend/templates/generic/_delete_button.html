@@ -1,0 +1,1 @@
+{% if ok %}<form method="post" action="{{ action }}" class="d-inline" onsubmit="return confirm('Delete {{ obj|escapejs }}? This cannot be undone.');"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next }}"><button class="{{ css }}" type="submit">{{ label }}</button></form>{% endif %}

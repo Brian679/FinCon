@@ -291,6 +291,7 @@ fun MemoDetailScreen(ctx: Ctx, id: String) {
     val mm by ctx.sdk.observeOne(Entities.MEMOS, id, Memo.serializer()).collectAsState(initial = null)
     val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
     AppScreen("Memo", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.MEMOS, id)
         val m = mm ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${m.reference} – ${m.kindLabel}") {

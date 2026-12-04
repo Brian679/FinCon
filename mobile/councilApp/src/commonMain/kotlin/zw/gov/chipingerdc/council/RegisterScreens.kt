@@ -56,6 +56,7 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
     val st by ctx.sdk.observeOne(Entities.STANDS, id, StandApplication.serializer()).collectAsState(initial = null)
     val avail by ctx.sdk.observe(Entities.AVAILABLE_STANDS, zw.gov.chipingerdc.shared.model.AvailableStand.serializer()).collectAsState(initial = emptyList())
     AppScreen("Stand application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.STANDS, id)
         val s = st ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${s.reference} – ${s.applicantName}") {
@@ -148,6 +149,7 @@ fun NewIncidentScreen(ctx: Ctx) {
 fun IncidentDetailScreen(ctx: Ctx, id: String) {
     val inc by ctx.sdk.observeOne(Entities.INCIDENTS, id, Incident.serializer()).collectAsState(initial = null)
     AppScreen("Incident", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.INCIDENTS, id)
         val i = inc ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${i.reference} – ${i.title}") {
@@ -229,6 +231,7 @@ fun NewActivityScreen(ctx: Ctx) {
 fun ActivityDetailScreen(ctx: Ctx, id: String) {
     val act by ctx.sdk.observeOne(Entities.ACTIVITIES, id, CommunityActivity.serializer()).collectAsState(initial = null)
     AppScreen("Activity", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.ACTIVITIES, id)
         val a = act ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${a.reference} – ${a.title}") {
@@ -264,6 +267,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
 fun ProjectDetailScreen(ctx: Ctx, id: String) {
     val pr by ctx.sdk.observeOne(Entities.PROJECTS, id, Project.serializer()).collectAsState(initial = null)
     AppScreen("Project", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.PROJECTS, id)
         val p = pr ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${p.code} – ${p.name}") {
@@ -305,6 +309,7 @@ fun PlansScreen(ctx: Ctx) {
 fun PlanDetailScreen(ctx: Ctx, id: String) {
     val pl by ctx.sdk.observeOne(Entities.BUILDING_PLANS, id, BuildingPlan.serializer()).collectAsState(initial = null)
     AppScreen("Building plan", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.BUILDING_PLANS, id)
         val p = pl ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${p.reference} – ${p.applicantName}") {
@@ -360,6 +365,7 @@ fun AssetsScreen(ctx: Ctx) {
 fun AssetDetailScreen(ctx: Ctx, id: String) {
     val asset by ctx.sdk.observeOne(Entities.ASSETS, id, Asset.serializer()).collectAsState(initial = null)
     AppScreen("Asset", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.ASSETS, id)
         val a = asset ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${a.assetNumber} – ${a.name}") {
@@ -391,6 +397,7 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
 fun FindingDetailScreen(ctx: Ctx, id: String) {
     val fd by ctx.sdk.observeOne(Entities.AUDIT_FINDINGS, id, AuditFinding.serializer()).collectAsState(initial = null)
     AppScreen("Audit finding", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.AUDIT_FINDINGS, id)
         val f = fd ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${f.reference} – ${f.title}") {
@@ -452,6 +459,7 @@ fun MeetingDetailScreen(ctx: Ctx, id: String) {
     val m by ctx.sdk.observeOne(Entities.MEETINGS, id, CouncilMeeting.serializer()).collectAsState(initial = null)
     val res by ctx.sdk.observe(Entities.RESOLUTIONS, Resolution.serializer()).collectAsState(initial = emptyList())
     AppScreen("Meeting", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.MEETINGS, id)
         val mt = m ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(mt.title) {
@@ -486,6 +494,7 @@ fun ResolutionsScreen(ctx: Ctx) {
 fun ResolutionDetailScreen(ctx: Ctx, id: String) {
     val rs by ctx.sdk.observeOne(Entities.RESOLUTIONS, id, Resolution.serializer()).collectAsState(initial = null)
     AppScreen("Resolution", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.RESOLUTIONS, id)
         val r = rs ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(r.number) {
@@ -554,6 +563,7 @@ fun NewTicketScreen(ctx: Ctx) {
 fun TicketDetailScreen(ctx: Ctx, id: String) {
     val tk by ctx.sdk.observeOne(Entities.ICT_TICKETS, id, IctTicket.serializer()).collectAsState(initial = null)
     AppScreen("ICT ticket", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.ICT_TICKETS, id)
         val t = tk ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${t.reference} – ${t.subject}") {

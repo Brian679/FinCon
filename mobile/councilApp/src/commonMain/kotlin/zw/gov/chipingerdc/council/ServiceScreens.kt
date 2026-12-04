@@ -71,6 +71,7 @@ fun TaskDetailScreen(ctx: Ctx, id: String) {
     var status by remember { mutableStateOf("") }
     var comment by remember { mutableStateOf("") }
     AppScreen("Task", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.TASKS, id)
         val task = t ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(task.title) {
@@ -140,6 +141,7 @@ fun ComplaintDetailScreen(ctx: Ctx, id: String) {
     val c by ctx.sdk.observeOne(Entities.COMPLAINTS, id, Complaint.serializer()).collectAsState(initial = null)
     var note by remember { mutableStateOf("") }
     AppScreen("Complaint", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.COMPLAINTS, id)
         val cp = c ?: return@AppScreen Empty("Record not found.")
         fun act(action: String) {
             ctx.sdk.markPending(Entities.COMPLAINTS, cp.id, "Processing")
@@ -235,6 +237,7 @@ fun RequestDetailScreen(ctx: Ctx, id: String) {
     val s by ctx.sdk.observeOne(Entities.SERVICE_REQUESTS, id, ServiceRequest.serializer()).collectAsState(initial = null)
     var note by remember { mutableStateOf("") }
     AppScreen("Service request", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.SERVICE_REQUESTS, id)
         val sr = s ?: return@AppScreen Empty("Record not found.")
         fun act(action: String) {
             ctx.sdk.markPending(Entities.SERVICE_REQUESTS, sr.id, "Processing")

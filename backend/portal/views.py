@@ -379,7 +379,7 @@ def certificate_new(request):
 
     user = request.user
     owned = list(Property.objects.alive().filter(account__portal_users=user).distinct())
-    rented = [t.property for t in Tenancy.objects.filter(user=user, is_active=True).select_related("property") if t.property not in owned]
+    rented = [t.property for t in Tenancy.objects.filter(user=user, is_active=True, is_deleted=False).select_related("property") if t.property not in owned]
     places = [(p, _stand_label(p)) for p in owned] + [(p, _stand_label(p, True)) for p in rented]
     people = StandBeneficiary.objects.alive().filter(property__in=[p for p, _ in places], is_active=True).select_related("property")
     initial = {"kind": request.GET.get("kind", "RESIDENCE"), "letter_for": "ME", "first_name": user.first_name, "last_name": user.last_name,

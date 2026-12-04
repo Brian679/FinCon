@@ -317,6 +317,9 @@ class GenericDetailView(CapRequiredMixin, DetailView):
         obj = self.object
         ctx["title"] = str(obj)
         ctx["field_rows"] = [(label, fmt(resolve(obj, acc))) for label, acc in self.fields]
+        # after a delete, go back to the list this record was opened from
+        path = self.request.path
+        ctx["list_url"] = path.split(str(obj.pk))[0] if str(obj.pk) in path else ""
         status = getattr(obj, "status", None)
         if status:
             ctx["status_text"] = obj.get_status_display()

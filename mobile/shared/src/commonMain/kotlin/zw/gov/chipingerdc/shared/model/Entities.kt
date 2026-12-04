@@ -120,7 +120,7 @@ data class Receipt(
 
 @Serializable
 data class Licence(
-    val id: String, val number: String = "", val licenceType: String = "", val licenceTypeLabel: String = "", val account: String = "",
+    val id: String, val canDelete: Boolean = false, val number: String = "", val licenceType: String = "", val licenceTypeLabel: String = "", val account: String = "",
     val property: String? = null,
     val accountNumber: String = "", val businessName: String = "", val businessActivity: String = "", val premises: String = "",
     val ward: Int? = null, val status: String = "", val statusLabel: String = "", val fee: String = "0", val bill: String? = null,
@@ -181,7 +181,7 @@ data class TaskComment(val id: String, val task: String = "", val authorName: St
 
 @Serializable
 data class Complaint(
-    val id: String, val reference: String = "", val kind: String = "", val kindLabel: String = "", val channel: String = "",
+    val id: String, val canDelete: Boolean = false, val reference: String = "", val kind: String = "", val kindLabel: String = "", val channel: String = "",
     val channelLabel: String = "", val name: String = "", val phone: String = "", val email: String = "", val ward: Int? = null,
     val department: String = "", val departmentLabel: String = "", val subject: String = "", val details: String = "",
     val status: String = "", val statusLabel: String = "", val acknowledgeDue: String? = null, val acknowledgedAt: String? = null,
@@ -191,7 +191,7 @@ data class Complaint(
 
 @Serializable
 data class ServiceRequest(
-    val id: String, val reference: String = "", val category: String = "", val categoryLabel: String = "", val department: String = "",
+    val id: String, val canDelete: Boolean = false, val reference: String = "", val category: String = "", val categoryLabel: String = "", val department: String = "",
     val departmentLabel: String = "", val description: String = "", val location: String = "", val ward: Int? = null,
     val reporterName: String = "", val reporterPhone: String = "", val priority: String = "", val priorityLabel: String = "",
     val status: String = "", val statusLabel: String = "", val dueAt: String? = null, val resolution: String = "",
@@ -200,7 +200,7 @@ data class ServiceRequest(
 
 @Serializable
 data class StandApplication(
-    val id: String, val reference: String = "", val applicantName: String = "", val nationalId: String = "", val phone: String = "",
+    val id: String, val canDelete: Boolean = false, val reference: String = "", val applicantName: String = "", val nationalId: String = "", val phone: String = "",
     val standType: String = "", val standTypeLabel: String = "", val preferredLocation: String = "", val ward: Int? = null,
     val status: String = "", val statusLabel: String = "", val allocatedStand: String = "", val createdAt: String = "",
     val account: String? = null, val feeBill: String? = null, val fee: String? = null, val depositBill: String? = null, val deposit: String? = null,
@@ -252,7 +252,7 @@ data class LeaveRequest(
 data class LeaveStep(val stage: String = "", val who: String = "", val state: String = "", val comment: String = "", val `when`: String? = null)
 
 @Serializable
-data class AppNotification(val id: String, val title: String = "", val body: String = "", val link: String = "", val isRead: Boolean = false, val createdAt: String = "")
+data class AppNotification(val id: String, val canDelete: Boolean = false, val title: String = "", val body: String = "", val link: String = "", val isRead: Boolean = false, val createdAt: String = "")
 
 @Serializable
 data class OnlinePayment(
@@ -265,7 +265,7 @@ data class OnlinePayment(
 /** A letter / certificate a resident asked the council for (proof of residence, rates clearance, ownership, cession, burial order). */
 @Serializable
 data class Certificate(
-    val id: String, val reference: String = "", val number: String = "", val kind: String = "", val kindLabel: String = "", val account: String = "",
+    val id: String, val canDelete: Boolean = false, val reference: String = "", val number: String = "", val kind: String = "", val kindLabel: String = "", val account: String = "",
     val accountNumber: String = "", val accountBalance: String = "0", val property: String? = null, val standNumber: String = "",
     val propertyLabel: String = "", val applicantName: String = "", val nationalId: String = "", val phone: String = "", val address: String = "",
     val ward: Int? = null, val purpose: String = "", val otherPartyName: String = "", val otherPartyId: String = "", val eventDate: String? = null,
@@ -302,7 +302,7 @@ data class Lease(val id: String, val number: String = "", val lessee: String = "
                  val startDate: String = "", val endDate: String = "", val status: String = "", val statusLabel: String = "")
 
 @Serializable
-data class AccountClaim(val id: String, val reference: String = "", val userName: String = "", val claimType: String = "", val claimTypeLabel: String = "",
+data class AccountClaim(val id: String, val canDelete: Boolean = false, val reference: String = "", val userName: String = "", val claimType: String = "", val claimTypeLabel: String = "",
                         val standNumber: String = "", val area: String? = null, val areaName: String = "", val location: String = "",
                         val businessName: String = "", val idNumber: String = "", val phone: String = "", val notes: String = "", val status: String = "",
                         val statusLabel: String = "", val matchedProperty: String? = null, val matched: String = "", val accountNumber: String = "",
@@ -333,7 +333,7 @@ data class CommunityActivity(val id: String, val reference: String = "", val act
                              val officerId: Long? = null, val officerName: String = "", val localNote: String? = null)
 
 @Serializable
-data class BuildingPlan(val id: String, val reference: String = "", val applicantName: String = "", val phone: String = "", val standNumber: String = "",
+data class BuildingPlan(val id: String, val canDelete: Boolean = false, val reference: String = "", val applicantName: String = "", val phone: String = "", val standNumber: String = "",
                         val location: String = "", val ward: Int? = null, val developmentType: String = "", val developmentTypeLabel: String = "",
                         val description: String = "", val floorArea: String = "0", val fee: String = "0", val bill: String? = null,
                         val billStatus: String? = null, val status: String = "", val statusLabel: String = "", val reviewedById: Long? = null,
@@ -408,7 +408,7 @@ data class FileInfo(val id: String, val name: String = "", val kind: String = ""
 
 /** A phone call taken by reception for an officer or a department. */
 @Serializable
-data class PhoneMessage(val id: String, val callerName: String = "", val callerPhone: String = "", val forUser: Long? = null,
+data class PhoneMessage(val id: String, val canDelete: Boolean = false, val callerName: String = "", val callerPhone: String = "", val forUser: Long? = null,
                         val forUserName: String? = null, val forDepartment: String = "", val forDepartmentLabel: String = "", val message: String = "",
                         val callBack: Boolean = true, val takenByName: String? = null, val status: String = "NEW", val statusLabel: String = "",
                         val doneAt: String? = null, val doneNote: String = "", val createdAt: String = "", val localNote: String? = null)

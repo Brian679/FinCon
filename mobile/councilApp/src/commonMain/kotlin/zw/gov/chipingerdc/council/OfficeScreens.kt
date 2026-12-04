@@ -330,6 +330,7 @@ fun CorrespondenceScreen(ctx: Ctx) {
 fun CorrespondenceDetailScreen(ctx: Ctx, id: String) {
     val cc by ctx.sdk.observeOne(Entities.CORRESPONDENCE, id, Correspondence.serializer()).collectAsState(initial = null)
     AppScreen("Letter", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, Entities.CORRESPONDENCE, id)
         val c = cc ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard(c.reference) {

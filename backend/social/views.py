@@ -137,7 +137,7 @@ class HuntDetail(ActionDetail):
 @cap_required("hunts.manage")
 @require_POST
 def hunt_action(request, pk):
-    hunt = get_object_or_404(TrophyHunt, pk=pk)
+    hunt = get_object_or_404(TrophyHunt.objects.alive(), pk=pk)
     run_action(request, services.hunt_action, hunt, request.POST.get("action"), hunt_date=request.POST.get("hunt_date") or None,
                trophy_details=request.POST.get("trophy_details", ""), success="Hunt updated.")
     return redirect("social:hunt", pk=pk)
@@ -231,7 +231,7 @@ class PermitDetail(ActionDetail):
 @cap_required("permits.manage", "permits.approve", "permits.monitor")
 @require_POST
 def permit_action(request, pk):
-    permit = get_object_or_404(ResourcePermit, pk=pk)
+    permit = get_object_or_404(ResourcePermit.objects.alive(), pk=pk)
     action = request.POST.get("action")
     if action == "extract":
         run_action(request, services.record_extraction, permit, quantity=request.POST.get("quantity") or "0",

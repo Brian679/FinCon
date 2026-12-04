@@ -312,3 +312,42 @@ def council_map(request):
     first = focus or next((p for p in points if not wanted or p["layer"] == wanted), None)
     return render(request, "core/map.html", {"title": "Map", "layers": shown, "points": points, "api_key": geo.api_key(), "first": first,
                                              "overview_embed": geo.embed_url(-20.19, 32.62, 9)})
+
+
+@login_required
+def delete_record(request, label, pk):
+    """Confirm (GET) and delete (POST) any record the signed-in user may delete – rules in core/deletion.py."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied, ValidationError
+    from django.http import Http404
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    from . import deletion
+
+    model = deletion.model_for(label)
+    if model is None:
+        raise Http404
+    obj = model.objects.filter(pk=pk, is_deleted=False).first()
+    if obj is None:
+        raise Http404
+    nxt = request.POST.get("next") or request.GET.get("next") or ""
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        nxt = ""
+    home = "/portal/" if getattr(request.user, "is_client", False) else "/staff/"
+    reason = deletion.why_not(request.user, obj)
+    if reason == "You cannot delete this.":
+        raise Http404              # do not reveal records the user has no business with
+    if request.method == "POST":
+        try:
+            deletion.delete(request.user, obj)
+        except (PermissionDenied, ValidationError) as exc:
+            messages.error(request, " ".join(getattr(exc, "messages", [str(exc)])))
+            return redirect(nxt or home)
+        messages.success(request, f"Deleted: {obj}.")
+        # never go back to the page of the record that no longer exists
+        if nxt and str(obj.pk) in nxt:
+            nxt = nxt.split(str(obj.pk))[0]
+        return redirect(nxt or home)
+    bills = [b.number for b in deletion._bills(obj) if b.status == "UNPAID"]
+    return render(request, "generic/confirm_delete.html", {"title": f"Delete {obj._meta.verbose_name}", "obj": obj, "reason": reason,
+                                                           "next": nxt, "back": nxt or request.META.get("HTTP_REFERER") or home, "bills": bills})

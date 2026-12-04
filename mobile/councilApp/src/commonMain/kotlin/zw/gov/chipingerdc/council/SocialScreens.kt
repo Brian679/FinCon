@@ -385,6 +385,10 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                 }
             }
             if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o)) SecondaryButton("Edit", { ctx.go(Screen.RegisterForm(key, id)) })
+            if (o.s("can_delete") == "true") zw.gov.chipingerdc.shared.ui.DeleteButton(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
+                ctx.sdk.deleteRecord(spec.entity, id, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}")
+                ctx.back()
+            }
         }
     }
 }
@@ -580,5 +584,20 @@ fun CampfireSummary(ctx: Ctx) {
     Row {
         Kpi("Trophy fees billed", "USD ${money(sum(live, "trophy_fee"))}", "${live.size} hunt(s)", modifier = androidx.compose.ui.Modifier.weight(1f))
         Kpi("Ward share (paid)", "USD ${money(sum(paid, "community_share"))}", "${paid.size} paid", CrdcColors.Success, androidx.compose.ui.Modifier.weight(1f))
+    }
+}
+
+/** A Delete button for any record the council's rules let this officer delete (the server sends ``can_delete``). */
+@Composable
+fun DeleteRow(ctx: Ctx, entity: String, id: String) {
+    val raw by ctx.sdk.observeOne(entity, id, JsonObject.serializer()).collectAsState(initial = null)
+    val o = raw ?: return
+    if (o.s("can_delete") != "true") return
+    val what = listOf(o.s("reference"), o.s("number"), o.s("title"), o.s("name"), o.s("subject")).firstOrNull { it.isNotBlank() } ?: "this record"
+    zw.gov.chipingerdc.shared.ui.TopAction {
+        zw.gov.chipingerdc.shared.ui.DeleteButton(what) {
+            ctx.sdk.deleteRecord(entity, id, "Delete $what")
+            ctx.back()
+        }
     }
 }

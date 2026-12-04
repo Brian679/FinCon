@@ -1106,7 +1106,7 @@ def import_register(user, rows):
                             hectares=q2(row["hectares"]) if row.get("hectares") else None)
             if defaults["hectares"]:
                 defaults["land_use"] = Property.LandUse.AGRICULTURAL
-            prop = Property.objects.filter(location=area.name, stand_number=row["stand_number"]).first()
+            prop = Property.objects.filter(location=area.name, stand_number=row["stand_number"], is_deleted=False).first()
             if prop is None:
                 Property.objects.create(location=area.name, stand_number=row["stand_number"], created_by=user, **defaults)
                 stats["properties_new"] += 1
@@ -1535,7 +1535,7 @@ def request_certificate(user, *, kind, property=None, purpose="", address="", wa
     head_code, _offices, needs_property, _days, _prefix = CERTIFICATES[kind]
     owned = Property.objects.alive().filter(account__portal_users=user)
     if property is not None and not owned.filter(pk=property.pk).exists():
-        rented = Tenancy.objects.filter(user=user, property=property, is_active=True).exists()
+        rented = Tenancy.objects.filter(user=user, property=property, is_active=True, is_deleted=False).exists()
         if not (kind == "RESIDENCE" and rented):
             raise PermissionDenied("That stand is not linked to your profile.")
     if needs_property and property is None:
@@ -1688,7 +1688,7 @@ def find_my_stand(user, stand_number):
     owned = Property.objects.alive().filter(account__portal_users=user, stand_number__iexact=num).select_related("account").first()
     if owned is not None:
         return owned, owned.account
-    t = Tenancy.objects.filter(user=user, is_active=True, property__stand_number__iexact=num).select_related("property", "tenant").first()
+    t = Tenancy.objects.filter(user=user, is_active=True, is_deleted=False, property__stand_number__iexact=num).select_related("property", "tenant").first()
     if t is not None:
         return t.property, t.tenant
     return None, None
@@ -1716,7 +1716,7 @@ def stands_of(user):
     """Stands a resident may keep beneficiaries for: the ones they own and the ones they rent."""
     from .models import Tenancy
 
-    rented = Tenancy.objects.filter(user=user, is_active=True).values("property")
+    rented = Tenancy.objects.filter(user=user, is_active=True, is_deleted=False).values("property")
     return Property.objects.alive().filter(Q(account__portal_users=user) | Q(pk__in=rented)).distinct()
 
 
