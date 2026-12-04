@@ -356,7 +356,14 @@ class FarmDetail(ActionDetail):
 
     def sections(self, obj):
         bills = obj.property.bills.alive().order_by("-created_at")[:10] if obj.property_id else []
-        return [{"title": "Farm levy bills", "rows": [(f"{b.number} – USD {b.amount}", f"{b.description} · {b.get_status_display()}") for b in bills]}]
+        out = [{"title": "Farm levy bills", "rows": [(f"{b.number} – USD {b.amount}", f"{b.description} · {b.get_status_display()}") for b in bills]}]
+        if obj.property_id:
+            from django.urls import reverse
+
+            out.insert(0, {"title": "Council code (the farmer adds the farm in the app with it)", "rows": [
+                (obj.property.link_code_display, "Print the code letter or issue a new code on the stand page"),
+            ], "link": reverse("finance:stand", args=[obj.property_id])})
+        return out
 
 
 class FarmEdit(GenericUpdateView):

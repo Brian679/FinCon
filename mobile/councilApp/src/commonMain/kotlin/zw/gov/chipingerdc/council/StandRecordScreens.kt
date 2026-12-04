@@ -77,6 +77,7 @@ fun StandRecordScreen(ctx: Ctx, id: String) {
                 KeyValue("Use", p.landUseLabel + (p.hectares?.let { " · $it ha" } ?: ""))
                 if (p.businessName.isNotBlank()) KeyValue("Shop / business", p.businessName)
                 KeyValue("Owner", "${p.accountName} · ${p.accountNumber}")
+                p.linkCode?.takeIf { it.isNotBlank() }?.let { c -> KeyValue("Council code", c.chunked(4).joinToString(" ") + if (p.registered) " (on the app)" else " – give to the owner") }
                 owner?.let { KeyValue("Owner phone", it.phone); KeyValue("Balance", "USD ${money(it.balance)}") }
                 p.ward?.let { KeyValue("Ward", it.toString()) }
             }

@@ -1,5 +1,6 @@
 {% extends "generic/detail.html" %}
-{% block actions %}{% if 'stands.manage' in user.capabilities %}{% if object.status == 'RECEIVED' or object.status == 'SHORTLISTED' %}
+{% block actions %}{% if object.status == 'APPROVED' or object.status == 'ALLOCATED' %}<p><a class="btn btn-outline-primary" target="_blank" href="{% url 'departments:stand_offer' object.pk %}">Offer letter (A4)</a>
+<a class="btn btn-outline-secondary" href="{% url 'departments:stand_meetings' %}">Meetings</a></p>{% endif %}{% if 'stands.manage' in user.capabilities %}{% if object.status == 'RECEIVED' or object.status == 'SHORTLISTED' %}
 <div class="card shadow-sm mb-3"><div class="card-header">Process application</div><div class="card-body">
 <form method="post" action="{% url 'departments:stand_action' object.pk %}">{% csrf_token %}
 <input class="form-control mb-2" name="note" placeholder="Note">

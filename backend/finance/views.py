@@ -1413,7 +1413,9 @@ def stand_detail(request, pk):
 
     prop = get_object_or_404(Property.objects.alive().select_related("account", "area"), pk=pk)
     if request.method == "POST":
-        if request.POST.get("remove"):
+        if request.POST.get("new_code"):
+            run_action(request, services.reissue_link_code, prop, success="New council code issued – the old code no longer works.")
+        elif request.POST.get("remove"):
             b = get_object_or_404(StandBeneficiary.objects.alive(), pk=request.POST["remove"], property=prop)
             run_action(request, services.remove_stand_beneficiary, b, success="Removed.")
         else:
@@ -1427,4 +1429,30 @@ def stand_detail(request, pk):
         "former": prop.beneficiaries.alive().filter(is_active=False), "tenants": Tenancy.objects.filter(property=prop, is_active=True).select_related("tenant"),
         "relationships": StandBeneficiary.Relationship.choices, "can_edit": request.user.has_cap(*services.STAND_STAFF_CAPS),
         "letters": prop.certificate_requests.alive().order_by("-created_at")[:20],
+        "linked_users": prop.account.portal_users.all(),
     })
+
+
+@cap_required(*services.STAND_VIEW_CAPS)
+def stand_codes(request):
+    """A4 code letters (one per page) for one stand, the ticked stands, or every stand in an area / farm scheme –
+    the owner types the code in the app or website to add the stand to their account."""
+    from django.conf import settings
+    from django.templatetags.static import static
+
+    qs = Property.objects.alive().filter(is_active=True).select_related("account", "area")
+    ids = request.GET.getlist("selected") or [i for i in request.GET.get("ids", "").split(",") if i]
+    if ids:
+        qs = qs.filter(pk__in=ids)
+    elif request.GET.get("area"):
+        area = get_object_or_404(TradingArea.objects.alive(), pk=request.GET["area"])
+        qs = qs.filter(Q(area=area) | Q(area__parent=area))
+        if request.GET.get("show") == "unregistered":
+            qs = qs.filter(account__portal_users__isnull=True)
+    else:
+        qs = qs.none()
+    props = list(qs.distinct().order_by("area__name", "stand_number")[:500])
+    audit.log(AuditLog.Action.EXPORT, None, user=request.user, message=f"Printed {len(props)} council code letter(s)")
+    return render(request, "finance/stand_codes_a4.html", {"props": props, "logo": request.build_absolute_uri(static("img/logo.png")),
+                                                          "COUNCIL": settings.COUNCIL, "today": timezone.localdate(),
+                                                          "site": request.build_absolute_uri("/portal/")})

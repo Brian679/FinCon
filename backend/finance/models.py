@@ -355,6 +355,9 @@ class Property(SyncModel):
     monthly_rates = models.DecimalField(**MONEY, default=ZERO, help_text="Monthly rates charge (USD)")
     is_council_owned = models.BooleanField(default=False, help_text="Council-owned premises let out on lease")
     is_active = models.BooleanField(default=True)
+    link_code = models.CharField("council code", max_length=12, unique=True, null=True, blank=True, editable=False,
+                                 help_text="12-digit code (like a ZESA meter number) the owner types in the app or website to add this "
+                                           "stand / farm to their account")
 
     class Meta:
         ordering = ["location", "stand_number"]
@@ -368,7 +371,41 @@ class Property(SyncModel):
     def save(self, *args, **kwargs):
         if self.business_type_id and not self.monthly_rates:
             self.monthly_rates = self.business_type.monthly_rates
+        if not self.link_code:
+            self.link_code = new_link_code()
         super().save(*args, **kwargs)
+
+    @property
+    def link_code_display(self):
+        c = self.link_code or ""
+        return " ".join(c[i:i + 4] for i in range(0, len(c), 4))
+
+
+def _luhn_digit(digits):
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        d = int(ch)
+        if i % 2 == 0:
+            d *= 2
+            if d > 9:
+                d -= 9
+        total += d
+    return str((10 - total % 10) % 10)
+
+
+def link_code_ok(code):
+    """The last digit checks the other eleven, so a mistyped code is caught before it is looked up."""
+    return len(code) == 12 and code.isdigit() and _luhn_digit(code[:11]) == code[11]
+
+
+def new_link_code():
+    import secrets
+
+    while True:
+        body = str(secrets.randbelow(9 * 10 ** 10) + 10 ** 10)    # 11 digits, never starting with 0
+        code = body + _luhn_digit(body)
+        if not Property.objects.filter(link_code=code).exists():
+            return code
 
 
 

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-6">
+<h1 class="h3">Add my stand / farm</h1>
+<div class="card shadow-sm"><div class="card-body">
+<p>Type the <strong>12-digit council code</strong> printed on the code letter the council gave you for your stand, shop or farm – just like a ZESA meter number.</p>
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<form method="post">{% csrf_token %}
+<input class="form-control form-control-lg text-center" name="code" value="{{ code }}" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000"
+ style="letter-spacing:3px;font-family:monospace" required maxlength="20" autofocus>
+<button class="btn btn-primary btn-lg w-100 mt-3">Add to my account</button></form>
+</div></div>
+<p class="small text-muted mt-2">No code letter? Visit the council offices with your ID to get one, or <a href="{% url 'portal:claim_new' %}">register by stand number</a> and the council will check it. New stands come from a <a href="{% url 'portal:stand_new' %}">stand application</a>.</p>
+</div></div>
+{% endblock %}

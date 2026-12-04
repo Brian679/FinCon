@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from core.models import Notification, ServiceStandard
-from departments.models import AuditFinding, LeaveRequest, Project, StandApplication
+from departments.models import AuditFinding, LeaveRequest, Project, StandApplication, StandMeeting
 from finance.models import (
     Bill, BudgetLine, ClientAccount, Licence, OnlinePayment, PaymentVoucher, Property, Receipt, Requisition, RevenueHead,
 )
@@ -109,7 +109,7 @@ class PropertySerializer(SyncSerializer):
         fields = _sync_fields(Property, ["account", "account_name", "account_number", "account_phone", "registered", "area", "area_name",
                                          "stand_number", "business_name", "business_type", "business_type_name", "location", "ward", "gps", "land_use",
                                          "hectares", "valuation", "monthly_rates",
-                                         "is_council_owned", "is_active"])
+                                         "is_council_owned", "is_active", "link_code"])
 
     def get_registered(self, obj):
         return obj.account.portal_users.exists()
@@ -141,6 +141,21 @@ class ReceiptSerializer(SyncSerializer):
 class LicenceSerializer(SyncSerializer):
     account_number = serializers.CharField(source="account.account_number", read_only=True)
     still_to_pay = serializers.SerializerMethodField()
+    bills_to_pay = serializers.SerializerMethodField()
+    can_renew = serializers.SerializerMethodField()
+
+    def get_bills_to_pay(self, obj):
+        """Every bill to pay to get this licence (fee + the shop's lease and levy) – the app pays them in one go."""
+        if obj.status != Licence.Status.APPROVED:
+            return []
+        from finance.services import licence_bills
+
+        return [str(b.pk) for b in licence_bills(obj)]
+
+    def get_can_renew(self, obj):
+        from finance.services import licence_can_renew
+
+        return licence_can_renew(obj)
 
     def get_still_to_pay(self, obj):
         if obj.status != Licence.Status.APPROVED:
@@ -153,7 +168,7 @@ class LicenceSerializer(SyncSerializer):
         model = Licence
         fields = _sync_fields(Licence, ["number", "licence_type", "account", "property", "account_number", "business_name", "business_activity", "premises",
                                         "ward", "status", "fee", "bill", "inspection_notes", "rejection_reason", "issue_date", "expiry_date",
-                                        "due_at", "still_to_pay"])
+                                        "due_at", "still_to_pay", "bills_to_pay", "can_renew"])
 
 
 class RequisitionSerializer(SyncSerializer):
@@ -265,15 +280,43 @@ class StandApplicationSerializer(SyncSerializer):
     fee = serializers.DecimalField(source="fee_bill.amount", max_digits=14, decimal_places=2, read_only=True, default=None)
     deposit = serializers.DecimalField(source="deposit_bill.amount", max_digits=14, decimal_places=2, read_only=True, default=None)
     deposit_paid = serializers.SerializerMethodField()
+    deposit_amount_paid = serializers.DecimalField(source="deposit_bill.amount_paid", max_digits=14, decimal_places=2, read_only=True, default=None)
+    deposit_outstanding = serializers.SerializerMethodField()
+    to_get_stand_number = serializers.SerializerMethodField()
+    issue_share = serializers.SerializerMethodField()
 
     class Meta:
         model = StandApplication
         fields = _sync_fields(StandApplication, ["reference", "applicant_name", "national_id", "phone", "stand_type", "preferred_location", "ward",
                                                  "status", "allocated_stand", "account", "fee_bill", "fee", "deposit_bill", "deposit", "deposit_paid", "area", "area_name",
-                                                 "waiting_position", "joined_waiting_list_at"])
+                                                 "waiting_position", "joined_waiting_list_at", "deposit_amount_paid", "deposit_outstanding",
+                                                 "to_get_stand_number", "issue_share"])
+
+    def get_deposit_outstanding(self, obj):
+        return str(obj.deposit_bill.outstanding) if obj.deposit_bill_id else None
+
+    def get_to_get_stand_number(self, obj):
+        """USD still to pay before the stand number is issued (at least half the price)."""
+        from departments.services import stand_amount_to_issue
+
+        return str(stand_amount_to_issue(obj)) if obj.deposit_bill_id and obj.status == "APPROVED" else None
+
+    def get_issue_share(self, obj):
+        from departments.services import stand_issue_share
+
+        return int(stand_issue_share() * 100)
 
     def get_deposit_paid(self, obj):
         return bool(obj.deposit_bill_id and obj.deposit_bill.status == "PAID")
+
+
+class StandMeetingSerializer(SyncSerializer):
+    application_reference = serializers.CharField(source="application.reference", read_only=True, default="")
+
+    class Meta:
+        model = StandMeeting
+        fields = _sync_fields(StandMeeting, ["reference", "application", "application_reference", "name", "phone", "purpose", "preferred_date",
+                                             "preferred_time", "meeting_at", "venue", "status", "office_note"])
 
 
 class ProjectSerializer(SyncSerializer):

@@ -87,6 +87,7 @@ urlpatterns = [
     path("fines/offences/<uuid:pk>/", v.OffenceEdit.as_view(), name="offence_edit"),
     path("stands/", v.StandList.as_view(), name="stands"),
     path("stands/<uuid:pk>/", v.stand_detail, name="stand"),
+    path("stands/codes/", v.stand_codes, name="stand_codes"),
     path("certificates/", v.CertificateList.as_view(), name="certificates"),
     path("certificates/<uuid:pk>/", v.CertificateDetail.as_view(), name="certificate"),
     path("certificates/<uuid:pk>/action/", v.certificate_action, name="certificate_action"),

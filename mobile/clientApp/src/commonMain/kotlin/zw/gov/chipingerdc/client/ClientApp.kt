@@ -48,6 +48,7 @@ sealed interface CScreen {
     data object NewFeedback : CScreen
     data object Stands : CScreen
     data object ApplyStand : CScreen
+    data class BookMeeting(val applicationId: String? = null, val about: String = "") : CScreen
     data object Notifications : CScreen
     data object Charter : CScreen
     data object Settings : CScreen
@@ -189,6 +190,7 @@ private fun ClientScreens(ctx: CCtx) {
         CScreen.NewFeedback -> NewFeedbackScreen(ctx)
         CScreen.Stands -> StandsScreen(ctx)
         CScreen.ApplyStand -> ApplyStandScreen(ctx)
+        is CScreen.BookMeeting -> BookMeetingScreen(ctx, s.applicationId, s.about)
         CScreen.Notifications -> NotificationsScreen(ctx)
         CScreen.Charter -> CharterScreen(ctx)
         CScreen.Settings -> AppSettingsScreen(ctx)

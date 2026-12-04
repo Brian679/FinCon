@@ -267,7 +267,7 @@ fun LicencesScreen(ctx: CCtx) {
     val scope = rememberCoroutineScope()
     var printError by remember { mutableStateOf<String?>(null) }
     AppScreen("My licences", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply / renew a licence", onClick = { ctx.go(CScreen.ApplyLicence) }) }
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Apply for a licence", onClick = { ctx.go(CScreen.ApplyLicence) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             printError?.let { item { InfoBox(it, CrdcColors.Danger) } }
@@ -289,17 +289,35 @@ fun LicencesScreen(ctx: CCtx) {
                     if (l.localNote != null) InfoBox(l.localNote!!)
                     if (l.status == "APPROVED") {
                         l.stillToPay.forEach { KeyValue("${it.label} to pay", "USD ${money(it.amount)}") }
-                        val feeOwed = l.stillToPay.any { it.label == "Licence fee" }
                         val total = l.stillToPay.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
-                        if (feeOwed && l.bill != null) PrimaryButton("Pay licence fee USD ${money(l.fee)}", onClick = { l.bill?.let { ctx.go(CScreen.PayBills(listOf(it))) } })
-                        else if (total > 0) PrimaryButton("Pay what is owing USD ${money(total.toString())}", onClick = { ctx.go(CScreen.Accounts) })
+                        val ids = l.billsToPay.ifEmpty { listOfNotNull(l.bill) }
+                        if (total > 0 && ids.isNotEmpty()) {
+                            InfoBox("Pay everything below in one go with EcoCash or InnBucks – the licence is issued as soon as it is paid.")
+                            PrimaryButton("Pay USD ${money(total.toString())} now to get my licence", onClick = { ctx.go(CScreen.PayBills(ids)) })
+                        }
                     }
+                    if (l.canRenew) PrimaryButton("Renew this licence", onClick = { renewLicence(ctx, l) })
                     if (l.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("licence application ${l.number}") {
                         ctx.sdk.deleteRecord(Entities.LICENCES, l.id, "Delete licence application ${l.number}")
                     }
                 }
             }
         }
+    }
+}
+
+/** Renew a licence: a new licence for the next period is billed at once; pay it and it is issued. */
+private fun renewLicence(ctx: CCtx, l: Licence) {
+    val id = ctx.sdk.newId()
+    val optimistic = buildJsonObject {
+        put("id", id); put("number", "(renewal)"); put("licence_type", l.licenceType); put("licence_type_label", l.licenceTypeLabel)
+        put("business_name", l.businessName); put("premises", l.premises); put("status", "APPROVED"); put("status_label", "Renewal – sending")
+        put("updated_at", ctx.sdk.nowIso()); put("local_note", "Sending – then pay the amount shown here")
+    }
+    ctx.sdk.enqueue("licence.renew", "Renew licence ${l.number}", Entities.LICENCES, id, optimistic) { put("id", id); put("licence", l.id) }
+    // hide the button on the old licence straight away
+    ctx.sdk.store.raw(Entities.LICENCES, l.id)?.let {
+        ctx.sdk.store.upsert(Entities.LICENCES, kotlinx.serialization.json.JsonObject(it + ("can_renew" to kotlinx.serialization.json.JsonPrimitive(false))), pending = true)
     }
 }
 

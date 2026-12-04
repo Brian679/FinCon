@@ -304,6 +304,7 @@ def build_nav(user):
         if c("stands.manage"):
             gp.append(_item("Housing & stand allocation", "departments:stands"))
             gp.append(_item("Stands Available – by Business Centre", "registers:available_list"))
+            gp.append(_item("Meetings booked by residents", "departments:stand_meetings"))
         if c("leases.view"):
             gp.append(_item("Council premises leases", "finance:leases"))
         if c("plans.view") and dept == D.GROWTH_POINTS:

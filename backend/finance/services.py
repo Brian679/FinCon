@@ -383,6 +383,34 @@ def run_licence_renewals(user, year: int, half: int):
     return created
 
 
+RENEW_WINDOW_DAYS = 45
+
+
+def licence_can_renew(lic):
+    """A licence can be renewed online when it has run out, or runs out within RENEW_WINDOW_DAYS, and no renewal is
+    already under way."""
+    if lic.is_deleted or lic.status not in (Licence.Status.ISSUED, Licence.Status.EXPIRED):
+        return False
+    if lic.status == Licence.Status.ISSUED and lic.expiry_date and lic.expiry_date > timezone.localdate() + timezone.timedelta(days=RENEW_WINDOW_DAYS):
+        return False
+    return not Licence.objects.alive().filter(renewal_of=lic).exclude(status=Licence.Status.REJECTED).exists()
+
+
+@transaction.atomic
+def renew_licence(user, lic, licence_id=None):
+    """The holder (or licensing staff) renews a licence: a new licence for the next period, billed at once and issued
+    by itself when the fee (and, for a shop, its lease and levy) is paid."""
+    if user.is_client and not user.client_accounts.filter(pk=lic.account_id).exists():
+        raise PermissionDenied("This licence is not on your account.")
+    if not licence_can_renew(lic):
+        if lic.status == Licence.Status.ISSUED and lic.expiry_date and lic.expiry_date > timezone.localdate():
+            raise ValidationError(f"This licence is valid until {lic.expiry_date:%d %b %Y}. You can renew it from "
+                                  f"{lic.expiry_date - timezone.timedelta(days=RENEW_WINDOW_DAYS):%d %b %Y}.")
+        raise ValidationError("A renewal for this licence has already been started – see your licences.")
+    return apply_licence(user, account=lic.account, licence_type=lic.licence_type, business_name=lic.business_name, premises=lic.premises,
+                         business_activity=lic.business_activity, ward=lic.ward, renewal_of=lic, property=lic.property, licence_id=licence_id)
+
+
 @transaction.atomic
 def apply_licence(user, *, account, licence_type, business_name, premises, business_activity="", ward=None, renewal_of=None, licence_id=None,
                   property=None):
@@ -435,6 +463,22 @@ AUTO_ISSUE_LICENCES = (Licence.LicenceType.SHOP, Licence.LicenceType.HAWKER, Lic
                        Licence.LicenceType.TRANSPORT, Licence.LicenceType.ADVERT)
 
 
+def licence_bills(lic):
+    """The unpaid bills that hold this licence up: the licence fee and, for a shop, its lease (rent) and levy bills.
+    Paying all of them issues the licence."""
+    bills = []
+    if lic.bill_id and not lic.bill.is_deleted and lic.bill.status not in (Bill.Status.PAID, Bill.Status.CANCELLED) and lic.bill.outstanding > 0:
+        bills.append(lic.bill)
+    if lic.licence_type == Licence.LicenceType.SHOP:
+        dues = Bill.objects.alive().filter(status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID],
+                                           revenue_head__category__in=[RevenueHead.Category.RENT, RevenueHead.Category.LEVY])
+        # the shop's own lease and levy (a house or farm levy on the same account does not hold up a shop licence)
+        dues = dues.filter(property=lic.property) if lic.property_id else dues.filter(account=lic.account).exclude(
+            property__land_use__in=[Property.LandUse.RESIDENTIAL, Property.LandUse.AGRICULTURAL])
+        bills += [b for b in dues.select_related("revenue_head").order_by("due_date", "created_at") if b.outstanding > 0 and b not in bills]
+    return bills
+
+
 def licence_outstanding(lic):
     """What must still be paid before this licence is issued: [(label, amount)].
 
@@ -443,11 +487,7 @@ def licence_outstanding(lic):
     if lic.bill_id and lic.bill.status not in (Bill.Status.PAID, Bill.Status.CANCELLED):
         out.append(("Licence fee", lic.bill.outstanding))
     if lic.licence_type == Licence.LicenceType.SHOP:
-        dues = Bill.objects.alive().filter(status__in=[Bill.Status.UNPAID, Bill.Status.PART_PAID],
-                                           revenue_head__category__in=[RevenueHead.Category.RENT, RevenueHead.Category.LEVY])
-        # the shop's own lease and levy (a house or farm levy on the same account does not hold up a shop licence)
-        dues = dues.filter(property=lic.property) if lic.property_id else dues.filter(account=lic.account).exclude(
-            property__land_use__in=[Property.LandUse.RESIDENTIAL, Property.LandUse.AGRICULTURAL])
+        dues = [b for b in licence_bills(lic) if b.pk != lic.bill_id]
         for cat, label in ((RevenueHead.Category.RENT, "Lease / rent"), (RevenueHead.Category.LEVY, "Levy")):
             amt = sum((b.outstanding for b in dues if b.revenue_head.category == cat), Decimal(0))
             if amt > 0:
@@ -1168,6 +1208,68 @@ def submit_claim(user, *, stand_number, area=None, location="", business_name=""
     notify(users_with_cap("claims.review", "FINANCE"), f"Stand claim to verify: {claim.reference}",
            f"{user.get_full_name()} – stand {stand_number} {area or location}")
     return claim
+
+
+LINK_CODE_TRIES = 5          # wrong codes allowed per hour before the resident must wait
+
+
+def clean_link_code(code):
+    return "".join(ch for ch in str(code or "") if ch.isdigit())
+
+
+@transaction.atomic
+def link_property_by_code(user, code, claim_id=None):
+    """The resident types the council code printed on their stand / farm code letter (like a ZESA meter number):
+    the stand is added to their account at once and its bills, licences and letters appear in the app and website."""
+    from django.core.cache import cache
+
+    from .models import AccountClaim, link_code_ok
+
+    if not user.is_client:
+        raise PermissionDenied("Only residents can add a stand with a council code.")
+    key = f"link-code-fails:{user.pk}"
+    if (cache.get(key) or 0) >= LINK_CODE_TRIES:
+        raise ValidationError("Too many wrong codes. Please wait an hour, or visit the council offices with your ID.")
+    digits = clean_link_code(code)
+    prop = None
+    if link_code_ok(digits):
+        prop = Property.objects.alive().filter(link_code=digits, is_active=True).select_related("account", "area").first()
+    if prop is None:
+        cache.set(key, (cache.get(key) or 0) + 1, 3600)
+        if len(digits) != 12:
+            raise ValidationError("The council code has 12 digits – check the code letter and try again.")
+        raise ValidationError("That code is not correct. Check the 12 digits on your code letter and try again.")
+    acc = prop.account
+    if acc.portal_users.filter(pk=user.pk).exists():
+        raise ValidationError(f"{prop} is already on your account.")
+    acc.portal_users.add(user)
+    kwargs = {"id": claim_id} if claim_id else {}
+    claim = AccountClaim.objects.create(
+        user=user, claim_type=AccountClaim.ClaimType.SHOP if prop.business_name else AccountClaim.ClaimType.OWNER, stand_number=prop.stand_number,
+        area=prop.area, location=prop.location, business_name=prop.business_name, id_number=user.national_id, phone=user.phone,
+        notes="Added with the council code", status=AccountClaim.Status.APPROVED, matched_property=prop, account=acc,
+        decided_at=timezone.now(), decision_note="Added with the council code.", created_by=user, **kwargs)
+    audit.log(AuditLog.Action.APPROVE, claim, user=user, message=f"{prop} added to {user.get_full_name() or user.username} with the council code")
+    notify([user], f"{prop} added to your account", f"Account {acc.account_number}. Its bills, payments and licences now show in the app and website.")
+    if acc.phone and _digits(acc.phone) != _digits(user.phone or ""):
+        # tell the registered owner, in case the code letter fell into the wrong hands
+        from core.messaging import notify_client
+
+        notify_client(phone=acc.phone, subject=f"{prop.stand_number}: new person linked",
+                      body=f"{user.get_full_name() or user.username} ({user.phone or 'no phone'}) added {prop} to their council app. "
+                           f"If you did not allow this, call the council.", account_number=acc.account_number)
+    return claim
+
+
+def reissue_link_code(user, prop):
+    """A new council code for a stand (e.g. the old letter was lost). The old code stops working; people already linked stay linked."""
+    _require(user, *STAND_STAFF_CAPS)
+    from .models import new_link_code
+
+    prop.link_code = new_link_code()
+    prop.save(update_fields=["link_code", "updated_at"])
+    audit.log(AuditLog.Action.UPDATE, prop, user=user, message="New council code issued")
+    return prop
 
 
 @transaction.atomic

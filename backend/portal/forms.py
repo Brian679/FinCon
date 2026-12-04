@@ -42,9 +42,35 @@ class ClientRequestForm(BaseModelForm):
 
 
 class ClientStandForm(BaseModelForm):
+    area = forms.ModelChoiceField(queryset=None, required=False, label="Area you want",
+                                  empty_label="Any area – offer me the first stand that comes out",
+                                  help_text="You can apply even if there are no stands in that area yet: you join the waiting list and are told "
+                                            "when stands come out there (or in another area).")
+
     class Meta:
         model = StandApplication
-        fields = ["stand_type", "preferred_location", "ward", "national_id", "phone"]
+        fields = ["stand_type", "area", "preferred_location", "ward", "national_id", "phone"]
+        labels = {"preferred_location": "Or type the place if it is not in the list"}
+
+    field_order = ["stand_type", "area", "preferred_location", "ward", "national_id", "phone"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from departments.services import stand_areas
+        from finance.models import TradingArea
+
+        self.fields["preferred_location"].required = False
+        self.fields["area"].queryset = TradingArea.objects.alive().filter(is_active=True).order_by("name")
+        free = {a.pk: n for a, n in stand_areas()}
+        self.fields["area"].label_from_instance = lambda a: f"{a.name} – {free[a.pk]} stand{'s' if free[a.pk] != 1 else ''} available" if a.pk in free \
+            else f"{a.name} – none yet (waiting list)"
+
+
+class StandMeetingForm(BootstrapFormMixin, forms.Form):
+    purpose = forms.CharField(label="What is the meeting about?", max_length=255)
+    preferred_date = forms.DateField(label="Day", widget=forms.DateInput(attrs={"type": "date"}))
+    preferred_time = forms.TimeField(label="Time (optional)", required=False, widget=forms.TimeInput(attrs={"type": "time"}))
+    phone = forms.CharField(max_length=30)
 
 
 class ClaimForm(BaseModelForm):

@@ -7,6 +7,11 @@
 <tr><th>Use</th><td>{{ p.get_land_use_display }}{% if p.hectares %} · {{ p.hectares }} ha{% endif %}</td></tr>
 {% if p.business_name %}<tr><th>Shop / business</th><td>{{ p.business_name }}</td></tr>{% endif %}
 <tr><th>Owner</th><td><a href="{% url 'finance:account' p.account.pk %}">{{ p.account.name }}</a> · {{ p.account.account_number }} · {{ p.account.phone }}</td></tr>
+<tr><th>Council code</th><td><strong style="font-size:1.2em;letter-spacing:1px">{{ p.link_code_display }}</strong>
+ <a class="btn btn-sm btn-outline-primary ms-2" target="_blank" href="{% url 'finance:stand_codes' %}?ids={{ p.pk }}">Print code letter</a>
+ {% if can_edit %}<form method="post" class="d-inline" onsubmit="return confirm('Issue a new code? The old code will stop working.')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" name="new_code" value="1">Issue new code</button></form>{% endif %}
+ <div class="small text-muted">The owner types this code in the app or website (Add my stand / farm) to see its bills. On the app:
+ {% for u in linked_users %}{{ u.get_full_name|default:u.username }}{% if u.phone %} ({{ u.phone }}){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}nobody yet{% endfor %}.</div></td></tr>
 {% for t in tenants %}<tr><th>Rented by</th><td>{{ t.tenant.name }} · {{ t.tenant.account_number }}{% if t.business_name %} · {{ t.business_name }}{% endif %}</td></tr>{% endfor %}
 </table></div>
 

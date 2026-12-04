@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import zw.gov.chipingerdc.shared.model.AccountClaim
@@ -44,6 +45,7 @@ import zw.gov.chipingerdc.shared.ui.Picker
 import zw.gov.chipingerdc.shared.ui.PrimaryButton
 import zw.gov.chipingerdc.shared.ui.RowCard
 import zw.gov.chipingerdc.shared.ui.ScrollColumn
+import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.SectionCard
 import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
@@ -108,8 +110,37 @@ fun RegisterStandScreen(ctx: CCtx) {
     var idNumber by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf(ctx.me.phone) }
     var notes by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var codeBusy by remember { mutableStateOf(false) }
+    var codeError by remember { mutableStateOf<String?>(null) }
+    var codeDone by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val digits = code.filter { it.isDigit() }
     AppScreen("Add a stand / shop / farm", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
+            zw.gov.chipingerdc.shared.ui.SectionCard("I have a council code") {
+                Text("Type the 12-digit code on the code letter from the council – like a ZESA meter number. Your stand or farm is added at once.",
+                    fontSize = 13.sp, color = CrdcColors.Muted)
+                Field("Council code", code, { v -> code = v.filter { it.isDigit() || it == ' ' }.take(16); codeError = null }, number = true)
+                codeError?.let { InfoBox(it, CrdcColors.Danger) }
+                codeDone?.let { InfoBox(it, CrdcColors.Green) }
+                PrimaryButton("Add with code", busy = codeBusy, enabled = digits.length == 12, onClick = {
+                    codeBusy = true; codeError = null
+                    scope.launch {
+                        runCatching {
+                            val r = ctx.sdk.postJson("stands/link-code/", buildJsonObject { put("code", digits); put("id", ctx.sdk.newId()) })
+                            (r["account"] as? kotlinx.serialization.json.JsonObject)?.let { ctx.sdk.store.upsert(Entities.ACCOUNTS, it) }
+                            (r["claim"] as? kotlinx.serialization.json.JsonObject)?.let { ctx.sdk.store.upsert(Entities.CLAIMS, it) }
+                            listOf(Entities.ACCOUNTS, Entities.PROPERTIES, Entities.BILLS, Entities.RECEIPTS, Entities.LICENCES).forEach { ctx.sdk.store.resetCursor(it) }
+                            codeDone = (r["message"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "Added."
+                            code = ""
+                            ctx.sdk.sync.sync()
+                        }.onFailure { codeError = userError(it) }
+                        codeBusy = false
+                    }
+                })
+            }
+            Text("No code? Register by stand number and the council will check it:", fontSize = 13.sp, color = CrdcColors.Muted)
             ChoicePicker("I am…", Choices.claimTypes, type) { type = it }
             Field("Stand number", stand, { stand = it })
             Picker("Shopping centre / township / growth point", areas.sortedBy { it.name }, area, { it.name }, { area = it })

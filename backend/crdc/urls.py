@@ -17,6 +17,7 @@ urlpatterns = [
     path("files/<str:token>/", __import__("api.views", fromlist=["attachment_public"]).attachment_public, name="attachment_public"),
     path("letters/<str:token>/", __import__("finance.views", fromlist=["letter_public"]).letter_public, name="letter_public"),
     path("licence/<str:token>/", __import__("finance.views", fromlist=["licence_public"]).licence_public, name="licence_public"),
+    path("stand-offer/<str:token>/", __import__("departments.views", fromlist=["stand_offer_public"]).stand_offer_public, name="stand_offer_public"),
     path("permit/<str:token>/", __import__("social.views", fromlist=["permit_public"]).permit_public, name="permit_public"),
     path("verify/permit/", __import__("social.views", fromlist=["permit_verify"]).permit_verify, name="permit_verify"),
     path("verify/licence/", __import__("finance.views", fromlist=["licence_verify"]).licence_verify, name="licence_verify"),

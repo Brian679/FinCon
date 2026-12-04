@@ -1,6 +1,6 @@
 {% extends "generic/detail.html" %}
 {% block below_details %}
-{% for sec in sections %}<div class="card shadow-sm mt-3"><div class="card-header">{{ sec.title }}</div><ul class="list-group list-group-flush">{% for a, b in sec.rows %}<li class="list-group-item small"><strong>{{ a }}</strong><br>{{ b }}</li>{% empty %}<li class="list-group-item text-muted small">None yet.</li>{% endfor %}</ul></div>{% endfor %}
+{% for sec in sections %}<div class="card shadow-sm mt-3"><div class="card-header">{{ sec.title }}{% if sec.link %} <a class="small ms-2" href="{{ sec.link }}">Open</a>{% endif %}</div><ul class="list-group list-group-flush">{% for a, b in sec.rows %}<li class="list-group-item small"><strong>{{ a }}</strong><br>{{ b }}</li>{% empty %}<li class="list-group-item text-muted small">None yet.</li>{% endfor %}</ul></div>{% endfor %}
 {% endblock %}
 {% block actions %}
 {% for act in actions %}

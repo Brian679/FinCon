@@ -19,6 +19,7 @@ object Entities {
     const val COMPLAINTS = "complaints"
     const val SERVICE_REQUESTS = "service_requests"
     const val STANDS = "stands"
+    const val STAND_MEETINGS = "stand_meetings"
     const val PROJECTS = "projects"
     const val AUDIT_FINDINGS = "audit_findings"
     const val LEAVE = "leave"
@@ -96,6 +97,8 @@ data class Property(
     val location: String = "", val ward: Int? = null, val landUse: String = "", val landUseLabel: String = "", val valuation: String = "0",
     val monthlyRates: String = "0", val hectares: String? = null, val isCouncilOwned: Boolean = false, val isActive: Boolean = true,
     val businessType: String? = null, val businessTypeName: String = "", val gps: String = "",
+    /** 12-digit council code the owner types in the app / website to add this stand or farm (like a ZESA meter number). */
+    val linkCode: String? = null,
 )
 
 @Serializable
@@ -128,6 +131,9 @@ data class Licence(
     val dueAt: String? = null, val createdAt: String = "", val localNote: String? = null,
     /** Shops: licence fee, lease and levy still owing – the licence is issued by itself once this is empty. */
     val stillToPay: List<Owing> = emptyList(),
+    /** Every bill to pay to get the licence (fee + the shop's rent and levy): paid together in one prompt. */
+    val billsToPay: List<String> = emptyList(),
+    val canRenew: Boolean = false,
 )
 
 @Serializable
@@ -206,6 +212,17 @@ data class StandApplication(
     val account: String? = null, val feeBill: String? = null, val fee: String? = null, val depositBill: String? = null, val deposit: String? = null,
     val depositPaid: Boolean = false, val waitingPosition: Int? = null, val joinedWaitingListAt: String? = null,
     val area: String? = null, val areaName: String = "",
+    val depositAmountPaid: String? = null, val depositOutstanding: String? = null,
+    /** USD still to pay before the stand number is issued (at least [issueShare] % of the price). */
+    val toGetStandNumber: String? = null, val issueShare: Int = 50,
+)
+
+/** A meeting a resident booked with the Growth Points office. */
+@Serializable
+data class StandMeeting(
+    val id: String, val reference: String = "", val application: String? = null, val applicationReference: String = "", val name: String = "",
+    val phone: String = "", val purpose: String = "", val preferredDate: String = "", val preferredTime: String? = null, val meetingAt: String? = null,
+    val venue: String = "", val status: String = "", val statusLabel: String = "", val officeNote: String = "", val localNote: String? = null,
 )
 
 /** A surveyed stand the council can allocate (Growth Point Manager's register). */

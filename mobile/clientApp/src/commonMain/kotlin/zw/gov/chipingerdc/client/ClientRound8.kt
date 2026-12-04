@@ -47,6 +47,7 @@ import zw.gov.chipingerdc.shared.model.Licence
 import zw.gov.chipingerdc.shared.model.RegisterRequest
 import zw.gov.chipingerdc.shared.model.RevenueHead
 import zw.gov.chipingerdc.shared.model.StandApplication
+import zw.gov.chipingerdc.shared.model.StandMeeting
 import zw.gov.chipingerdc.shared.rememberFilePicker
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.ChoicePicker
@@ -107,8 +108,17 @@ fun ClientHome(ctx: CCtx) {
                 }
                 if (total > 0) PrimaryButton("Pay my bills", onClick = { ctx.go(CScreen.Accounts) })
             }
+            licences.filter { it.status == "APPROVED" && it.stillToPay.isNotEmpty() }.forEach { l ->
+                val owe = l.stillToPay.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
+                SectionCard("${l.licenceTypeLabel}: ${l.businessName}") {
+                    Text(l.stillToPay.joinToString(" · ") { "${it.label} USD ${money(it.amount)}" }, fontSize = 13.sp, color = CrdcColors.Muted)
+                    PrimaryButton("Pay USD ${money(owe.toString())} to get my licence", onClick = {
+                        ctx.go(CScreen.PayBills(l.billsToPay.ifEmpty { listOfNotNull(l.bill) }))
+                    })
+                }
+            }
             if (accounts.isEmpty()) {
-                PrimaryButton("Add my stand / shop / farm", color = CrdcColors.Blue, onClick = { ctx.go(CScreen.RegisterStand) })
+                PrimaryButton("Add my stand / farm (council code)", color = CrdcColors.Blue, onClick = { ctx.go(CScreen.RegisterStand) })
             }
             val inProgress = certs.count { it.status in listOf("FEE_DUE", "PROCESSING") }
             val waiting = stands.firstOrNull { it.status in listOf("FEE_DUE", "RECEIVED", "SHORTLISTED", "APPROVED") }
@@ -292,10 +302,36 @@ fun StandsScreen(ctx: CCtx) {
     val list by ctx.sdk.observe(Entities.STANDS, StandApplication.serializer()).collectAsState(initial = emptyList())
     val bills by ctx.sdk.observe(Entities.BILLS, Bill.serializer()).collectAsState(initial = emptyList())
     fun paid(id: String?) = id != null && bills.firstOrNull { it.id == id }?.status == "PAID"
+    val meetings by ctx.sdk.observe(Entities.STAND_MEETINGS, StandMeeting.serializer()).collectAsState(initial = emptyList())
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var linkError by remember { mutableStateOf<String?>(null) }
+    fun openOffer(id: String) {
+        linkError = null
+        scope.launch {
+            runCatching { ctx.sdk.postJson("stands/$id/offer-link/", buildJsonObject { }) }
+                .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
+                .onFailure { linkError = userError(it) }
+        }
+    }
     AppScreen("Stand applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             item { PrimaryButton("Apply for a stand", onClick = { ctx.go(CScreen.ApplyStand) }) }
+            item { SecondaryButton("Book a meeting with the Growth Points office", { ctx.go(CScreen.BookMeeting()) }) }
+            linkError?.let { item { InfoBox(it, CrdcColors.Danger) } }
+            if (meetings.isNotEmpty()) item {
+                SectionCard("My meetings") {
+                    meetings.sortedByDescending { it.preferredDate }.take(10).forEach { m ->
+                        val whenText = m.meetingAt?.let { prettyDate(it) } ?: ("Asked for " + prettyDate(m.preferredDate) + (m.preferredTime?.let { " ${it.take(5)}" } ?: ""))
+                        RowCard(m.purpose, "$whenText · ${m.venue}" + if (m.officeNote.isNotBlank()) "\n${m.officeNote}" else "", null, m.statusLabel, m.status, m.localNote)
+                        if (m.status in listOf("REQUESTED", "CONFIRMED") && m.reference.isNotBlank() && m.reference != "(sending)")
+                            SecondaryButton("Cancel meeting ${m.reference}", {
+                                ctx.sdk.enqueue("stand_meeting.answer", "Cancel meeting", Entities.STAND_MEETINGS, m.id) { put("meeting", m.id); put("action", "cancel") }
+                            })
+                    }
+                }
+            }
             if (list.isEmpty()) item { Empty("No applications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { s ->
                 SectionCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}") {
@@ -306,12 +342,26 @@ fun StandsScreen(ctx: CCtx) {
                             PrimaryButton("Pay USD ${money(s.fee ?: "0")} and submit", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(s.feeBill))) })
                         "RECEIVED", "SHORTLISTED" -> s.waitingPosition?.let { KeyValue("Waiting list", "No. $it") }
                         "APPROVED" -> {
-                            KeyValue("Stand reserved", s.allocatedStand)
+                            InfoBox("Approved – a stand is reserved for you. Pay at least ${s.issueShare}% of the price and your stand number is issued.", CrdcColors.Green)
+                            KeyValue("Price of the stand", "USD ${money(s.deposit ?: "0")}")
+                            s.depositAmountPaid?.let { KeyValue("Paid so far", "USD ${money(it)}") }
+                            s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("To pay for the stand number", "USD ${money(it)}") }
                             if (s.depositBill != null && !(s.depositPaid || paid(s.depositBill)))
-                                PrimaryButton("Pay for the stand USD ${money(s.deposit ?: "0")}", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(s.depositBill))) })
+                                PrimaryButton("Pay for the stand", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(s.depositBill))) })
+                            SecondaryButton("Offer letter (A4)", { openOffer(s.id) })
                         }
-                        "ALLOCATED" -> KeyValue("Stand number", s.allocatedStand)
+                        "ALLOCATED" -> {
+                            KeyValue("Stand number", s.allocatedStand)
+                            s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { bal ->
+                                KeyValue("Balance on the stand", "USD ${money(bal)}")
+                                PrimaryButton("Pay the balance", onClick = { ctx.go(CScreen.PayBills(listOfNotNull(s.depositBill))) })
+                            }
+                            if (s.depositBill != null) SecondaryButton("Letter (A4)", { openOffer(s.id) })
+                        }
                     }
+                    if (s.status !in listOf("FEE_DUE", "REJECTED", "WITHDRAWN")) SecondaryButton("Book a meeting about this", {
+                        ctx.go(CScreen.BookMeeting(s.id, "My stand application ${s.reference}"))
+                    })
                     if (s.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("stand application ${s.reference}") {
                         ctx.sdk.deleteRecord(Entities.STANDS, s.id, "Delete stand application ${s.reference}")
                     }
@@ -326,29 +376,34 @@ fun ApplyStandScreen(ctx: CCtx) {
     val avail by ctx.sdk.observe(Entities.AVAILABLE_STANDS, AvailableStand.serializer()).collectAsState(initial = emptyList())
     val heads by ctx.sdk.observe(Entities.REVENUE_HEADS, RevenueHead.serializer()).collectAsState(initial = emptyList())
     var type by remember { mutableStateOf("RES") }
-    var area by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val areas = avail.filter { it.status == "AVAILABLE" && it.standType == type }.groupBy { it.area }
-        .map { (id, l) -> id to "${l.first().areaName} – ${l.size} available" }.sortedBy { it.second }
+    val allAreas by ctx.sdk.observe(Entities.TRADING_AREAS, zw.gov.chipingerdc.shared.model.TradingArea.serializer()).collectAsState(initial = emptyList())
+    val anyArea = "" to "Any area – offer me the first stand that comes out"
+    var area by remember { mutableStateOf<Pair<String, String>?>(anyArea) }
+    val free = avail.filter { it.status == "AVAILABLE" && it.standType == type }.groupBy { it.area }
+    val areas = listOf(anyArea) + (allAreas.map { it.id to it.name } + free.map { (id, l) -> id to l.first().areaName }).distinctBy { it.first }
+        .map { (id, name) -> id to (name + (free[id]?.size?.let { " – $it available" } ?: " – none yet (waiting list)")) }.sortedBy { it.second }
     val fee = heads.firstOrNull { it.code == "STAND-APP" }?.defaultAmount ?: "0"
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     AppScreen("Apply for a stand", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             ChoicePicker("Stand type", Choices.standTypes, type) { type = it; area = null }
-            if (areas.isEmpty()) Empty("No stands of this type are available right now.")
-            else Picker("Business centre", areas, area, { it.second }, { area = it })
+            Picker("Area you want", areas, area, { it.second }, { area = it })
+            Text("You can apply even where there are no stands yet: you join the waiting list and are told as soon as stands come out " +
+                "in your area – or in another area.", fontSize = 13.sp, color = CrdcColors.Muted)
             KeyValue("Application fee", "USD ${money(fee)}")
             InfoBox("Your application is submitted when the application fee is paid (EcoCash or InnBucks).")
             PrimaryButton(if (busy) "Sending…" else "Apply and pay the fee", enabled = area != null && !busy, onClick = {
                 val id = ctx.sdk.newId()
                 val a = area!!
-                val name = a.second.substringBefore(" – ")
+                val name = if (a.first.isBlank()) "Any area" else a.second.substringBefore(" – ")
                 val optimistic = buildJsonObject {
-                    put("id", id); put("reference", "(sending)"); put("stand_type", type); put("area", a.first); put("area_name", name)
+                    put("id", id); put("reference", "(sending)"); put("stand_type", type); if (a.first.isNotBlank()) put("area", a.first); put("area_name", name)
                     put("preferred_location", name); put("status", "FEE_DUE"); put("status_label", "Waiting to send"); put("updated_at", ctx.sdk.nowIso())
                 }
                 ctx.sdk.enqueue("stand.create", "Stand application", Entities.STANDS, id, optimistic) {
-                    put("id", id); put("stand_type", type); put("area", a.first); put("national_id", ctx.me.nationalId); put("phone", ctx.me.phone)
+                    put("id", id); put("stand_type", type); if (a.first.isNotBlank()) put("area", a.first)
+                    put("national_id", ctx.me.nationalId); put("phone", ctx.me.phone)
                 }
                 listOf(Entities.ACCOUNTS, Entities.BILLS).forEach { ctx.sdk.store.resetCursor(it) }
                 busy = true
@@ -504,6 +559,40 @@ fun AppSettingsScreen(ctx: CCtx) {
                 KeyValue("Version", "1.0")
                 KeyValue("Phone", zw.gov.chipingerdc.shared.platformName)
             }
+        }
+    }
+}
+
+
+/** Book a meeting with the Growth Points office (about an application, an offer, a payment plan …). */
+@Composable
+fun BookMeetingScreen(ctx: CCtx, applicationId: String?, about: String) {
+    val dates = remember { nextDays(30).filter { !it.second.startsWith("Sat") && !it.second.startsWith("Sun") } }
+    var day by remember { mutableStateOf(dates.getOrNull(1)?.first ?: dates.first().first) }
+    val times = listOf("08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "14:00", "14:30", "15:00", "15:30").map { it to it }
+    var time by remember { mutableStateOf("09:00") }
+    var purpose by remember { mutableStateOf(about) }
+    var phone by remember { mutableStateOf(ctx.me.phone) }
+    AppScreen("Book a meeting", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        ScrollColumn {
+            InfoBox("Choose a day and time. The Growth Points office confirms it (or suggests another time) by notification and SMS.")
+            Field("What is the meeting about? *", purpose, { purpose = it }, singleLine = false, minLines = 2)
+            ChoicePicker("Day", dates, day) { day = it }
+            ChoicePicker("Time", times, time) { time = it }
+            Field("Phone number", phone, { phone = it })
+            PrimaryButton("Send meeting request", enabled = purpose.isNotBlank(), onClick = {
+                val id = ctx.sdk.newId()
+                val optimistic = buildJsonObject {
+                    put("id", id); put("reference", "(sending)"); put("purpose", purpose); put("preferred_date", day); put("preferred_time", time)
+                    put("venue", "Growth Points office"); put("status", "REQUESTED"); put("status_label", "Waiting to send"); put("updated_at", ctx.sdk.nowIso())
+                    put("local_note", "Sending")
+                }
+                ctx.sdk.enqueue("stand_meeting.book", "Meeting request", Entities.STAND_MEETINGS, id, optimistic) {
+                    put("id", id); put("purpose", purpose); put("preferred_date", day); put("preferred_time", time); put("phone", phone)
+                    applicationId?.let { put("application", it) }
+                }
+                ctx.back()
+            })
         }
     }
 }

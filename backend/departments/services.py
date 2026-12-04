@@ -2,6 +2,7 @@
 mobile sync so the same stage-by-stage rules apply everywhere."""
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -265,13 +266,11 @@ def apply_for_stand(user, *, stand_type, preferred_location="", ward=None, notes
     from finance.services import client_own_account
 
     kwargs = {"id": app_id} if app_id else {}
+    # Anyone can join the waiting list – for an area with no stands yet, or for any area. They are told when stands come out.
     if area is not None:
-        if not AvailableStand.objects.alive().filter(area=area, stand_type=stand_type, status=AvailableStand.Status.AVAILABLE).exists():
-            raise ValidationError(f"No {dict(StandApplication.StandType.choices)[stand_type].lower()} stands are available in {area.name} at the moment.")
         preferred_location = preferred_location or area.name
         ward = ward or area.ward
-    if not preferred_location:
-        raise ValidationError("Choose the business centre.")
+    preferred_location = (preferred_location or "").strip() or ANY_AREA
     kwargs["area"] = area
     if user.is_client:
         if StandApplication.objects.alive().filter(applicant=user, status__in=[StandApplication.Status.FEE_DUE, StandApplication.Status.RECEIVED,
@@ -301,23 +300,181 @@ def apply_for_stand(user, *, stand_type, preferred_location="", ward=None, notes
     return st
 
 
+ANY_AREA = "Any area"
+
+
 def _join_waiting_list(st):
     st.status, st.joined_waiting_list_at = StandApplication.Status.RECEIVED, timezone.now()
     st.save(update_fields=["status", "joined_waiting_list_at", "updated_at"])
     if st.applicant_id:
+        free = AvailableStand.objects.alive().filter(status=AvailableStand.Status.AVAILABLE, stand_type=st.stand_type)
+        now = (" Stands are available there now." if st.area_id and free.filter(area=st.area).exists() else
+               " There are no stands there yet – you will be told as soon as stands come out." if st.area_id else
+               " You will be told when stands come out in any area.")
         notify([st.applicant], f"You are on the stand waiting list – number {st.waiting_position}",
-               f"{st.get_stand_type_display()} stand, {st.preferred_location}. You will be notified when a stand is allocated to you.")
+               f"{st.get_stand_type_display()} stand, {st.preferred_location}.{now}")
     managers = [u for u in get_user_model().objects.filter(is_active=True) if u.has_cap("stands.allocate")]
     notify(managers, f"New stand application on the waiting list: {st.reference}", f"{st.applicant_name} – {st.preferred_location}",
            f"/staff/growth-points/stands/{st.pk}/")
 
 
+def stand_issue_share():
+    """Share of the stand price that must be paid before the stand number is issued (the rest is paid off afterwards)."""
+    return Decimal(str(getattr(settings, "STAND_ISSUE_SHARE", "0.5")))
+
+
+def stand_amount_to_issue(st):
+    """USD still to pay before the stand number is issued (0 when enough is paid)."""
+    b = st.deposit_bill
+    if b is None:
+        return Decimal(0)
+    need = (b.amount * stand_issue_share()).quantize(Decimal("0.01"))
+    return max(need - b.amount_paid, Decimal(0))
+
+
 def settle_stand_fees(account):
-    """After a payment: a paid waiting-list fee submits the application (waiting list); a paid stand price issues the stand."""
+    """After a payment: a paid waiting-list fee submits the application (waiting list); once at least half the stand price
+    (STAND_ISSUE_SHARE) is paid the stand number is issued and the stand is put on the applicant's account."""
     for st in StandApplication.objects.alive().filter(account=account, status=StandApplication.Status.FEE_DUE, fee_bill__status="PAID"):
         _join_waiting_list(st)
-    for st in StandApplication.objects.alive().filter(account=account, status=StandApplication.Status.APPROVED, deposit_bill__status="PAID"):
-        _issue_stand(st)
+    for st in StandApplication.objects.alive().filter(account=account, status=StandApplication.Status.APPROVED, deposit_bill__isnull=False
+                                                      ).select_related("deposit_bill"):
+        if st.deposit_bill.status == "PAID" or stand_amount_to_issue(st) <= 0:
+            _issue_stand(st)
+
+
+def announce_new_stands(area, stand_type):
+    """New stands have come out in ``area``: tell everyone waiting for that type of stand – those who chose this area (or any
+    area) that stands are available in their area; those waiting for another area which area the stands are in."""
+    from core.messaging import notify_client
+
+    n = AvailableStand.objects.alive().filter(area=area, stand_type=stand_type, status=AvailableStand.Status.AVAILABLE).count()
+    if not n:
+        return 0
+    kind = dict(StandApplication.StandType.choices)[stand_type].lower()
+    told = 0
+    waiting = StandApplication.objects.alive().filter(stand_type=stand_type, status__in=[StandApplication.Status.RECEIVED,
+                                                                                        StandApplication.Status.SHORTLISTED])
+    for st in waiting.select_related("applicant", "area"):
+        place = (st.preferred_location or "").strip()
+        pos = f" You are number {st.waiting_position} on the waiting list." if st.waiting_position else ""
+        stands = f"{n} {kind} stand{'s' if n != 1 else ''}"
+        if st.area_id == area.pk or (st.area_id is None and place and place != ANY_AREA
+                                     and (place.lower() in area.name.lower() or area.name.lower() in place.lower())):
+            subject = f"Stands now available in {area.name}"
+            body = f"{stands} came out in {area.name}, the area you chose.{pos} The Growth Points office will contact you with an offer."
+        elif st.area_id is None and place in ("", ANY_AREA):
+            subject = f"New stands in {area.name}"
+            body = f"{stands} came out in {area.name}. You applied for any area, so you can be offered one there.{pos}"
+        else:
+            wanted = st.area.name if st.area_id else place
+            subject = f"New stands in {area.name} (not your chosen area)"
+            body = (f"{stands} came out in {area.name}. You are waiting for {wanted}. If {area.name} suits you, "
+                    f"book a meeting with the Growth Points office or apply for {area.name}.")
+        notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, subject=subject, body=body,
+                      campaign="New stands", link="/portal/stands/")
+        told += 1
+    return told
+
+
+def _stands_came_out(sender, instance, created, **kwargs):
+    """Signal: an available stand was added (or put back on the market). One announcement per area and type per day, even when
+    a whole layout is imported at once."""
+    from django.core.cache import cache
+
+    if instance.is_deleted or instance.status != AvailableStand.Status.AVAILABLE:
+        return
+    if not created and getattr(instance, "_was_status", None) == AvailableStand.Status.AVAILABLE:
+        return
+    key = f"stands-announced:{instance.area_id}:{instance.stand_type}:{timezone.localdate()}"
+    if cache.get(key):
+        return
+    cache.set(key, 1, 60 * 60 * 24)
+    area, kind = instance.area, instance.stand_type
+    transaction.on_commit(lambda: announce_new_stands(area, kind))
+
+
+STAND_OFFER_SALT = "crdc-stand-offer"
+
+
+def stand_offer_context(st, request):
+    """Everything the A4 offer letter shows: the stand, its price, what to pay before the number is issued, and the terms."""
+    from django.templatetags.static import static
+
+    av = AvailableStand.objects.filter(application=st).select_related("area").first()
+    bill = st.deposit_bill
+    price = bill.amount if bill else (av.price if av else Decimal(0))
+    share = stand_issue_share()
+    return {
+        "st": st, "av": av, "bill": bill, "price": price, "paid": bill.amount_paid if bill else Decimal(0),
+        "balance": bill.outstanding if bill else Decimal(0), "share_pct": int(share * 100),
+        "to_issue": (price * share).quantize(Decimal("0.01")), "still_to_issue": stand_amount_to_issue(st) if bill else Decimal(0),
+        "issued": st.status == StandApplication.Status.ALLOCATED, "title": "Offer of a stand",
+        "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
+        "pay_by": bill.due_date if bill else None,
+    }
+
+
+def book_stand_meeting(user, *, purpose, preferred_date, preferred_time=None, application=None, name="", phone="", meeting_id=None):
+    """A resident asks for a meeting with the Growth Points office."""
+    from .models import StandMeeting
+
+    if preferred_date is None or preferred_date < timezone.localdate():
+        raise ValidationError("Choose a date from today onwards.")
+    if preferred_date.weekday() >= 5:
+        raise ValidationError("The office is open Monday to Friday – choose a weekday.")
+    if not (purpose or "").strip():
+        raise ValidationError("Say what the meeting is about.")
+    if application is not None and user.is_client and application.applicant_id != user.pk:
+        raise PermissionDenied("This is not your application.")
+    kwargs = {"id": meeting_id} if meeting_id else {}
+    m = StandMeeting.objects.create(requested_by=user if user.is_client else None, application=application, purpose=purpose.strip()[:255],
+                                    name=name or user.get_full_name() or user.username, phone=phone or user.phone or "",
+                                    preferred_date=preferred_date, preferred_time=preferred_time, created_by=user, **kwargs)
+    managers = [u for u in get_user_model().objects.filter(is_active=True) if u.has_cap("stands.manage")]
+    notify(managers, f"Meeting requested: {m.name}", f"{m.purpose} – {preferred_date:%d %b}{f' {preferred_time:%H:%M}' if preferred_time else ''}",
+           f"/staff/growth-points/meetings/")
+    if user.is_client:
+        notify([user], f"Meeting request {m.reference} sent", "The Growth Points office will confirm the time.")
+    return m
+
+
+def answer_stand_meeting(user, m, action, *, meeting_at=None, note=""):
+    """confirm (at the time asked for, or another time), decline, held or cancel."""
+    from core.messaging import notify_client
+
+    from .models import StandMeeting
+
+    if action == "cancel" and user.is_client and m.requested_by_id == user.pk:
+        if m.status not in (StandMeeting.Status.REQUESTED, StandMeeting.Status.CONFIRMED):
+            raise ValidationError("This meeting can no longer be cancelled.")
+        m.status = StandMeeting.Status.CANCELLED
+        m.save()
+        return m
+    _need(user, "stands.manage")
+    if action == "confirm":
+        if meeting_at is None:
+            from datetime import datetime, time
+
+            meeting_at = timezone.make_aware(datetime.combine(m.preferred_date, m.preferred_time or time(9, 0)))
+        m.status, m.meeting_at = StandMeeting.Status.CONFIRMED, meeting_at
+        when = timezone.localtime(meeting_at)
+        notify_client(users=[m.requested_by] if m.requested_by_id else [], phone="" if m.requested_by_id else m.phone, sent_by=user,
+                      subject=f"Meeting confirmed: {when:%a %d %b %Y, %H:%M}",
+                      body=f"{m.venue}. About: {m.purpose}." + (f" {note}" if note else ""))
+    elif action == "decline":
+        m.status = StandMeeting.Status.DECLINED
+        notify_client(users=[m.requested_by] if m.requested_by_id else [], phone="" if m.requested_by_id else m.phone, sent_by=user,
+                      subject=f"Meeting request {m.reference} not possible", body=note or "Please choose another day or call the office.")
+    elif action == "held":
+        m.status = StandMeeting.Status.HELD
+    elif action == "cancel":
+        m.status = StandMeeting.Status.CANCELLED
+    else:
+        raise ValidationError("Unknown action.")
+    m.office_note, m.handled_by = note or m.office_note, user
+    m.save()
+    return m
 
 
 def stand_action(user, st, action, *, stand="", note="", deposit=None, price=None):
@@ -363,10 +520,14 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
             st.account.recalculate()
             st.status = StandApplication.Status.APPROVED
             st.save()
+            share = stand_issue_share()
             notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user, campaign="Stand allocation",
                           subject=f"Stand application {st.reference} approved",
-                          body=f"Stand {number} ({st.area or st.preferred_location}) is reserved for you. Pay USD {amount:,.2f} in the app or at the "
-                               f"council offices and the stand is issued to you.")
+                          body=f"A {st.get_stand_type_display().lower()} stand in {st.area or st.preferred_location}"
+                               f"{f' ({av.size_sqm:,.0f} m²)' if av and av.size_sqm else ''} is reserved for you. It costs USD {amount:,.2f}. "
+                               f"Pay at least USD {(amount * share).quantize(Decimal('0.01')):,.2f} ({share * 100:.0f}%) in the app or at the council "
+                               f"offices and your stand number is issued. Your offer letter is in the app under Stand applications.",
+                          link="/portal/stands/")
         else:
             _issue_stand(st, user)
     elif action == "reject":
@@ -394,13 +555,26 @@ def _issue_stand(st, user=None):
     if av:
         av.status = AvailableStand.Status.SOLD
         av.save()
-    if st.account_id and not Property.objects.alive().filter(account=st.account, stand_number=st.allocated_stand).exists():
-        use = {"RES": "RES", "COM": "COM", "IND": "IND", "INST": "INST"}.get(st.stand_type, "RES")
-        Property.objects.create(account=st.account, stand_number=st.allocated_stand, area=st.area, location=(st.area.name if st.area_id else st.preferred_location),
-                                ward=st.ward, land_use=use, size_sqm=av.size_sqm if av else None, created_by=user or st.created_by)
+    prop = None
+    if st.account_id:
+        prop = Property.objects.alive().filter(account=st.account, stand_number=st.allocated_stand).first()
+        if prop is None:
+            use = {"RES": "RES", "COM": "COM", "IND": "IND", "INST": "INST"}.get(st.stand_type, "RES")
+            prop = Property.objects.create(account=st.account, stand_number=st.allocated_stand, area=st.area,
+                                           location=(st.area.name if st.area_id else st.preferred_location),
+                                           ward=st.ward, land_use=use, size_sqm=av.size_sqm if av else None, created_by=user or st.created_by)
+    balance = Decimal(0)
+    if st.deposit_bill_id:
+        bill = st.deposit_bill
+        bill.refresh_from_db()
+        balance = bill.outstanding
+        if prop is not None and bill.property_id is None:
+            type(bill).objects.filter(pk=bill.pk).update(property=prop, updated_at=timezone.now())   # the balance shows on the new stand
+    owe = (f" The balance of USD {balance:,.2f} is on the stand's bills – pay it off in the app or at the council offices."
+           if balance > 0 else "")
     notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user, campaign="Stand allocation",
                   subject=f"Stand {st.allocated_stand} is yours",
-                  body=f"Stand {st.allocated_stand}, {st.area or st.preferred_location} has been issued to you. It now appears under My stands.")
+                  body=f"Stand {st.allocated_stand}, {st.area or st.preferred_location} has been issued to you. It now appears under My stands.{owe}")
 
 
 @transaction.atomic

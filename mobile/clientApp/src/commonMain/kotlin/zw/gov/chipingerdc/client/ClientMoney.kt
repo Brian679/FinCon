@@ -202,7 +202,7 @@ fun StatementsScreen(ctx: CCtx) {
                     ctx.go(CScreen.Account(a.id))
                 }
             }
-            item { SecondaryButton("Register my stand / shop", { ctx.go(CScreen.RegisterStand) }) }
+            item { SecondaryButton("Add my stand / farm with council code", { ctx.go(CScreen.RegisterStand) }) }
         }
     }
 }

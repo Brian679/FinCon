@@ -1008,6 +1008,43 @@ class AvailableStand(SyncModel):
         return f"Stand {self.stand_number}, {self.area}"
 
 
+class StandMeeting(SyncModel):
+    """A resident books a meeting with the Growth Points office (about a stand application, an offer, payment terms …).
+    The office confirms the time or suggests another."""
+
+    class Status(models.TextChoices):
+        REQUESTED = "REQUESTED", "Requested – waiting for the office"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        DECLINED = "DECLINED", "Declined"
+        HELD = "HELD", "Held"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="stand_meetings")
+    application = models.ForeignKey(StandApplication, null=True, blank=True, on_delete=models.SET_NULL, related_name="meetings")
+    name = models.CharField(max_length=200)
+    phone = models.CharField(max_length=30, blank=True)
+    purpose = models.CharField(max_length=255)
+    preferred_date = models.DateField()
+    preferred_time = models.TimeField(null=True, blank=True)
+    meeting_at = models.DateTimeField(null=True, blank=True, help_text="The time the office confirmed")
+    venue = models.CharField(max_length=150, default="Growth Points office")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.REQUESTED, db_index=True)
+    office_note = models.CharField(max_length=255, blank=True)
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-preferred_date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} {self.name} – {self.purpose}"
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("MTG", 5)
+        super().save(*args, **kwargs)
+
+
 # ======================================================= Administration – HR, fleet, procurement
 class StaffRecord(SyncModel):
     """HR file for an employee: employment terms, key dates and next of kin (HR only)."""

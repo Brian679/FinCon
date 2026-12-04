@@ -1,6 +1,15 @@
-{% extends "base.html" %}{% load deletion %}
+{% extends "base.html" %}{% load deletion humanize %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3"><h1 class="h3">My licences</h1><a class="btn btn-primary" href="{% url 'portal:licence_apply' %}">+ Apply / renew</a></div>
+<div class="d-flex justify-content-between mb-3"><h1 class="h3">My licences</h1><a class="btn btn-primary" href="{% url 'portal:licence_apply' %}">+ Apply for a licence</a></div>
+{% for l in licences %}{% if l.to_pay %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div><strong>{{ l.get_licence_type_display }} {{ l.number }} – {{ l.business_name }}</strong><br>
+To get this licence pay: {% for label, amt in l.owing %}{{ label }} USD {{ amt|floatformat:2|intcomma }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+It is issued automatically once everything is paid.</div>
+<a class="btn btn-primary" href="{% url 'portal:pay_bills' %}?ids={{ l.to_pay_ids }}">Pay USD {{ l.to_pay_total|floatformat:2|intcomma }} now</a></div>
+{% endif %}{% endfor %}
 <div class="card shadow-sm"><table class="table mb-0" data-search="Search licences"><thead><tr><th>No.</th><th>Type</th><th>Business</th><th>Status</th><th>Fee</th><th>Expires</th><th></th></tr></thead>
-{% for l in licences %}<tr><td>{{ l.number }}</td><td>{{ l.get_licence_type_display }}</td><td>{{ l.business_name }}</td><td>{{ l.get_status_display }}</td><td>USD {{ l.fee }}</td><td>{{ l.expiry_date|default:"" }}</td><td>{% if l.status == 'APPROVED' and l.bill %}<a class="btn btn-sm btn-primary" href="{% url 'portal:pay' %}?bill={{ l.bill.pk }}">Pay fee</a>{% elif l.status == 'ISSUED' %}<a class="btn btn-sm btn-success" href="{% url 'portal:licence_certificate' l.pk %}">Print licence</a>{% endif %} {% delete_button l %}</td></tr>{% empty %}<tr><td colspan="7" class="text-muted">No licences.</td></tr>{% endfor %}</table></div>
+{% for l in licences %}<tr><td>{{ l.number }}</td><td>{{ l.get_licence_type_display }}</td><td>{{ l.business_name }}</td><td>{{ l.get_status_display }}</td><td>USD {{ l.fee }}</td><td>{{ l.expiry_date|default:"" }}</td><td class="text-nowrap">{% if l.to_pay %}<a class="btn btn-sm btn-primary" href="{% url 'portal:pay_bills' %}?ids={{ l.to_pay_ids }}">Pay USD {{ l.to_pay_total|floatformat:2|intcomma }}</a>{% elif l.status == 'ISSUED' %}<a class="btn btn-sm btn-success" href="{% url 'portal:licence_certificate' l.pk %}">Print licence</a>{% endif %}
+{% if l.renewable %}<form method="post" action="{% url 'portal:licence_renew' l.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Renew</button></form>{% endif %} {% delete_button l %}</td></tr>{% empty %}<tr><td colspan="7" class="text-muted">No licences.</td></tr>{% endfor %}</table></div>
+<p class="small text-muted mt-2">A shop licence is issued as soon as the licence fee and the shop's rent and levies are paid – all can be paid here in one go with EcoCash or InnBucks.</p>
 {% endblock %}
