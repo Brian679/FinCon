@@ -1,6 +1,5 @@
 """Public information shown on the residents' website landing page (mirrors the council's own website)."""
 from django.conf import settings
-from django.utils.safestring import mark_safe
 
 IMAGE_DIR = "img/landing"
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
@@ -14,63 +13,82 @@ def landing_images():
     band = next((f"{IMAGE_DIR}/{f}" for f in files if f.lower().startswith("band")), None)
     return {"hero_images": hero, "band_image": band or (hero[1] if len(hero) > 1 else (hero[0] if hero else None))}
 
-# Line icons (24×24, stroke) – crisp on every phone, unlike emoji
-ICONS = {
-    "pay": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
-    "home": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-    "doc": '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
-    "plan": '<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>',
-    "permit": '<path d="M3 17h2l2-6h10l2 6h2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M8 11l1-4h6l1 4"/>',
-    "check": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
-    "fault": '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
-    "talk": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
-    "stand": '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-}
-
-QUICK_LINKS = [
-    ("pay", "Pay bills", "Rates, levies, leases and licences", "portal:bills"),
-    ("permit", "Apply for a permit", "Sand, gravel, firewood and more", "portal:permits"),
-    ("check", "Verify a document", "Permits, licences, letters, receipts", "verify"),
-    ("fault", "Report a problem", "Water, roads, refuse, lights", "portal:requests"),
+ABOUT = [
+    "Chipinge Rural District Council is the local authority for Chipinge District in Manicaland Province. The district had a "
+    "population of 326 476 at the 2012 national census and is home mainly to the Ndau people.",
+    "Before independence in 1980 the district was run by two local authorities: a Rural Council for the commercial farming areas and "
+    "Chief's and District Councils for the communal lands. Under the Rural District Councils Act the two were merged into one "
+    "council in the mid-1990s. Chipinge town was once administered by a Town Board under the council.",
+    "The council is led by elected ward councillors who sit in full council and its committees, and is run day to day by the Chief "
+    "Executive Officer and the heads of department.",
 ]
 
-SERVICES = [
-    ("home", "My properties", "Balances and statements for every stand or farm you hold."),
-    ("doc", "Statements and receipts", "Every bill and payment, with printable receipts."),
-    ("stand", "Stand applications", "Apply for a residential, commercial or institutional stand."),
-    ("plan", "Building plans", "Submit plans for appraisal and follow their progress."),
-    ("doc", "Proof of residence", "Request a letter that can be verified online."),
-    ("talk", "Feedback", "Complaints, compliments and suggestions to the council."),
+LEADERSHIP = [
+    ("Ald. Godfrey Makuyana", "Council Chairperson", "Ward 4"),
+    ("Cllr. Edmore Masiya", "Vice Chairperson", "Ward 28"),
+    ("Mr. Blessing Mamvosha", "Chief Executive Officer", "Secretariat"),
+    ("Mr. Rekai E. Murire", "Treasurer", "Finance"),
+    ("Mr. Takesure Maduveko", "Administration & HR Officer", "Administration & HR"),
+    ("Eng. Henry Dhliwayo", "District Engineer", "Technical Services"),
+    ("Mr. Microt Mudodo", "Social Services Officer", "Social Services"),
+    ("Mr. Jimmy Kumbula", "Internal Auditor", "Internal Audit"),
 ]
 
+# department, head, what it does, committee (chair, members, meets)
 DEPARTMENTS = [
-    ("Administration and Human Resources", "Council and committee secretariat, records, human resources, ward coordination and public relations."),
-    ("Finance", "Billing of rates, levies and licences, revenue collection, budgets, procurement and financial reporting."),
-    ("Social Services", "Health centres, schools, community halls, cemeteries, natural resources and environmental management."),
-    ("Technical Services", ("Plan appraisal, building inspections, stand creation, boundary disputes, roads, bridges, stormwater drainage "
-                           "and refuse collection.")),
-    ("Audit", "Internal audit, risk management and compliance with council policies and the law."),
-    ("Legal Services", "By-laws, contracts, leases, enforcement and the council's legal matters."),
+    ("Finance", "Treasurer – Mr. Rekai E. Murire",
+     ["Debtors and creditors", "Billing and revenue collection", "Central accounting, budgets and financial reporting"],
+     "Finance Committee – chaired by Cllr. Piason Sithole; 7 councillors; meets monthly"),
+    ("Administration & Human Resources", "Administration & HR Officer – Mr. Takesure Maduveko",
+     ["Human resources management", "Information and records management", "Procurement", "General administration"],
+     "Administration & HR Committee – chaired by Ald. Phibeon Machuwaire; 8 councillors"),
+    ("Technical Services", "District Engineer – Eng. Henry Dhliwayo",
+     ["Roads, bridges and stormwater drainage", "Fleet and equipment", "Planning, building inspections and development control",
+      "New stands, boundary disputes and leases", "Refuse collection"],
+     "Technical Services Committee – chaired by Cllr. Willard Munoko; 7 councillors; meets quarterly"),
+    ("Social Services", "Social Services Officer – Mr. Microt Mudodo",
+     ["Health centres and outreach programmes", "Schools, pre-schools and libraries", "Housing, community halls and parks",
+      "Cemeteries and rural water supply", "Coordination with development partners"],
+     "Social Services Committee – chaired by Cllr. Chineni Mapungwana; 8 councillors"),
+    ("Internal Audit", "Internal Auditor – Mr. Jimmy Kumbula",
+     ["Risk management and internal controls", "Governance reviews", "Support to external audits"],
+     "Audit Committee – chaired by Cllr. Hilda Mafaone; 7 councillors"),
 ]
 
-FAQS = [
-    ("What are the council's office hours?", "Monday to Friday, 08:00 to 17:00. The offices are closed on weekends and public holidays."),
-    ("How can I pay my rates, levies or licence fees?", "Online through your account by EcoCash, OneMoney, InnBucks or card, "
-                                                        "or at any council office by cash, swipe, ZIPIT or bank transfer."),
-    ("Where do I find my property code?", "The 12-digit property code is printed on your bill and statement. The council office can also provide it."),
-    ("How do I apply for a building permit?", "Submit your building plans online under Building plans or at the council offices. "
-                                              "Technical Services appraises the plans and inspects the building at each stage."),
-    ("How do I obtain a business licence?", "Apply at the council offices with your ID or company documents, premises details and, for food "
-                                            "premises, a health certificate. Licence bills then appear in your account."),
-    ("How do I check that a document is genuine?", "Open Verify a document, choose the document type and enter the number printed on it."),
+HELP = [
+    ("General inquiries", [
+        ("When are the council offices open?", "Monday to Friday, 08:00 to 17:00. The offices are closed on weekends and public holidays."),
+        ("Where are the council offices?", "The head office is at 858 E.D. Mnangagwa Street (Stand 858), Chipinge. There is a sub-office at Checheche Growth Point."),
+        ("How can I pay council bills?", "By EcoCash, swipe, cash, ZIPIT, bank transfer or Paynow at the council offices, or online after logging in."),
+    ]),
+    ("Licences and permits", [
+        ("How do I apply for a building permit or business licence?", "Apply at the council office with all the required documents. "
+                                                                       "Plans are appraised by Technical Services."),
+        ("What do I need to run a food stall?", "A food vendor permit, compliance with health and safety standards and payment of the "
+                                                "applicable fees."),
+        ("Can I run a business from home?", "Yes, if the premises comply with zoning rules and the business is registered."),
+    ]),
+    ("Residential stands", [
+        ("How do I apply for a stand?", "Apply online or in person at the council office with proof of identity and residence. "
+                                        "Stands are allocated after council review and may be placed on a waiting list."),
+        ("How much does a stand cost?", "Prices depend on the location and size of the stand. Ask at the council office for current "
+                                        "prices and payment plans."),
+        ("Where are stands available?", "Residential stands are currently available at Maunganidze Growth Point."),
+        ("What rules apply when building?", "Buildings must follow the zoning and setback rules. The planning section explains them "
+                                            "before you build."),
+    ]),
+    ("Public health and public works", [
+        ("How do I report a public health concern?", "Contact the public health section by phone or email, or report it at the council offices."),
+        ("How do I report a broken streetlight, road or water leak?", "Call or email the council's technical services, or report it at "
+                                                                      "the nearest council office."),
+    ]),
 ]
 
-
-def icon(name):
-    return mark_safe(f'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" '
-                     f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[name]}</svg>')
+def initials(name):
+    words = [w for w in name.replace(".", " ").split() if w[:1].isupper() and w.lower() not in ("mr", "mrs", "ms", "eng", "cllr", "ald", "dr")]
+    return (words[0][0] + words[-1][0]) if len(words) > 1 else name[:2].upper()
 
 
 def context():
-    return {"quick_links": [(icon(i), t, d, u) for i, t, d, u in QUICK_LINKS], "services": [(icon(i), t, d) for i, t, d in SERVICES],
-            "departments": DEPARTMENTS, "faqs": FAQS, **landing_images()}
+    return {"about": ABOUT, "leaders": [(n, r, w, initials(n)) for n, r, w in LEADERSHIP], "departments": DEPARTMENTS, "help": HELP,
+            **landing_images()}

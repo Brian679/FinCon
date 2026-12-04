@@ -4,70 +4,83 @@
 {% block content %}
 <div class="lp">
 
+<nav class="lp-nav" aria-label="On this page">
+  <a href="#about">About</a><a href="#leadership">Leadership</a><a href="#departments">Departments</a><a href="#help">Help centre</a>{% if notices %}<a href="#notices">Notices</a>{% endif %}<a href="#contact">Contact</a>
+</nav>
+
 <section class="lp-hero{% if hero_images %} has-photos{% endif %}">
   {% for img in hero_images %}<div class="lp-slide{% if forloop.first %} on{% endif %}" style="background-image:url('{% static img %}')"></div>{% endfor %}
   <div class="lp-hero-text">
-    <p class="lp-kicker">Online services</p>
-    <h1>Welcome to {{ COUNCIL.NAME }}</h1>
+    <h1>{{ COUNCIL.NAME }}</h1>
     <p class="lp-vision">{{ COUNCIL.VISION }}</p>
     <div class="lp-cta">
       <a class="lp-btn lp-btn-gold" href="{% url 'portal:register' %}">Create an account</a>
       <a class="lp-btn lp-btn-ghost" href="{% url 'portal:login' %}">Log in</a>
     </div>
+    <p class="lp-cta-note">Log in to pay council bills, view statements and make applications.</p>
   </div>
-</section>
-
-<section class="lp-quick" aria-label="Quick links">
-  {% for svg, name, text, url in quick_links %}<a class="lp-q" href="{% url url %}"><span class="lp-q-ico">{{ svg }}</span><span><strong>{{ name }}</strong><small>{{ text }}</small></span></a>{% endfor %}
 </section>
 
 <section id="about" class="lp-section">
   <h2>About the council</h2>
   <div class="lp-about">
-    <div class="lp-card"><h3>Vision</h3><p>{{ COUNCIL.VISION }}</p></div>
-    <div class="lp-card"><h3>Mission</h3><p>{{ COUNCIL.MISSION }}</p></div>
-    <div class="lp-card"><h3>Core values</h3><p class="lp-values"><span>Proactive</span><span>Integrity</span><span>Teamwork</span><span>Transparency</span><span>Accountability</span></p></div>
+    <div class="lp-text">{% for para in about %}<p>{{ para }}</p>{% endfor %}</div>
+    <div class="lp-facts">
+      <div class="lp-fact"><span>Vision</span><p>{{ COUNCIL.VISION }}</p></div>
+      <div class="lp-fact"><span>Mission</span><p>{{ COUNCIL.MISSION }}</p></div>
+      <div class="lp-fact"><span>Core values</span><p class="lp-values"><b>Proactive</b><b>Integrity</b><b>Teamwork</b><b>Transparency</b><b>Accountability</b></p></div>
+      <div class="lp-fact"><span>Mandate</span><p>{{ COUNCIL.MANDATE }}</p></div>
+    </div>
   </div>
 </section>
 
-<section id="services" class="lp-section lp-band{% if band_image %} has-photo{% endif %}"{% if band_image %} style="--band-img:url('{% static band_image %}')"{% endif %}>
-  <h2>Our online services</h2>
-  <div class="lp-services">
-    {% for svg, name, text in services %}<div class="lp-s"><span class="lp-s-ico">{{ svg }}</span><div><strong>{{ name }}</strong><p>{{ text }}</p></div></div>{% endfor %}
+<section id="leadership" class="lp-section">
+  <h2>Our leadership</h2>
+  <div class="lp-people">{% for name, role, unit, ini in leaders %}
+    <div class="lp-person"><span class="lp-avatar">{{ ini }}</span><div><strong>{{ name }}</strong><span>{{ role }}</span><small>{{ unit }}</small></div></div>{% endfor %}
   </div>
-  <p class="lp-center"><a class="lp-btn lp-btn-green" href="{% url 'portal:register' %}">Get started</a></p>
+</section>
+
+<section id="departments" class="lp-section">
+  <h2>Departments and committees</h2>
+  <div class="lp-depts">{% for name, head, duties, committee in departments %}
+    <div class="lp-dept"><h3>{{ name }}</h3><p class="lp-head">{{ head }}</p>
+      <ul>{% for d in duties %}<li>{{ d }}</li>{% endfor %}</ul>
+      <p class="lp-comm">{{ committee }}</p></div>{% endfor %}
+  </div>
+</section>
+
+<section id="help" class="lp-section">
+  <h2>Help centre</h2>
+  <div class="lp-help">{% for topic, qas in help %}
+    <div class="lp-topic"><h3>{{ topic }}</h3>
+      <div class="lp-faq">{% for q, a in qas %}<details><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}</div>
+    </div>{% endfor %}
+  </div>
 </section>
 
 {% if notices %}<section id="notices" class="lp-section">
-  <h2>Latest notices</h2>
+  <h2>Council notices</h2>
   <div class="lp-notices">{% for n in notices %}
     <article class="lp-notice"><div class="lp-n-meta"><span class="lp-n-tag lp-n-{{ n.category|lower }}">{{ n.get_category_display }}</span>{{ n.publish_from|date:"d M Y" }}{% if n.ward %} · Ward {{ n.ward }}{% endif %}</div>
       <h3>{{ n.title }}</h3><p>{{ n.body|truncatewords:28 }}</p></article>{% endfor %}
   </div>
 </section>{% endif %}
 
-<section id="departments" class="lp-section">
-  <h2>Departments</h2>
-  <div class="lp-depts">{% for name, text in departments %}<div class="lp-d"><strong>{{ name }}</strong><span>{{ text }}</span></div>{% endfor %}</div>
+<section class="lp-join">
+  <div><h2>Council services online</h2><p>Create a free account to pay bills, follow applications and receive council notices.</p></div>
+  <div class="lp-cta"><a class="lp-btn lp-btn-gold" href="{% url 'portal:register' %}">Create an account</a><a class="lp-btn lp-btn-ghost" href="{% url 'portal:login' %}">Log in</a></div>
 </section>
-
-<section id="help" class="lp-section">
-  <h2>Frequently asked questions</h2>
-  <div class="lp-faq">{% for q, a in faqs %}<details><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}</div>
-  <p class="lp-more"><a href="{% url 'core:charter' %}">Client Charter and service standards →</a></p>
-</section>
-
-</div>
 
 <section id="contact" class="lp-contact">
   <div class="lp-contact-in">
     <div><h3>Head office</h3><p>{{ COUNCIL.ADDRESS }}<br>Sub-office: {{ COUNCIL.SUB_OFFICE }}</p></div>
-    <div><h3>Contact</h3><p><a href="tel:{{ COUNCIL.PHONE|cut:' ' }}">{{ COUNCIL.PHONE }}</a><br><a href="mailto:{{ COUNCIL.EMAIL }}">{{ COUNCIL.EMAIL }}</a><br>
-      <a href="https://www.facebook.com/{{ COUNCIL.FACEBOOK }}" rel="noopener" target="_blank">Facebook</a> · X {{ COUNCIL.X }}</p></div>
-    <div><h3>Office hours</h3><p>Monday – Friday<br>08:00 – 17:00</p></div>
-    <div><h3>Quick links</h3><p><a href="{% url 'verify' %}">Verify a document</a><br><a href="{% url 'core:charter' %}">Client Charter</a><br><a href="{{ STAFF_LOGIN_URL }}">Staff website</a></p></div>
+    <div><h3>Contact</h3><p><a href="tel:{{ COUNCIL.PHONE|cut:' ' }}">{{ COUNCIL.PHONE }}</a><br><a href="tel:{{ COUNCIL.MOBILE|cut:' ' }}">{{ COUNCIL.MOBILE }}</a><br><a href="mailto:{{ COUNCIL.EMAIL }}">{{ COUNCIL.EMAIL }}</a></p></div>
+    <div><h3>Office hours</h3><p>Monday – Friday, 08:00 – 17:00<br>Closed on weekends and public holidays</p></div>
+    <div><h3>Follow us</h3><p><a href="https://www.facebook.com/{{ COUNCIL.FACEBOOK }}" rel="noopener" target="_blank">Facebook – {{ COUNCIL.FACEBOOK }}</a><br>X – {{ COUNCIL.X }}<br><a href="{% url 'verify' %}">Verify a council document</a><br><a href="{{ STAFF_LOGIN_URL }}">Staff website</a></p></div>
   </div>
 </section>
+</div>
 {% endblock %}
 
 {% block scripts %}{% if hero_images|length > 1 %}<script>

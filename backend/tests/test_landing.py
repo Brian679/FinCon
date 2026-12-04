@@ -15,10 +15,10 @@ class LandingPageTests(CouncilTestCase):
         PublicNotice.objects.create(title="Rates due 31 January", body="Pay before the due date.", category="DEADLINE")
         PublicNotice.objects.create(title="Withdrawn notice", body="x", is_published=False)
         r = self.c.get("/")
-        for text in ("Welcome to", "About the council", "Vision", "Mission", "Core values", "Our online services", "Latest notices",
-                     "Departments", "Technical Services", "Frequently asked questions", "office hours", "Verify a document",
-                     "Checheche Growth Point", "Rates due 31 January", 'href="/portal/login/"', "Create an account",
-                     'href="/portal/register/"'):
+        for text in ("About the council", "326 476", "Vision", "Mission", "Core values", "Mandate", "Our leadership",
+                     "Chief Executive Officer", "Departments and committees", "Finance Committee", "Help centre",
+                     "Residential stands", "Maunganidze Growth Point", "Council notices", "Rates due 31 January",
+                     "Checheche Growth Point", "+263 772 181 307", 'href="/portal/login/"', 'href="/portal/register/"'):
             self.assertContains(r, text)
         self.assertNotContains(r, "Withdrawn notice")
         self.assertNotContains(r, 'name="password"')
@@ -34,6 +34,9 @@ class LandingPageTests(CouncilTestCase):
         body = self.c.get("/").content.decode().split('id="content-start"', 1)[1]
         self.assertNotIn("logo.png", body)
         self.assertNotIn('name="password"', body)
+        # information only: no service shortcuts before logging in
+        self.assertNotIn("Pay bills", body)
+        self.assertNotIn("Apply for a permit", body)
 
     def test_verify_links_resolve(self):
         for url in ("/verify/", "/verify/permit/", "/verify/licence/", "/verify/letter/", "/verify/receipt/"):

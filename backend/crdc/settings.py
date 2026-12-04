@@ -193,6 +193,7 @@ COUNCIL = {
     ),
     "ADDRESS": "858 E.D. Mnangagwa Street, P.O. Box 19, Chipinge",
     "PHONE": "+263 227 204 5631-5",
+    "MOBILE": "+263 772 181 307",
     "EMAIL": "info@chipingerdc.gov.zw",
     "SUB_OFFICE": "Checheche Growth Point",
     "OFFICE_HOURS": "Monday to Friday, 08:00 – 17:00 (closed on weekends and public holidays)",
