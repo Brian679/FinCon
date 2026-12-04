@@ -188,6 +188,8 @@ class PermitDetail(ActionDetail):
               ("Quantity allowed", "quantity_allowed"), ("Unit", "unit"), ("Fee per unit (USD)", "unit_fee"), ("Permit fee (USD)", "fee"),
               ("Quantity taken", "quantity_extracted"), ("Quantity left", "quantity_left"), ("Collection date", "collection_date"),
               ("Valid", "valid_from"), ("Valid to", "valid_to"), ("Issued (paid)", "issued_at"),
+              ("Purpose", "purpose"), ("Vehicle", "vehicle_reg"), ("Vehicle type", "vehicle_type"), ("Driver", "driver_name"),
+              ("Driver ID", "driver_id"), ("Driver phone", "driver_phone"), ("Destination", "destination"),
               ("EMA / Mines / Forestry ref.", "ema_reference"), ("Conditions", "conditions"), ("Captured by", "applied_by"),
               ("Decided by", "decided_by"), ("Decision note", "decision_note"), ("Fee bill", "bill")]
 

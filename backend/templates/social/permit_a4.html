@@ -62,7 +62,11 @@
     <tr><th>Collection site</th><td>{{ p.location }}{% if p.gps %} ({{ p.gps }}){% endif %}</td></tr>
     <tr><th>Ward</th><td>{{ p.ward|default:"—" }}</td></tr>
     <tr><th>Collection date</th><td>{{ p.collection_date|default:p.valid_from|date:"d F Y" }}</td></tr>
-    <tr><th>Holder's council account</th><td>{{ p.holder.account_number }}{% if p.holder.id_number %} · ID {{ p.holder.id_number }}{% endif %}</td></tr>
+    {% if p.purpose %}<tr><th>Purpose</th><td>{{ p.purpose }}</td></tr>{% endif %}
+    {% if p.destination %}<tr><th>Destination</th><td>{{ p.destination }}</td></tr>{% endif %}
+    <tr><th>Vehicle</th><td>{% if p.vehicle_reg %}<strong>{{ p.vehicle_reg }}</strong>{% if p.vehicle_type %} · {{ p.get_vehicle_type_display }}{% endif %}{% else %}{{ p.get_vehicle_type_display|default:"Any vehicle checked in by the monitor" }}{% endif %}</td></tr>
+    {% if p.driver_name or p.driver_id %}<tr><th>Driver</th><td>{{ p.driver_name|default:"—" }}{% if p.driver_id %} · ID {{ p.driver_id }}{% endif %}{% if p.driver_phone %} · {{ p.driver_phone }}{% endif %}</td></tr>{% endif %}
+    <tr><th>Holder's council account</th><td>{{ p.holder.account_number }}{% if p.holder.id_number %} · ID {{ p.holder.id_number }}{% endif %}{% if p.holder.phone %} · {{ p.holder.phone }}{% endif %}</td></tr>
     <tr><th>Fee paid</th><td>USD {{ p.fee|floatformat:2 }} ({{ p.quantity_allowed|floatformat:"-2" }} × USD {{ p.unit_fee|floatformat:2 }}){% if receipts %} – Receipt {{ receipts|join:", " }}{% endif %}</td></tr>
     <tr><th>Date of issue</th><td>{{ p.issued_at|default:p.created_at|date:"d F Y" }}</td></tr>
     {% if p.ema_reference %}<tr><th>EMA / Mines / Forestry ref.</th><td>{{ p.ema_reference }}</td></tr>{% endif %}
@@ -74,6 +78,7 @@
     <li>Collection is allowed only at the site stated, within the dates shown, and only up to the quantity permitted.</li>
     <li>Collection is allowed in daylight hours only. Do not dig within river banks, near bridges, roads, water points or graves, or deeper than the monitor allows.</li>
     <li>Pits and trenches must be levelled and the site rehabilitated after collection.</li>
+    {% if p.vehicle_reg %}<li>Only vehicle <strong>{{ p.vehicle_reg }}</strong> may carry the resource under this permit unless the monitor records another vehicle in the collection register.</li>{% endif %}
     <li>This permit is not transferable. Collecting without a valid permit, or more than permitted, is an offence and attracts a fine and seizure of the load.</li>
     {% if p.conditions %}<li>{{ p.conditions }}</li>{% endif %}
   </ol>

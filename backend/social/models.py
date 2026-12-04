@@ -202,6 +202,15 @@ class ResourcePermit(SyncModel):
     issued_at = models.DateTimeField(null=True, blank=True, help_text="When the fee was paid and the permit issued")
     collected_at = models.DateTimeField(null=True, blank=True, help_text="When the monitor ticked the whole quantity as collected")
     ema_reference = models.CharField(max_length=60, blank=True, help_text="EMA / Mines / Forestry Commission approval no.")
+    purpose = models.CharField(max_length=255, blank=True, help_text="What the resource is for (building, brick moulding …)")
+    vehicle_reg = models.CharField("vehicle registration", max_length=20, blank=True)
+    vehicle_type = models.CharField(max_length=12, blank=True, choices=[
+        ("TRUCK", "Truck / tipper"), ("TRACTOR", "Tractor and trailer"), ("PICKUP", "Pick-up / light truck"), ("CART", "Scotch cart"),
+        ("WHEELBARROW", "Wheelbarrow / by hand"), ("OTHER", "Other")])
+    driver_name = models.CharField(max_length=120, blank=True)
+    driver_id = models.CharField("driver National ID", max_length=30, blank=True)
+    driver_phone = models.CharField(max_length=30, blank=True)
+    destination = models.CharField(max_length=200, blank=True, help_text="Where the resource is delivered")
     conditions = models.TextField(blank=True, help_text="Rehabilitation, depth limits, hours …")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPLIED, db_index=True)
     bill = models.ForeignKey(Bill, null=True, blank=True, on_delete=models.PROTECT, related_name="+")

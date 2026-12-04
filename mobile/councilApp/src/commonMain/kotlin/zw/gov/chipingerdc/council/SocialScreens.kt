@@ -118,11 +118,17 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
                 "BUNDLE" to "bundles", "MONTH" to "months")),
             RField("quantity_allowed", "Quantity allowed", "number", required = true), RField("unit_fee", "Fee per unit (USD)", "number", required = true),
             RField("valid_from", "Valid from (YYYY-MM-DD)", "date", required = true), RField("valid_to", "Valid to (YYYY-MM-DD)", "date", required = true),
+            RField("purpose", "Purpose"), RField("destination", "Destination"), RField("vehicle_reg", "Vehicle registration"),
+            RField("vehicle_type", "Vehicle type", "choice", listOf("TRUCK" to "Truck / tipper", "TRACTOR" to "Tractor and trailer", "PICKUP" to "Pick-up / light truck",
+                "CART" to "Scotch cart", "WHEELBARROW" to "Wheelbarrow / by hand", "OTHER" to "Other")),
+            RField("driver_name", "Driver name"), RField("driver_id", "Driver National ID"), RField("driver_phone", "Driver mobile number"),
             RField("ema_reference", "EMA / Mines / Forestry approval no."), RField("conditions", "Conditions", "multiline")),
-        line = { "${it.s("permit_type_label")} – ${it.s("holder_name")}" to "${it.s("reference")} · ${it.s("location")}, ward ${ward(it)}\n" +
+        line = { "${it.s("permit_type_label")} – ${it.s("holder_name")}" to "${it.s("reference")} · ${it.s("location")}, ward ${ward(it)}" +
+            (it.s("vehicle_reg").takeIf { v -> v.isNotBlank() }?.let { v -> " · $v" } ?: "") + "\n" +
             "taken ${money(it.s("quantity_extracted"))} of ${money(it.s("quantity_allowed"))} ${it.s("unit_label")} · to ${prettyDate(it.s("valid_to"))}" },
         amount = { "USD " + money(it.s("fee")) },
-        extra = { o -> listOf("Collection date" to prettyDate(o.s("collection_date")), "Permit fee" to "USD ${money(o.s("fee"))}", "Taken so far" to "${money(o.s("quantity_extracted"))} ${o.s("unit_label")}",
+        extra = { o -> listOf("Collection date" to prettyDate(o.s("collection_date")), "Permit fee" to "USD ${money(o.s("fee"))}",
+            "Driver" to listOf(o.s("driver_name"), o.s("driver_id").takeIf { it.isNotBlank() }?.let { "ID $it" }.orEmpty(), o.s("driver_phone")).filter { it.isNotBlank() }.joinToString(" · "), "Taken so far" to "${money(o.s("quantity_extracted"))} ${o.s("unit_label")}",
             "Left" to "${money(o.s("quantity_left"))} ${o.s("unit_label")}", "Captured by" to o.s("applied_by_name"), "Decided by" to o.s("decided_by_name"),
             "Decision note" to o.s("decision_note")) + o.list("extractions").map { e ->
             "Register ${prettyDate(e.s("date"))}" to "${e.s("vehicle_reg").ifBlank { "—" }} · " + when {
@@ -368,7 +374,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                     }
                     KeyValue(f.label.substringBefore(" ("), v)
                 }
-                spec.extra(o).forEach { (k, v) -> KeyValue(k, v) }
+                spec.extra(o).filter { it.second.isNotBlank() }.forEach { (k, v) -> KeyValue(k, v) }
                 if (spec.fields.any { it.kind == "gps" }) LocationRow(o.s("gps"))
                 if (o.s("status_label").isNotBlank()) Row { StatusChip(o.s("status_label"), spec.tone(o)) }
                 o.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }

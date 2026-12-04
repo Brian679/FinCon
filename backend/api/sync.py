@@ -1095,7 +1095,8 @@ def op_client_permit_apply(user, p):
             holder.portal_users.add(user)
     permit = sv.client_apply_permit(user, holder=holder, permit_type=p["permit_type"], location=p["location"], ward=p.get("ward") or None,
                                     quantity=p["quantity"], days=int(p.get("days") or 30), permit_id=p.get("id"), purpose=p.get("purpose", ""),
-                                    collection_date=p.get("collection_date") or None)
+                                    collection_date=p.get("collection_date") or None,
+                                    **{k: p.get(k, "") for k in sv.VEHICLE_FIELDS})
     return "resource_permits", s.PermitSerializer(permit).data
 
 

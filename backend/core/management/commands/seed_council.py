@@ -979,6 +979,8 @@ class Command(BaseCommand):
         p1 = ResourcePermit.objects.create(permit_type="SAND", holder=sand_co, ward=12, location="Musikavanhu river bed, Mutema", unit="M3",
                                            quantity_allowed=Decimal("200"), unit_fee=Decimal("3"), valid_from=today - timedelta(days=30),
                                            valid_to=today + timedelta(days=150), ema_reference="EMA/MAN/SND/2026/044", applied_by=nro, created_by=nro,
+                                           purpose="Building sand for sale", vehicle_reg="ACX4471", vehicle_type="TRUCK", driver_name="Farai Sithole",
+                                           driver_id="14-221345 F 14", driver_phone="0773118842", destination="Chipinge town",
                                            conditions="Max depth 1.5 m; no extraction within 50 m of the bridge; rehabilitate pits monthly.")
         sv.decide_permit(u["social.director"], p1, "approve", "EMA approval seen")
         p1.refresh_from_db()
@@ -992,7 +994,9 @@ class Command(BaseCommand):
         timber = Acc.objects.create(name="Chipinge Timbers", account_type="BUS", phone="0772339900")
         p3 = ResourcePermit.objects.create(permit_type="TIMBER", holder=timber, ward=3, location="Chirinda forest buffer block C", unit="M3",
                                            quantity_allowed=Decimal("40"), unit_fee=Decimal("12"), valid_from=today, valid_to=today + timedelta(days=90),
-                                           ema_reference="FC/HAR/2026/017", applied_by=nro, created_by=nro)
+                                           ema_reference="FC/HAR/2026/017", applied_by=nro, created_by=nro,
+                                           purpose="Sawmill logs", vehicle_reg="AFB2317", vehicle_type="TRUCK", driver_name="Joseph Mutasa",
+                                           destination="Chipinge Timbers sawmill")
         sv.decide_permit(u["social.director"], p3, "approve", "Forestry Commission harvesting plan attached")
         farms = [("Chako Estates", "Chako Estates (Pvt) Ltd", "MS-F12", 22, "Middle Sabi farms", 120, "ESTATE", "PLANT", "Macadamia, coffee", 0, 0, 80),
                  ("Mlambo Plot 31", "S. Mlambo", "MS-F31", 22, "Middle Sabi farms", 8, "IRRIG", "CROPS", "Wheat, maize, sugar beans", 6, 10, 8),
@@ -1172,7 +1176,9 @@ class Command(BaseCommand):
         acc = resident.client_accounts.first()
         if acc:
             demo = sv.client_apply_permit(resident, holder=acc, permit_type="SAND", location="Musikavanhu river, Mutema – collection point 3",
-                                          quantity=6, ward=12, days=30, purpose="Building a house – 2 loads")
+                                          quantity=6, ward=12, days=30, purpose="Building a house – 2 loads",
+                                          vehicle_reg="ABZ 1234", vehicle_type="TRACTOR", driver_name="Tapiwa Dube", driver_id="14-998877 K 14",
+                                          driver_phone="0771555012", destination="Stand 214, Gaza, Chipinge")
             # paid in the app (EcoCash) – issued at once, ready to show the sand monitor
             from finance import services as fin_sv
             from finance.models import Receipt

@@ -75,10 +75,20 @@ fun PermitChecksScreen(ctx: Ctx) {
                             KeyValue("Site", "${found.s("location")}${found.s("ward").takeIf { it.isNotBlank() }?.let { ", ward $it" } ?: ""}")
                             KeyValue("Collection date", prettyDate(found.s("collection_date").ifBlank { found.s("valid_from") }))
                             KeyValue("Valid", "${prettyDate(found.s("valid_from"))} – ${prettyDate(found.s("valid_to"))}")
+                            if (found.s("purpose").isNotBlank()) KeyValue("Purpose", found.s("purpose"))
+                            if (found.s("destination").isNotBlank()) KeyValue("Destination", found.s("destination"))
+                            KeyValue("Vehicle on permit", listOf(found.s("vehicle_reg"), found.s("vehicle_type_label")).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Not stated" })
+                            if (found.s("driver_name").isNotBlank() || found.s("driver_id").isNotBlank())
+                                KeyValue("Driver", listOf(found.s("driver_name"), found.s("driver_id").takeIf { it.isNotBlank() }?.let { "ID $it" }.orEmpty(), found.s("driver_phone"))
+                                    .filter { it.isNotBlank() }.joinToString(" · "))
                             KeyValue("Permitted / left", "${money(found.s("quantity_allowed"))} / ${money(found.s("quantity_left"))} ${found.s("unit_label")}")
                             if (problem == null) {
                                 Field("Vehicle registration (or collector's name)", vehicle, { vehicle = it })
-                                PrimaryButton("Check in", onClick = {
+                                val onPermit = clean(found.s("vehicle_reg"))
+                                if (onPermit.isNotBlank() && vehicle.isNotBlank() && clean(vehicle) != onPermit)
+                                    InfoBox("This is not the vehicle on the permit ($onPermit).", CrdcColors.Danger)
+                                PrimaryButton(if (vehicle.isBlank() && onPermit.isNotBlank()) "Check in $onPermit" else "Check in", onClick = {
+                                    if (vehicle.isBlank()) vehicle = onPermit
                                     val vid = ctx.sdk.newId()
                                     val visit = buildJsonObject {
                                         put("id", vid); put("date", today); put("vehicle_reg", vehicle); put("checked_in_at", ctx.sdk.nowIso())
@@ -118,12 +128,13 @@ fun PermitChecksScreen(ctx: Ctx) {
 @Composable
 private fun CheckOutCard(ctx: Ctx, p: JsonObject, v: JsonObject, merged: (JsonObject) -> JsonObject) {
     var qty by remember { mutableStateOf("") }
-    var dest by remember { mutableStateOf("") }
+    var dest by remember { mutableStateOf(p.s("destination")) }
     var collected by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     SectionCard("${v.s("vehicle_reg").ifBlank { "—" }} · ${p.s("reference")}") {
         KeyValue("Holder", p.s("holder_name"))
         KeyValue("Checked in", v.s("checked_in_at").drop(11).take(5))
+        if (p.s("driver_name").isNotBlank()) KeyValue("Driver", p.s("driver_name"))
         KeyValue("Left on permit", "${money(p.s("quantity_left"))} ${p.s("unit_label")}")
         Field("Quantity loaded (${p.s("unit_label")})", qty, { qty = it; error = null }, number = true)
         Field("Destination", dest, { dest = it })

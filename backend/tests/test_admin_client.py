@@ -77,9 +77,12 @@ class ClientAppTests(CouncilTestCase):
         collect = timezone.localdate() + timedelta(days=2)
         res = sync.push(self.user("resident"), [{"op_id": str(uuid.uuid4()), "type": "permit.apply", "payload": {
             "id": str(uuid.uuid4()), "permit_type": "SAND", "location": "Rusitu river", "quantity": "10", "ward": 12, "days": 14,
-            "collection_date": str(collect)}}])[0]
+            "collection_date": str(collect), "purpose": "House foundation", "vehicle_reg": "aez 4521", "vehicle_type": "TRUCK",
+            "driver_name": "Tendai Moyo", "driver_id": "63-123456 a 12", "driver_phone": "0772000111", "destination": "Stand 45, Checheche"}}])[0]
         self.assertEqual(res["status"], "applied", res)
         p = ResourcePermit.objects.get(pk=res["record"]["id"])
+        self.assertEqual((p.vehicle_reg, p.vehicle_type, p.driver_name, p.purpose, p.conditions), ("AEZ4521", "TRUCK", "Tendai Moyo", "House foundation", ""))
+        self.assertEqual(res["record"]["vehicle_type_label"], "Truck / tipper")
         # no approval step: billed at once, waiting only for payment
         self.assertEqual((p.unit, p.unit_fee, p.fee, p.status), ("M3", Decimal("3"), Decimal("30"), "APPROVED"))
         self.assertEqual((p.collection_date, p.valid_from), (collect, collect))
@@ -97,6 +100,10 @@ class ClientAppTests(CouncilTestCase):
         page = self.client.get(link.json()["url"].split("testserver", 1)[-1])
         self.assertContains(page, p.reference)
         self.assertContains(page, "SAND EXTRACTION PERMIT")
+        for text in ("AEZ4521", "Truck / tipper", "Tendai Moyo", "Stand 45, Checheche", "House foundation"):
+            self.assertContains(page, text)
+        verify = self.client.get("/verify/permit/", {"number": p.reference})
+        self.assertContains(verify, "AEZ4521")
         self.assertEqual(self.api("tsitsi").post(f"/api/v1/permits/{p.pk}/print-link/", {}, format="json").status_code, 403)
 
     def test_monitor_checks_in_and_out_until_collected(self):
@@ -130,6 +137,10 @@ class ClientAppTests(CouncilTestCase):
         self.assertEqual((p.quantity_left, p.status), (Decimal("2"), "ACTIVE"))
         # a visit with nothing collected does not count
         v = sv.check_in(monitor, p, vehicle_reg="ABZ 1234")
+        sv.check_out(monitor, v, collected=False)
+        p.vehicle_reg = "ACD9999"; p.save(update_fields=["vehicle_reg"])
+        v = sv.check_in(monitor, p)
+        self.assertEqual(v.vehicle_reg, "ACD9999")
         sv.check_out(monitor, v, collected=False)
         p.refresh_from_db()
         self.assertEqual(p.quantity_left, Decimal("2"))

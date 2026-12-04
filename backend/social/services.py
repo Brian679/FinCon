@@ -185,8 +185,21 @@ PERMIT_TARIFF = {"SAND": ("M3", "3"), "GRAVEL": ("M3", "4"), "CLAY": ("M3", "2")
                  "FIREWOOD": ("CORD", "5"), "THATCH": ("BUNDLE", "0.50"), "OTHER": ("LOAD", "10")}
 
 
+VEHICLE_FIELDS = ("vehicle_reg", "vehicle_type", "driver_name", "driver_id", "driver_phone", "destination")
+
+
+def _vehicle(details):
+    d = {k: (details.get(k) or "").strip() for k in VEHICLE_FIELDS}
+    d["vehicle_reg"] = "".join(d["vehicle_reg"].split()).upper()
+    d["driver_id"] = d["driver_id"].upper()
+    if d["vehicle_type"] not in dict(ResourcePermit._meta.get_field("vehicle_type").choices):
+        d["vehicle_type"] = ""
+    return d
+
+
 @transaction.atomic
-def client_apply_permit(user, *, holder, permit_type, location, quantity, ward=None, days=30, permit_id=None, purpose="", collection_date=None):
+def client_apply_permit(user, *, holder, permit_type, location, quantity, ward=None, days=30, permit_id=None, purpose="", collection_date=None,
+                        **details):
     """A resident applies in the app or on the website. No approval is needed: the fee is billed at once and the
     permit is issued as soon as it is paid (EcoCash / InnBucks)."""
     if permit_type not in PERMIT_TARIFF:
@@ -212,7 +225,7 @@ def client_apply_permit(user, *, holder, permit_type, location, quantity, ward=N
     permit = ResourcePermit.objects.create(permit_type=permit_type, holder=holder, ward=ward, location=location.strip(), unit=unit,
                                            quantity_allowed=quantity, unit_fee=Decimal(fee), valid_from=collection_date,
                                            valid_to=collection_date + timezone.timedelta(days=days - 1), collection_date=collection_date,
-                                           conditions=purpose, applied_by=user, created_by=user, **kwargs)
+                                           purpose=(purpose or "").strip(), applied_by=user, created_by=user, **_vehicle(details), **kwargs)
     permit.bill = Bill.objects.create(account=holder, revenue_head=_head("NAT-RES"), amount=permit.fee, created_by=user,
                                       description=f"{permit.get_permit_type_display()} permit {permit.reference}: "
                                                   f"{quantity:g} {permit.get_unit_display()} × USD {permit.unit_fee}",
@@ -261,7 +274,7 @@ def check_in(user, permit, *, vehicle_reg="", notes="", visit_id=None):
     problem = permit_problem(permit)
     if problem:
         raise ValidationError(problem)
-    vehicle_reg = "".join((vehicle_reg or "").split()).upper()
+    vehicle_reg = "".join((vehicle_reg or "").split()).upper() or permit.vehicle_reg
     if vehicle_reg and permit.extractions.alive().filter(checked_out_at__isnull=True, vehicle_reg=vehicle_reg).exists():
         raise ValidationError(f"{vehicle_reg} is already checked in on this permit – check it out first.")
     kwargs = {"id": visit_id} if visit_id else {}
@@ -296,7 +309,7 @@ def check_out(user, visit, *, quantity=None, collected=True, destination="", not
     visit.collected = bool(collected)
     visit.checked_out_at = timezone.now()
     visit.recorded_by = user
-    visit.destination = destination or visit.destination
+    visit.destination = destination or visit.destination or permit.destination
     if notes:
         visit.notes = f"{visit.notes} {notes}".strip()
     visit.save()

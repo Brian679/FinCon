@@ -569,7 +569,8 @@ def permit_apply(request):
             holder.portal_users.add(user)
         try:
             p = sv.client_apply_permit(user, holder=holder, permit_type=d["permit_type"], location=d["location"], ward=d["ward"],
-                                       quantity=d["quantity"], days=d["days"], purpose=d["purpose"], collection_date=d["collection_date"])
+                                       quantity=d["quantity"], days=d["days"], purpose=d["purpose"], collection_date=d["collection_date"],
+                                       **{k: d.get(k) or "" for k in sv.VEHICLE_FIELDS})
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _err(exc))
         else:

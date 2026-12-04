@@ -144,7 +144,13 @@ class PermitApplyForm(BootstrapFormMixin, forms.Form):
     quantity = forms.DecimalField(label="Quantity", max_digits=12, decimal_places=2, min_value=0.01)
     collection_date = forms.DateField(label="Collection date", widget=forms.DateInput(attrs={"type": "date"}))
     days = forms.IntegerField(label="Validity (days)", min_value=1, max_value=365, initial=7)
-    purpose = forms.CharField(label="Purpose", required=False, widget=forms.Textarea(attrs={"rows": 2}))
+    purpose = forms.CharField(label="Purpose", required=False, max_length=255)
+    vehicle_reg = forms.CharField(label="Vehicle registration", max_length=20, required=False)
+    vehicle_type = forms.ChoiceField(label="Vehicle type", required=False, choices=[("", "—")] + list(_RP._meta.get_field("vehicle_type").choices))
+    driver_name = forms.CharField(label="Driver name", max_length=120, required=False)
+    driver_id = forms.CharField(label="Driver National ID", max_length=30, required=False)
+    driver_phone = forms.CharField(label="Driver mobile number", max_length=30, required=False)
+    destination = forms.CharField(label="Destination", max_length=200, required=False)
 
 
 class ProfileForm(BootstrapFormMixin, forms.Form):

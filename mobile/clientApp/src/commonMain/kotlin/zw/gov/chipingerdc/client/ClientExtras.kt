@@ -115,6 +115,9 @@ private val TARIFF = listOf(
     Triple("MINING", "Small-scale mining", "months" to 75.0),
 )
 
+val VEHICLE_TYPES = listOf("" to "—", "TRUCK" to "Truck / tipper", "TRACTOR" to "Tractor and trailer", "PICKUP" to "Pick-up / light truck",
+    "CART" to "Scotch cart", "WHEELBARROW" to "Wheelbarrow / by hand", "OTHER" to "Other")
+
 @Composable
 fun PermitsScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -139,9 +142,20 @@ fun PermitsScreen(ctx: CCtx) {
                     if (p.s("collection_date").isNotBlank()) KeyValue("Collection date", prettyDate(p.s("collection_date")))
                     if (active) KeyValue("Valid until", prettyDate(p.s("valid_to")))
                     KeyValue("Site", "${p.s("location")}${p.s("ward").takeIf { it.isNotBlank() }?.let { ", ward $it" } ?: ""}")
+                    if (p.s("gps").isNotBlank()) KeyValue("GPS", p.s("gps"))
                     KeyValue("Allowed", "${money(p.s("quantity_allowed"))} ${p.s("unit_label")}")
                     if (active) KeyValue("Taken / left", "${money(p.s("quantity_extracted"))} / ${money(p.s("quantity_left"))} ${p.s("unit_label")}")
                     KeyValue("Fee", "USD ${money(p.s("fee"))}")
+                    if (p.s("valid_from").isNotBlank() && !active) KeyValue("Valid", "${prettyDate(p.s("valid_from"))} – ${prettyDate(p.s("valid_to"))}")
+                    if (p.s("purpose").isNotBlank()) KeyValue("Purpose", p.s("purpose"))
+                    if (p.s("destination").isNotBlank()) KeyValue("Destination", p.s("destination"))
+                    KeyValue("Vehicle", listOf(p.s("vehicle_reg"), p.s("vehicle_type_label").ifBlank { VEHICLE_TYPES.firstOrNull { it.first == p.s("vehicle_type") && it.first != "" }?.second.orEmpty() })
+                        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" })
+                    if (p.s("driver_name").isNotBlank() || p.s("driver_id").isNotBlank())
+                        KeyValue("Driver", listOf(p.s("driver_name"), p.s("driver_id").takeIf { it.isNotBlank() }?.let { "ID $it" }.orEmpty(), p.s("driver_phone"))
+                            .filter { it.isNotBlank() }.joinToString(" · "))
+                    if (p.s("issued_at").isNotBlank()) KeyValue("Issued", prettyDate(p.s("issued_at")))
+                    if (p.s("conditions").isNotBlank()) KeyValue("Conditions", p.s("conditions"))
                     if (p.s("decision_note").isNotBlank()) KeyValue("Note", p.s("decision_note"))
                     Row { StatusChip(p.s("status_label").ifBlank { "Submitting" }, p.s("status")) }
                     p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
@@ -184,6 +198,12 @@ fun ApplyPermitScreen(ctx: CCtx) {
     var qty by remember { mutableStateOf("") }
     var days by remember { mutableStateOf("7") }
     var purpose by remember { mutableStateOf("") }
+    var vehicleReg by remember { mutableStateOf("") }
+    var vehicleType by remember { mutableStateOf("") }
+    var driverName by remember { mutableStateOf("") }
+    var driverId by remember { mutableStateOf("") }
+    var driverPhone by remember { mutableStateOf("") }
+    var destination by remember { mutableStateOf("") }
     val dates = remember { nextDays(30) }
     var collect by remember { mutableStateOf(dates.first().first) }
     var busy by remember { mutableStateOf(false) }
@@ -199,7 +219,15 @@ fun ApplyPermitScreen(ctx: CCtx) {
             Field("Quantity (${t.third.first}) *", qty, { qty = it }, number = true)
             ChoicePicker("Collection date *", dates, collect) { collect = it }
             Field("Validity (days)", days, { days = it }, number = true)
-            Field("Purpose", purpose, { purpose = it }, singleLine = false, minLines = 2)
+            Field("Purpose", purpose, { purpose = it })
+            Field("Destination", destination, { destination = it })
+            SectionCard("Vehicle and driver") {
+                Field("Vehicle registration", vehicleReg, { vehicleReg = it.uppercase().take(20) })
+                ChoicePicker("Vehicle type", VEHICLE_TYPES, vehicleType) { vehicleType = it }
+                Field("Driver name", driverName, { driverName = it })
+                Field("Driver National ID", driverId, { driverId = it.uppercase() })
+                Field("Driver mobile number", driverPhone, { driverPhone = it }, number = true)
+            }
             SectionCard("Fee") {
                 KeyValue("Rate", "USD ${money(t.third.second.toString())} per ${t.third.first.removeSuffix("s")}")
                 Text("USD ${money(estimate.toString())}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Green)
@@ -210,13 +238,17 @@ fun ApplyPermitScreen(ctx: CCtx) {
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(sending)"); put("permit_type", type); put("permit_type_label", t.second); put("location", location)
                     put("quantity_allowed", qty); put("unit_label", t.third.first); put("fee", estimate.toString()); put("status", "APPLIED")
-                    put("collection_date", collect)
+                    put("collection_date", collect); put("purpose", purpose); put("destination", destination)
+                    put("vehicle_reg", vehicleReg.filter { !it.isWhitespace() }); put("vehicle_type", vehicleType)
+                    put("driver_name", driverName); put("driver_id", driverId); put("driver_phone", driverPhone)
                     put("status_label", "Submitting"); put("created_at", ctx.sdk.nowIso()); put("updated_at", ctx.sdk.nowIso())
                     put("local_note", "Processing")
                 }
                 ctx.sdk.enqueue("permit.apply", "Permit: ${t.second} at $location", Entities.RESOURCE_PERMITS, id, optimistic) {
                     put("id", id); put("permit_type", type); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }
                     put("quantity", qty); put("days", days.toIntOrNull() ?: 7); put("purpose", purpose); put("collection_date", collect)
+                    put("vehicle_reg", vehicleReg); put("vehicle_type", vehicleType); put("driver_name", driverName)
+                    put("driver_id", driverId); put("driver_phone", driverPhone); put("destination", destination)
                     accounts.firstOrNull()?.let { put("holder", it.id) }
                 }
                 busy = true; error = null

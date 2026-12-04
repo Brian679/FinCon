@@ -811,7 +811,8 @@ class PermitSerializer(_NamedFKSerializer):
         model = sm.ResourcePermit
         fields = _sync_fields(sm.ResourcePermit, ["reference", "permit_type", "holder", "ward", "location", "gps", "unit", "quantity_allowed",
                                                   "unit_fee", "fee", "valid_from", "valid_to", "collection_date", "issued_at", "collected_at",
-                                                  "ema_reference", "conditions", "status", "bill",
+                                                  "ema_reference", "conditions", "purpose", "vehicle_reg", "vehicle_type", "driver_name",
+                                                  "driver_id", "driver_phone", "destination", "status", "bill",
                                                   "applied_by", "decided_by", "decision_note", "quantity_extracted", "quantity_left", "extractions"])
 
     def get_extractions(self, obj):
