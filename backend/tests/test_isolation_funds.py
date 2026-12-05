@@ -32,7 +32,7 @@ class DepartmentIsolationTests(CouncilTestCase):
         for name in ("engineer", "tech.officer"):
             titles = nav_titles(self.user(name))
             self.assertEqual(titles[0], "Overview")
-            self.assertIn("Technical Services", titles)
+            self.assertIn("Technical services", titles)
             for other in ("Finance", "Social services", "Social Services", "Administration", "Procurement"):
                 self.assertNotIn(other, titles, f"{name} sees {other}")
 
@@ -48,7 +48,7 @@ class DepartmentIsolationTests(CouncilTestCase):
         for name in ("social.director", "social.officer", "eho"):
             titles = nav_titles(self.user(name))
             self.assertEqual(titles[0], "Overview")
-            self.assertIn("Social Services", titles)
+            self.assertTrue({"Community services", "Public health & WASH", "Environment & natural resources"} & set(titles), titles)
             self.assertNotIn("Finance", titles)
             self.assertNotIn("Technical services", titles)
             self.assertNotIn("Administration", titles)
