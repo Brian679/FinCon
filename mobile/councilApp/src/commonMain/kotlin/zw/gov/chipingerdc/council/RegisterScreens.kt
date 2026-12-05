@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.coroutines.launch
+import zw.gov.chipingerdc.shared.ui.SecondaryButton
 import kotlinx.serialization.json.put
 import zw.gov.chipingerdc.shared.model.Asset
 import zw.gov.chipingerdc.shared.model.AuditFinding
@@ -55,33 +57,57 @@ private fun isHeadOf(ctx: Ctx, dept: String) = ctx.me.isCeo || (ctx.me.isHead &&
 fun StandDetailScreen(ctx: Ctx, id: String) {
     val st by ctx.sdk.observeOne(Entities.STANDS, id, StandApplication.serializer()).collectAsState(initial = null)
     val avail by ctx.sdk.observe(Entities.AVAILABLE_STANDS, zw.gov.chipingerdc.shared.model.AvailableStand.serializer()).collectAsState(initial = emptyList())
-    AppScreen("Stand application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    AppScreen("Stand Application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         DeleteRow(ctx, Entities.STANDS, id)
         val s = st ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${s.reference} – ${s.applicantName}") {
                 KeyValue("National ID", s.nationalId); KeyValue("Phone", s.phone); KeyValue("Stand type", s.standTypeLabel)
-                KeyValue("Area", "${s.areaName.ifBlank { s.preferredLocation }} · Ward ${s.ward ?: "-"}"); KeyValue("Stand", s.allocatedStand)
+                KeyValue("Area", "${s.areaName.ifBlank { s.preferredLocation }} · Ward ${s.ward ?: "-"}")
+                if (s.allocatedStand.isNotBlank()) KeyValue(if (s.status == "ALLOCATED") "Stand issued" else "Stand reserved", s.allocatedStand)
                 s.waitingPosition?.let { KeyValue("Waiting-list number", it.toString()) }
                 s.fee?.let { KeyValue("Waiting-list fee", "USD ${money(it)}" + if (s.status == "FEE_DUE") " – not paid yet" else " – paid") }
-                s.deposit?.let { KeyValue("Stand price", "USD ${money(it)}" + if (s.depositPaid) " – paid" else " – not paid yet") }
                 Row { StatusChip(s.statusLabel, s.status) }
+            }
+            if (s.letterNumber.isNotBlank()) SectionCard("Approval Letter ${s.letterNumber}") {
+                s.approvedAt?.let { KeyValue("Approved", prettyDate(it)) }
+                s.deposit?.let { KeyValue("Stand price", "USD ${money(it)}") }
+                s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
+                s.amountRequired?.let { KeyValue("Required before issue", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}%)") }
+                if (s.status == "APPROVED") {
+                    s.toGetStandNumber?.let { KeyValue("Still to pay before issue", "USD ${money(it)}") }
+                    s.payBy?.let { KeyValue("Pay by", prettyDate(it)) }
+                    if (s.paymentOverdue) StatusChip("Payment overdue", "URGENT")
+                }
+                s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance on the stand", "USD ${money(it)}") }
+                SecondaryButton("View Approval Letter", {
+                    scope.launch {
+                        runCatching { ctx.sdk.postJson("stands/${s.id}/letter-link/", buildJsonObject { }) }
+                            .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
+                    }
+                })
             }
             if (s.status in listOf("RECEIVED", "SHORTLISTED") && ctx.me.can("stands.manage")) {
                 val buttons = buildList {
-                    if (s.status == "RECEIVED") add("shortlist" to "Shortlist (officer)")
-                    if (ctx.me.can("stands.allocate")) add("approve" to "Approve – bill the stand price")
+                    if (s.status == "RECEIVED") add("shortlist" to "Shortlist")
+                    if (ctx.me.can("stands.allocate")) add("approve" to "Approve – Send Approval Letter")
                     add("reject" to "Reject")
                 }
                 val free = avail.filter { it.status == "AVAILABLE" && (s.area == null || it.area == s.area) }
-                ActionPanel("Process application", listOf(
+                ActionPanel("Process Application", listOf(
                     FieldSpec("allocated_stand", "Stand", "choice", listOf("" to "First free stand in the area") +
                         free.map { it.standNumber to "${it.standNumber} – ${it.areaName} · USD ${money(it.price)}" }),
-                    FieldSpec("price", "Price (USD) – blank uses the stand's price", "number"), FieldSpec("note", "Note", "multiline")),
+                    FieldSpec("price", "Price (USD) – blank uses the stand's price", "number"),
+                    FieldSpec("percent", "Percentage to pay before the stand is issued (default ${s.issueShare}%)", "number"),
+                    FieldSpec("pay_days", "Days given to pay (default 30)", "number"),
+                    FieldSpec("note", "Note", "multiline")),
                     buttons) { action, v ->
+                    ctx.sdk.markPending(Entities.STANDS, s.id, "Processing")
                     ctx.sdk.enqueue("stand.action", "Stand ${s.reference}: $action", Entities.STANDS, s.id) {
                         put("stand", s.id); put("action", action); put("allocated_stand", v["allocated_stand"] ?: ""); put("note", v["note"] ?: "")
-                        v["price"]?.takeIf { it.isNotBlank() }?.let { put("price", it) }
+                        listOf("price", "percent", "pay_days").forEach { k -> v[k]?.takeIf { it.isNotBlank() }?.let { put(k, it) } }
                     }
                 }
             }

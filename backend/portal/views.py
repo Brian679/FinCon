@@ -302,6 +302,14 @@ def stands(request):
 
 
 @client_required
+def stand_letter(request, pk):
+    from departments import services as dept
+
+    st = get_object_or_404(StandApplication.objects.alive().exclude(letter_number=""), pk=pk, applicant=request.user)
+    return render(request, "departments/stand_letter_a4.html", dept.stand_letter_context(st, request))
+
+
+@client_required
 def stand_new(request):
     form = forms.ClientStandForm(request.POST or None, initial={"national_id": request.user.national_id, "phone": request.user.phone})
     if request.method == "POST" and form.is_valid():

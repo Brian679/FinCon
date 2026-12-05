@@ -13,6 +13,7 @@ urlpatterns = [
     path("growth-points/stands/new/", v.StandCreate.as_view(), name="stand_new"),
     path("growth-points/stands/<uuid:pk>/", v.StandDetail.as_view(), name="stand"),
     path("growth-points/stands/<uuid:pk>/action/", v.stand_action, name="stand_action"),
+    path("growth-points/stands/<uuid:pk>/letter/", v.stand_letter, name="stand_letter"),
     path("technical/projects/", v.ProjectList.as_view(), name="projects"),
     path("technical/projects/new/", v.ProjectCreate.as_view(), name="project_new"),
     path("technical/projects/<uuid:pk>/", v.ProjectDetail.as_view(), name="project"),

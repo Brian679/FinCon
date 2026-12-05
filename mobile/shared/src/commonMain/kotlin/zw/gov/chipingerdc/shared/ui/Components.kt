@@ -698,3 +698,43 @@ fun LocationRow(gps: String) {
         SecondaryButton("Directions", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${p.first},${p.second}") }, Modifier.weight(1f))
     }
 }
+
+
+/**
+ * Search box with a filter (funnel) button beside it. The filters themselves show under the box only while the
+ * button is on; [active] is how many filters are set (shown on the button, so a filtered list is never a surprise).
+ */
+@Composable
+fun SearchWithFilter(label: String, value: String, onChange: (String) -> Unit, active: Int, open: Boolean, onToggle: () -> Unit,
+                     onClear: (() -> Unit)? = null, filters: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { Field(label, value, onChange) }
+            FilterButton(active, open, onToggle)
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(top = 8.dp).border(1.dp, CrdcColors.Hairline).background(CrdcColors.Darkened).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            filters()
+            if (onClear != null && active > 0) Text("Clear filters", color = CrdcColors.Blue, fontSize = 13.sp, modifier = Modifier.clickable { onClear() })
+        }
+    }
+}
+
+@Composable
+private fun FilterButton(active: Int, open: Boolean, onClick: () -> Unit) {
+    val on = open || active > 0
+    Box(Modifier.width(46.dp).height(42.dp).border(1.dp, if (on) CrdcColors.Action else CrdcColors.Border, Radius4)
+        .background(if (open) CrdcColors.Action else Color.White, Radius4).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        val c = if (open) Color.White else if (active > 0) CrdcColors.Action else CrdcColors.Medium
+        androidx.compose.foundation.Canvas(Modifier.width(18.dp).height(18.dp)) {
+            val w = size.width; val h = size.height
+            val funnel = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, 0f); lineTo(w, 0f); lineTo(w * 0.62f, h * 0.48f); lineTo(w * 0.62f, h); lineTo(w * 0.38f, h * 0.82f)
+                lineTo(w * 0.38f, h * 0.48f); close()
+            }
+            drawPath(funnel, c)
+        }
+        if (active > 0) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).width(15.dp).height(15.dp).background(CrdcColors.Danger, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center) { Text(active.toString(), color = Color.White, fontSize = 9.sp) }
+    }
+}

@@ -5,7 +5,7 @@ from django.utils import timezone
 KINDS = [
     ("permit", "Permit", "Permit number"),
     ("licence", "Licence", "Licence number"),
-    ("letter", "Proof of residence", "Letter number"),
+    ("letter", "Letter / certificate", "Letter number"),
     ("receipt", "Receipt", "Receipt number"),
 ]
 
@@ -50,9 +50,24 @@ def _licence(number):
                      ("Valid", f"{_date(lic.issue_date)} – {_date(lic.expiry_date)}")]}
 
 
+def _stand_letter(number):
+    from departments.models import StandApplication
+
+    st = StandApplication.objects.alive().filter(letter_number__iexact="".join(number.split())).select_related("area").first()
+    if not st:
+        return None
+    valid = st.status in ("APPROVED", "ALLOCATED")
+    status = {"ALLOCATED": "VALID – STAND ISSUED", "APPROVED": "VALID"}.get(st.status, "CANCELLED")
+    return {"number": st.letter_number, "title": "Stand approval letter", "valid": valid, "status": "VALID" if valid else "CANCELLED",
+            "rows": [("Document", "Stand approval letter"), ("Name", st.applicant_name), ("Stand", f"{st.allocated_stand}, {st.area or st.preferred_location}"),
+                     ("Issued", _date(st.approved_at)), ("Status", status.title())]}
+
+
 def _letter(number):
     from finance import services
 
+    if number.strip().upper().startswith("SAL"):
+        return _stand_letter(number)
     c, valid = services.verify_letter(number)
     if not c:
         return None

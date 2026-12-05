@@ -32,6 +32,8 @@ object Entities {
     const val CERTIFICATES = "certificates"
     const val STAND_BENEFICIARIES = "stand_beneficiaries"
     const val AVAILABLE_STANDS = "available_stands"
+    const val STAND_LAYOUTS = "stand_layouts"
+    const val DEVELOPMENT_INSPECTIONS = "development_inspections"
     const val ASSETS = "assets"
     const val INCIDENTS = "incidents"
     const val ACTIVITIES = "activities"
@@ -213,7 +215,10 @@ data class StandApplication(
     val area: String? = null, val areaName: String = "",
     val depositAmountPaid: String? = null, val depositOutstanding: String? = null,
     /** USD still to pay before the stand number is issued (at least [issueShare] % of the price). */
-    val toGetStandNumber: String? = null, val issueShare: Int = 50,
+    val toGetStandNumber: String? = null, val issueShare: Int = 60,
+    /** Approval letter: its number, the date to pay by and the amount needed before the stand is issued. */
+    val letterNumber: String = "", val payBy: String? = null, val approvedAt: String? = null, val issuePercent: Int? = null,
+    val amountRequired: String? = null, val paymentOverdue: Boolean = false,
 )
 
 /** A meeting a resident booked with the Growth Points office. */

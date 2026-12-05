@@ -290,21 +290,37 @@ class StandApplicationSerializer(SyncSerializer):
         fields = _sync_fields(StandApplication, ["reference", "applicant_name", "national_id", "phone", "stand_type", "preferred_location", "ward",
                                                  "status", "allocated_stand", "account", "fee_bill", "fee", "deposit_bill", "deposit", "deposit_paid", "area", "area_name",
                                                  "waiting_position", "joined_waiting_list_at", "deposit_amount_paid", "deposit_outstanding",
-                                                 "to_get_stand_number", "issue_share"])
+                                                 "to_get_stand_number", "issue_share", "issue_percent", "letter_number", "pay_by",
+                                                 "approved_at", "amount_required", "payment_overdue"])
+
+    amount_required = serializers.SerializerMethodField()
+    payment_overdue = serializers.SerializerMethodField()
+
+    def get_amount_required(self, obj):
+        from departments.services import stand_amount_required
+
+        return str(stand_amount_required(obj)) if obj.deposit_bill_id else None
+
+    def get_payment_overdue(self, obj):
+        from django.utils import timezone
+
+        from departments.services import stand_amount_to_issue
+
+        return bool(obj.status == "APPROVED" and obj.pay_by and obj.pay_by < timezone.localdate() and stand_amount_to_issue(obj) > 0)
 
     def get_deposit_outstanding(self, obj):
         return str(obj.deposit_bill.outstanding) if obj.deposit_bill_id else None
 
     def get_to_get_stand_number(self, obj):
-        """USD still to pay before the stand number is issued (at least half the price)."""
+        """USD still to pay before the stand number is issued (the percentage in the approval letter)."""
         from departments.services import stand_amount_to_issue
 
         return str(stand_amount_to_issue(obj)) if obj.deposit_bill_id and obj.status == "APPROVED" else None
 
     def get_issue_share(self, obj):
-        from departments.services import stand_issue_share
+        from departments.services import stand_issue_percent
 
-        return int(stand_issue_share() * 100)
+        return stand_issue_percent(obj)
 
     def get_deposit_paid(self, obj):
         return bool(obj.deposit_bill_id and obj.deposit_bill.status == "PAID")
@@ -963,6 +979,34 @@ class AvailableStandSerializer(SyncSerializer):
         model = AvailableStand
         fields = _sync_fields(AvailableStand, ["stand_number", "area", "area_name", "stand_type", "stand_type_label", "size_sqm", "price", "status",
                                                "status_label", "application", "applicant_name", "notes"])
+
+
+from departments.models import DevelopmentInspection, StandLayout  # noqa: E402
+
+
+class StandLayoutSerializer(SyncSerializer):
+    area_name = serializers.CharField(source="area.name", read_only=True)
+    stand_type_label = serializers.CharField(source="get_stand_type_display", read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = StandLayout
+        fields = _sync_fields(StandLayout, ["reference", "name", "area", "area_name", "plan_number", "stand_type", "stand_type_label",
+                                            "stands_planned", "status", "status_label", "surveyor", "submitted_on", "approved_on", "surveyed_on",
+                                            "survey_cost", "gps", "notes"])
+
+
+class DevelopmentInspectionSerializer(SyncSerializer):
+    area_name = serializers.CharField(source="area.name", read_only=True)
+    stage_label = serializers.CharField(source="get_stage_display", read_only=True)
+    action_label = serializers.CharField(source="get_action_display", read_only=True)
+    inspector_name = serializers.CharField(source="inspector.get_full_name", read_only=True, default="")
+
+    class Meta:
+        model = DevelopmentInspection
+        fields = _sync_fields(DevelopmentInspection, ["reference", "area", "area_name", "stand_number", "owner_name", "owner_phone", "date", "stage",
+                                                      "stage_label", "plan_approved", "develop_by", "action", "action_label", "follow_up_date",
+                                                      "gps", "notes", "inspector", "inspector_name"])
 
 
 from workflow.models import PhoneMessage  # noqa: E402

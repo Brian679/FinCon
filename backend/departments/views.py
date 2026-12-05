@@ -140,8 +140,10 @@ class StandDetail(GenericDetailView):
     template_name = "departments/stand_detail.html"
     fields = [("Applicant", "applicant_name"), ("National ID", "national_id"), ("Phone", "phone"), ("Stand type", "stand_type"),
               ("Preferred location", "preferred_location"), ("Ward", "ward"), ("Allocated stand", "allocated_stand"),
-              ("Business centre chosen", "area"), ("Allocated by", "allocated_by"), ("Allocated at", "allocated_at"), ("Waiting-list number", "waiting_position"),
-              ("Waiting-list fee", "fee_bill"), ("Stand price bill", "deposit_bill"), ("Notes", "notes")]
+              ("Business centre chosen", "area"), ("Waiting-list number", "waiting_position"), ("Approved by", "approved_by"),
+              ("Approved at", "approved_at"), ("Approval letter", "letter_number"), ("Pay by", "pay_by"),
+              ("Percentage to pay before issue", "issue_percent"), ("Issued by", "allocated_by"), ("Stand issued at", "allocated_at"),
+              ("Waiting-list fee", "fee_bill"), ("Stand price bill", "deposit_bill"), ("Council account", "account"), ("Notes", "notes")]
 
     def get_context_data(self, **kwargs):
         from .models import AvailableStand
@@ -149,6 +151,10 @@ class StandDetail(GenericDetailView):
         ctx = super().get_context_data(**kwargs)
         qs = AvailableStand.objects.alive().filter(status="AVAILABLE")
         ctx["free_stands"] = qs.filter(area=self.object.area) if self.object.area_id else qs
+        st = self.object
+        ctx["default_percent"] = services.stand_issue_percent()
+        if st.deposit_bill_id:
+            ctx["required"], ctx["still"] = services.stand_amount_required(st), services.stand_amount_to_issue(st)
         return ctx
 
 
@@ -159,7 +165,8 @@ def stand_action(request, pk):
 
     st = get_object_or_404(StandApplication.objects.alive(), pk=pk)
     run_action(request, services.stand_action, st, request.POST.get("action"), stand=request.POST.get("stand", ""),
-               note=request.POST.get("note", ""), price=request.POST.get("price") or None, success="Updated – the applicant has been notified.")
+               note=request.POST.get("note", ""), price=request.POST.get("price") or None, percent=request.POST.get("percent") or None,
+               pay_days=request.POST.get("pay_days") or None, success="Updated – the applicant has been notified.")
     return redirect("departments:stand", pk=pk)
 
 
@@ -888,3 +895,26 @@ def plan_file_one(request, pk, file_pk):
 
     f = get_object_or_404(PlanFile.objects.alive(), pk=file_pk, plan_id=pk)
     return FileResponse(f.file.open("rb"), as_attachment=False, filename=f.name)
+
+
+# ------------------------------------------------ stand approval letter (printable A4)
+LETTER_STATUSES = ("APPROVED", "ALLOCATED", "REJECTED", "WITHDRAWN")
+
+
+@cap_required("stands.view", "stands.manage")
+def stand_letter(request, pk):
+    st = get_object_or_404(StandApplication.objects.alive().exclude(letter_number=""), pk=pk)
+    return render(request, "departments/stand_letter_a4.html", services.stand_letter_context(st, request))
+
+
+def stand_letter_public(request, token):
+    """The applicant's approval letter – opened from the apps through a short-lived signed link."""
+    from django.core import signing
+    from django.http import Http404
+
+    try:
+        pk = signing.loads(token, salt=services.STAND_LETTER_SALT, max_age=60 * 60)
+    except signing.BadSignature:
+        raise Http404("This link has expired. Open the letter again in the app.")
+    st = get_object_or_404(StandApplication.objects.alive().exclude(letter_number=""), pk=pk)
+    return render(request, "departments/stand_letter_a4.html", services.stand_letter_context(st, request))

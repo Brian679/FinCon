@@ -169,6 +169,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
             .any { it.lowercase().contains(term) } }
         .sortedWith(compareBy({ it.area != areaId }, { it.standNumber })).map { shopStatus(it, bills, licences, leases, today) }
     var show by remember { mutableStateOf("ALL") }
+    var filtersOpen by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     var extra by remember { mutableStateOf("") }
     var sentNote by remember { mutableStateOf<String?>(null) }
@@ -189,12 +190,16 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                 }
             }
             area?.gps?.takeIf { it.isNotBlank() }?.let { g -> item { LocationRow(g) } }
-            item { Field("Search stand, shop, owner or phone", find, { find = it }) }
-            if (kinds.isNotEmpty()) item { ChoicePicker("Type of business", listOf("ALL" to "Every type of business") + kinds.map { it to it }, kind) { kind = it } }
-            if (sections.isNotEmpty()) item {
-                ChoicePicker("Section", listOf("ALL" to "Every section", areaId to "Commercial (centre)") + sections.map { it.id to "${it.kindLabel} – ${it.name}" }, section) { section = it }
+            item {
+                val active = listOf(kind != "ALL", section != "ALL", show != "ALL").count { it }
+                zw.gov.chipingerdc.shared.ui.SearchWithFilter("Search stand, shop, owner or phone", find, { find = it }, active, filtersOpen,
+                    { filtersOpen = !filtersOpen }, onClear = { kind = "ALL"; section = "ALL"; show = "ALL" }) {
+                    ChoicePicker("Show", listOf("ALL" to "All stands", "OWING" to "Not paid up", "PAID" to "Paid up", "UNREG" to "Not registered on app"), show) { show = it }
+                    if (kinds.isNotEmpty()) ChoicePicker("Type of business", listOf("ALL" to "Every type of business") + kinds.map { it to it }, kind) { kind = it }
+                    if (sections.isNotEmpty())
+                        ChoicePicker("Section", listOf("ALL" to "Every section", areaId to "Commercial (centre)") + sections.map { it.id to "${it.kindLabel} – ${it.name}" }, section) { section = it }
+                }
             }
-            item { ChoicePicker("Show", listOf("ALL" to "All stands", "OWING" to "Not paid up", "PAID" to "Paid up", "UNREG" to "Not registered on app"), show) { show = it } }
             if (shown.isEmpty()) item { Empty("No stands.") }
             items(shown, key = { it.property.id }) { r ->
                 val p = r.property

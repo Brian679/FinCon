@@ -26,6 +26,7 @@ urlpatterns = [
     path("problems/new/", v.request_new, name="request_new"),
     path("stands/", v.stands, name="stands"),
     path("stands/new/", v.stand_new, name="stand_new"),
+    path("stands/<uuid:pk>/letter/", v.stand_letter, name="stand_letter"),
     path("notifications/", v.notifications, name="notifications"),
     path("building-plans/", v.plans, name="plans"),
     path("building-plans/new/", v.plan_new, name="plan_new"),

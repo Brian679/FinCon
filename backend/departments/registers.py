@@ -19,7 +19,7 @@ from core.crud import BootstrapFormMixin, GenericCreateView, GenericListView, Ge
 from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
-from .models import (Applicant, AuditEngagement, AvailableStand, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
+from .models import (Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
                      Appointment, RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
@@ -38,6 +38,19 @@ SPECS = {
                   [("Stand", "stand_number"), ("Business centre", "area"), ("Type", "stand_type"), ("Size (m²)", "size_sqm"), ("Price (USD)", "price"),
                    ("Reserved for", "application"), ("Status", "status")],
                   ["stand_number", "area", "stand_type", "size_sqm", "price", "status", "notes"], (), "status", ["stand_number", "area__name"]),
+    "layouts": (StandLayout, "growth/layouts", "Layout Plans & Stand Surveys", ("stands.view", "stands.manage"), ("stands.manage",),
+                [("Ref.", "reference"), ("Layout", "name"), ("Business centre", "area"), ("Plan no.", "plan_number"), ("Stands", "stands_planned"),
+                 ("Surveyor", "surveyor"), ("Status", "status")],
+                ["name", "area", "plan_number", "stand_type", "stands_planned", "status", "surveyor", "submitted_on", "approved_on", "surveyed_on",
+                 "survey_cost", "gps", "notes"], ("submitted_on", "approved_on", "surveyed_on"), "status",
+                ["reference", "name", "plan_number", "area__name", "surveyor"]),
+    "devinspections": (DevelopmentInspection, "growth/development-inspections", "Development Compliance Inspections – Allocated Stands",
+                       ("stands.view", "stands.manage"), ("stands.manage",),
+                       [("Ref.", "reference"), ("Date", "date"), ("Stand", "stand_number"), ("Business centre", "area"), ("Owner", "owner_name"),
+                        ("Stage", "stage"), ("Deadline", "develop_by"), ("Action", "action")],
+                       ["area", "stand_number", "owner_name", "owner_phone", "date", "stage", "plan_approved", "develop_by", "action",
+                        "follow_up_date", "gps", "notes"], ("date", "develop_by", "follow_up_date"), "action",
+                       ["reference", "stand_number", "owner_name", "area__name"]),
     "roads": (Road, "technical/roads", "Road network – construction, rehabilitation & maintenance", ("roads.view", "roads.manage"), ("roads.manage",),
               [("Ref.", "reference"), ("Road", "name"), ("No.", "road_number"), ("Ward", "ward"), ("Length (km)", "length_km"), ("Surface", "surface"),
                ("Last graded", "last_graded"), ("Condition", "condition")],
@@ -297,7 +310,7 @@ def _views(key):
         pass
 
     New.model, New.form_class, New.required_caps, New.title, New.detail_url_name = model, FORMS[key], manage_caps, f"New – {title}", f"registers:{key}"
-    if key == "inspections":
+    if key in ("inspections", "devinspections"):
         New.prepare = lambda self, obj: setattr(obj, "inspector", self.request.user)
     if key == "engagements":
         New.prepare = lambda self, obj: setattr(obj, "officer", self.request.user)
@@ -316,7 +329,7 @@ def _views(key):
     Detail.fields = [(model._meta.get_field(f).verbose_name.capitalize(), f) for f in fields] + (
         [("Completion notes", "completion_notes"), ("Materials", "materials"), ("Labour (days)", "labour_days"), ("Cost (USD)", "cost"),
          ("Signed off by", "signed_off_by")] if key == "works" else [("With", "borrowed_by"), ("Due back", "due_back")] if key == "records"
-        else [("Inspector", "inspector")] if key == "inspections" else [("Officer", "officer")] if key == "engagements"
+        else [("Inspector", "inspector")] if key in ("inspections", "devinspections") else [("Officer", "officer")] if key == "engagements"
         else [("Posted by", "posted_by")] if key == "notices" else [])
     Detail.edit_url_name, Detail.edit_caps = f"registers:{key}_edit", manage_caps
     if scope_fn:

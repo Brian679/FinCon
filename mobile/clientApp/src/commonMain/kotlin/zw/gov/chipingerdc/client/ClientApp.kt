@@ -48,6 +48,7 @@ sealed interface CScreen {
     data object Stands : CScreen
     data object ApplyStand : CScreen
     data object Notifications : CScreen
+    data class NotificationDetail(val id: String) : CScreen
     data object Charter : CScreen
     data object Settings : CScreen
     data object MyProfile : CScreen
@@ -103,6 +104,15 @@ fun ClientApp(sdk: CouncilSdk) {
         LaunchedEffect(user.username) {
             ClientPrefs.load(sdk)
             if (ClientPrefs.autoSync) sdk.sync.startAuto(sdk.scope)
+        }
+        // opened from a phone notification
+        LaunchedEffect(user.username) {
+            zw.gov.chipingerdc.shared.LaunchTarget.pending.collect { t ->
+                if (t != null && t.startsWith("notification:")) {
+                    nav.push(CScreen.NotificationDetail(t.removePrefix("notification:")))
+                    zw.gov.chipingerdc.shared.LaunchTarget.pending.value = null
+                }
+            }
         }
         PlatformBackHandler(nav.canGoBack) { nav.pop() }
         val ctx = CCtx(sdk, nav, user, sync, pending)
@@ -188,6 +198,7 @@ private fun ClientScreens(ctx: CCtx) {
         CScreen.Stands -> StandsScreen(ctx)
         CScreen.ApplyStand -> ApplyStandScreen(ctx)
         CScreen.Notifications -> NotificationsScreen(ctx)
+        is CScreen.NotificationDetail -> NotificationDetailScreen(ctx, s.id)
         CScreen.Charter -> CharterScreen(ctx)
         CScreen.Settings -> AppSettingsScreen(ctx)
         CScreen.MyProfile -> ProfileScreen(ctx)

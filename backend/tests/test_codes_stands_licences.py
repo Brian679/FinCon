@@ -171,7 +171,7 @@ class StandApplicationTests(_Base):
         self.assertContains(form, "Any area")
         self.assertContains(form, "none available")
 
-    def test_stand_number_at_half_the_price(self):
+    def test_stand_issued_at_the_percentage_in_the_approval_letter(self):
         u = self.new_client("buyer")
         area = next(a for a, _n in dept.stand_areas("RES"))
         st = dept.apply_for_stand(u, stand_type="RES", area=area)
@@ -182,16 +182,24 @@ class StandApplicationTests(_Base):
         self.assertEqual(r.status_code, 302)
         st.refresh_from_db()
         self.assertEqual(st.status, "APPROVED", st.notes)
+        self.assertEqual(st.issue_percent, 60)                                           # the council default
+        self.assertTrue(st.letter_number.startswith("SAL-"))
+        self.assertIsNotNone(st.pay_by)
         price = st.deposit_bill.amount
-        note = Notification.objects.filter(recipient=u, title=f"Stand application {st.reference} approved").latest("created_at")
-        self.assertNotIn(st.allocated_stand, note.body)                                  # the number comes with payment
-        # 40% paid: not yet; 50%: the stand number is issued and the balance sits on the new stand
+        note = Notification.objects.filter(recipient=u, title__startswith=f"Stand application {st.reference} approved").latest("created_at")
+        self.assertIn(st.letter_number, note.title)
+        self.assertIn("60%", note.body)
+        # the approval letter prints (staff and resident) and can be verified
+        self.assertContains(self.web("growthpoint").get(f"/staff/growth-points/stands/{st.pk}/letter/"), st.letter_number)
+        self.assertContains(self.web(u.username).get(f"/portal/stands/{st.pk}/letter/"), "Approval of your application")
+        self.assertContains(self.client.get(f"/verify/letter/?number={st.letter_number}"), "Stand approval letter")
+        # 40% paid: not yet; 60%: the stand number is issued and the balance sits on the new stand
         self._pay(st.deposit_bill, (price * Decimal("0.4")).quantize(Decimal("0.01")))
         st.refresh_from_db()
         self.assertEqual(st.status, "APPROVED")
         self.assertEqual(Decimal(sync.s.StandApplicationSerializer(st).data["to_get_stand_number"]),
-                         (price * Decimal("0.5")).quantize(Decimal("0.01")) - (price * Decimal("0.4")).quantize(Decimal("0.01")))
-        self._pay(st.deposit_bill, (price * Decimal("0.1")).quantize(Decimal("0.01")))
+                         (price * Decimal("0.6")).quantize(Decimal("0.01")) - (price * Decimal("0.4")).quantize(Decimal("0.01")))
+        self._pay(st.deposit_bill, (price * Decimal("0.2")).quantize(Decimal("0.01")))
         st.refresh_from_db()
         self.assertEqual(st.status, "ALLOCATED")
         prop = Property.objects.get(account=st.account, stand_number=st.allocated_stand)
@@ -200,4 +208,20 @@ class StandApplicationTests(_Base):
         self.assertGreater(st.deposit_bill.outstanding, 0)
         self.assertIn("Balance", Notification.objects.filter(recipient=u, title=f"Stand {st.allocated_stand} allocated").get().body)
         self.assertTrue(gp.has_cap("stands.allocate"))
+
+    def test_office_applicant_is_billed_and_gets_the_stand_on_payment(self):
+        gp = self.user("growthpoint")
+        area = next(a for a, _n in dept.stand_areas("RES"))
+        st = dept.apply_for_stand(gp, stand_type="RES", area=area, applicant_name="Office Applicant", national_id="63-111222-X-63", phone="0771000999")
+        self.assertEqual(st.status, "RECEIVED")
+        dept.stand_action(gp, st, "approve", percent=75)
+        st.refresh_from_db()
+        self.assertEqual(st.status, "APPROVED")                                         # not issued before payment
+        self.assertIsNotNone(st.account)
+        self.assertEqual(st.account.id_number, "63-111222-X-63")
+        price = st.deposit_bill.amount
+        self._pay(st.deposit_bill, (price * Decimal("0.75")).quantize(Decimal("0.01")))
+        st.refresh_from_db()
+        self.assertEqual(st.status, "ALLOCATED")
+        self.assertTrue(Property.objects.filter(account=st.account, stand_number=st.allocated_stand).exists())
 

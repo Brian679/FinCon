@@ -288,30 +288,54 @@ fun NewFeedbackScreen(ctx: CCtx) {
 fun StandsScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.STANDS, StandApplication.serializer()).collectAsState(initial = emptyList())
-    AppScreen("Stand applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Apply for a stand", onClick = { ctx.go(CScreen.ApplyStand) }) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    AppScreen("Stand Applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Apply for a Stand", onClick = { ctx.go(CScreen.ApplyStand) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No stand applications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { s ->
-                SectionCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}") {
-                    KeyValue("Area", s.areaName.ifBlank { s.preferredLocation })
-                    Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
-                    s.waitingPosition?.let { KeyValue("Waiting list position", it.toString()) }
-                    if (s.status == "FEE_DUE") s.fee?.let { KeyValue("Application fee due", "USD ${money(it)}") }
-                    if (s.deposit != null && s.status in listOf("APPROVED", "ALLOCATED")) {
-                        KeyValue("Price", "USD ${money(s.deposit ?: "0")}")
-                        s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
-                        if (s.status == "APPROVED") s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Due for stand number", "USD ${money(it)}") }
-                        s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance", "USD ${money(it)}") }
-                    }
-                    if (s.status == "ALLOCATED") KeyValue("Stand number", s.allocatedStand)
-                    if (s.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("stand application ${s.reference}") {
+                val actions = buildList {
+                    if (s.letterNumber.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("View approval letter") { openStandLetter(ctx, s.id, scope, uri) })
+                    if (s.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("stand application ${s.reference}") {
                         ctx.sdk.deleteRecord(Entities.STANDS, s.id, "Delete stand application ${s.reference}")
+                    })
+                }
+                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ ->
+                    SectionCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}") {
+                        KeyValue("Area", s.areaName.ifBlank { s.preferredLocation })
+                        Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
+                        s.waitingPosition?.let { KeyValue("Waiting list position", it.toString()) }
+                        if (s.status == "FEE_DUE") s.fee?.let { KeyValue("Application fee due", "USD ${money(it)}") }
+                        if (s.status in listOf("APPROVED", "ALLOCATED") && s.allocatedStand.isNotBlank())
+                            KeyValue(if (s.status == "ALLOCATED") "Stand number" else "Stand reserved for you", s.allocatedStand)
+                        if (s.deposit != null && s.status in listOf("APPROVED", "ALLOCATED")) {
+                            KeyValue("Price", "USD ${money(s.deposit ?: "0")}")
+                            s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
+                            if (s.status == "APPROVED") s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let {
+                                KeyValue("To pay before the stand is issued", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}% of the price)")
+                                s.payBy?.let { d -> KeyValue("Pay by", prettyDate(d)) }
+                                if (s.paymentOverdue) InfoBox("The payment date has passed. Pay now or contact the Growth Points office – the stand may be offered to the next applicant.")
+                            }
+                            s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance", "USD ${money(it)}") }
+                        }
+                        if (s.letterNumber.isNotBlank()) KeyValue("Approval letter", s.letterNumber)
+                        if (s.status == "APPROVED" && s.depositBill != null && (s.depositOutstanding?.toDoubleOrNull() ?: 0.0) > 0)
+                            PrimaryButton("Pay for the Stand", onClick = { ctx.go(CScreen.PayBills(listOf(s.depositBill!!))) })
+                        if (s.letterNumber.isNotBlank()) SecondaryButton("View Approval Letter", { openStandLetter(ctx, s.id, scope, uri) })
                     }
                 }
             }
         }
+    }
+}
+
+/** Opens the printable approval letter in the phone's browser (a one-hour link from the council system). */
+private fun openStandLetter(ctx: CCtx, id: String, scope: kotlinx.coroutines.CoroutineScope, uri: androidx.compose.ui.platform.UriHandler) {
+    scope.launch {
+        runCatching { ctx.sdk.postJson("stands/$id/letter-link/", buildJsonObject { }) }
+            .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
     }
 }
 

@@ -110,6 +110,9 @@ def staff_entities(user):
         "service_requests": (wf.request_scope(user, ServiceRequest.objects.all()), s.ServiceRequestSerializer),
         "stands": (StandApplication.objects.exclude(status="FEE_DUE"), s.StandApplicationSerializer) if c("stands.view") else None,
         "available_stands": (s.AvailableStand.objects.select_related("area", "application"), s.AvailableStandSerializer) if c("stands.view") else None,
+        "stand_layouts": (s.StandLayout.objects.select_related("area"), s.StandLayoutSerializer) if c("stands.view", "stands.manage") else None,
+        "development_inspections": (s.DevelopmentInspection.objects.select_related("area", "inspector"), s.DevelopmentInspectionSerializer)
+        if c("stands.view", "stands.manage") else None,
         "certificates": (_certificates_for_office(user), s.CertificateSerializer) if c("certificates.issue") else None,
         "stand_beneficiaries": (s.StandBeneficiary.objects.select_related("property__account", "added_by"), s.StandBeneficiarySerializer)
         if c(*fin.STAND_VIEW_CAPS) else None,
@@ -536,7 +539,8 @@ def op_task_create(user, p):
 
 def op_stand_action(user, p):
     st = dept.stand_action(user, _get(StandApplication, p["stand"]), p["action"], stand=p.get("allocated_stand", ""), note=p.get("note", ""),
-                           deposit=p.get("deposit") or None, price=p.get("price") or None)
+                           deposit=p.get("deposit") or None, price=p.get("price") or None, percent=p.get("percent") or None,
+                           pay_days=p.get("pay_days") or None)
     return "stands", s.StandApplicationSerializer(st).data
 
 
@@ -899,6 +903,9 @@ def op_register_save(user, p):
         "social_facilities": (_regs.form_for("facilities"), s.sm.SocialFacility, "facilities.manage", s.FacilitySerializer, None),
         "land_parcels": (_regs.form_for("land"), s.dm.LandParcel, "land.manage", s.LandParcelSerializer, None),
         "available_stands": (_regs.form_for("available"), s.AvailableStand, "stands.manage", s.AvailableStandSerializer, None),
+        "stand_layouts": (_regs.form_for("layouts"), s.StandLayout, "stands.manage", s.StandLayoutSerializer, None),
+        "development_inspections": (_regs.form_for("devinspections"), s.DevelopmentInspection, "stands.manage", s.DevelopmentInspectionSerializer,
+                                    lambda o: setattr(o, "inspector", user)),
         "engagements": (_regs.form_for("engagements"), s.dm.Engagement, "engagements.manage", s.EngagementSerializer,
                         lambda o: setattr(o, "officer", user)),
         "public_notices": (_regs.form_for("notices"), s.dm.PublicNotice, "notices.manage", s.NoticeSerializer, lambda o: setattr(o, "posted_by", user)),

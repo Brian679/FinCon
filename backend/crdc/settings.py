@@ -229,3 +229,7 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "INFO"},
     "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
 }
+
+# Stand sales: share of the stand price (percent) to be paid before the stand number is issued, and the days given to pay it.
+STAND_ISSUE_PERCENT = config("STAND_ISSUE_PERCENT", default=60, cast=int)
+STAND_PAY_DAYS = config("STAND_PAY_DAYS", default=30, cast=int)

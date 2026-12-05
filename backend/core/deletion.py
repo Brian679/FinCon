@@ -36,7 +36,8 @@ NEVER = {
 
 # ------------------------------------------------------------------ staff registers: the cap that manages them
 MANAGE = {
-    "departments.AvailableStand": ("stands.manage",), "departments.Road": ("roads.manage",), "departments.PublicLight": ("lighting.manage",),
+    "departments.AvailableStand": ("stands.manage",), "departments.StandLayout": ("stands.manage",),
+    "departments.DevelopmentInspection": ("stands.manage",), "departments.Road": ("roads.manage",), "departments.PublicLight": ("lighting.manage",),
     "departments.WorkOrder": ("works.manage",), "departments.RecordFile": ("records.manage",), "social.HealthInspection": ("health.manage",),
     "social.SanitationFacility": ("sanitation.manage",), "social.SocialFacility": ("facilities.manage",), "departments.LandParcel": ("land.manage",),
     "departments.Engagement": ("engagements.manage",), "departments.PublicNotice": ("notices.manage",),

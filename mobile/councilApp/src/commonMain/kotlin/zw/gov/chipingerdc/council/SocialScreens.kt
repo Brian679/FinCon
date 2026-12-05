@@ -183,6 +183,37 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             (it.s("applicant_name").takeIf { n -> n.isNotBlank() }?.let { n -> "\nFor $n" } ?: "") },
         amount = { "$" + money(it.s("price")) },
         tone = { when (it.s("status")) { "AVAILABLE" -> "ACTIVE"; "RESERVED" -> "PENDING"; else -> "CLOSED" } }),
+    RegisterSpec("stand_layouts", Entities.STAND_LAYOUTS, "Layout plans & stand surveys", "layout plan", listOf("stands.view", "stands.manage"), listOf("stands.manage"),
+        listOf(RField("name", "Layout name", required = true), RField("area", "Business centre", "area", required = true),
+            RField("plan_number", "Layout plan number"),
+            RField("stand_type", "Type of stands", "choice", listOf("RES" to "Residential", "COM" to "Commercial", "INST" to "Institutional", "IND" to "Industrial")),
+            RField("stands_planned", "Number of stands", "int", required = true),
+            RField("status", "Status", "choice", listOf("PLANNED" to "Planned", "SUBMITTED" to "Submitted for approval",
+                "APPROVED" to "Layout approved", "SURVEYED" to "Surveyed", "PEGGED" to "Pegged", "SERVICED" to "Serviced",
+                "ALLOCATING" to "Open for allocation", "CLOSED" to "Fully allocated")),
+            RField("surveyor", "Land surveyor"), RField("submitted_on", "Submitted for approval on (YYYY-MM-DD)", "date"),
+            RField("approved_on", "Layout approved on (YYYY-MM-DD)", "date"), RField("surveyed_on", "Survey completed on (YYYY-MM-DD)", "date"),
+            RField("survey_cost", "Survey cost (USD)", "number"), RField("gps", "GPS position", "gps"), RField("notes", "Notes", "multiline")),
+        line = { it.s("name") to "${it.s("reference")} · ${it.s("area_name")} · ${it.s("stands_planned")} ${it.s("stand_type_label").lowercase()} stands" +
+            (it.s("surveyor").takeIf { n -> n.isNotBlank() }?.let { n -> "\nSurveyor: $n" } ?: "") },
+        tone = { when (it.s("status")) { "ALLOCATING", "SERVICED" -> "ACTIVE"; "CLOSED" -> "CLOSED"; "PLANNED", "SUBMITTED" -> "PENDING"; else -> "IN_PROGRESS" } },
+        extra = { listOf("Status" to it.s("status_label"), "Plan number" to it.s("plan_number")) }),
+    RegisterSpec("development_inspections", Entities.DEVELOPMENT_INSPECTIONS, "Development compliance inspections", "inspection",
+        listOf("stands.view", "stands.manage"), listOf("stands.manage"),
+        listOf(RField("area", "Business centre", "area", required = true), RField("stand_number", "Stand number", required = true),
+            RField("owner_name", "Stand owner", required = true), RField("owner_phone", "Owner phone"),
+            RField("date", "Inspection date (YYYY-MM-DD)", "date", required = true),
+            RField("stage", "Building stage", "choice", listOf("VACANT" to "Vacant – no development", "CLEARED" to "Site cleared / materials on site",
+                "FOUNDATION" to "Foundation", "WALLS" to "Walls (window level to wall plate)", "ROOF" to "Roofed", "COMPLETE" to "Complete",
+                "OCCUPIED" to "Occupied / trading")),
+            RField("plan_approved", "Building plan approved", "bool"),
+            RField("develop_by", "Development deadline (YYYY-MM-DD)", "date"),
+            RField("action", "Finding / action", "choice", listOf("COMPLIANT" to "Compliant", "WARNING" to "Warning letter",
+                "FINAL" to "Final notice", "REPOSSESS" to "Repossession recommended", "STOP" to "Stop order – no approved plan")),
+            RField("follow_up_date", "Follow-up visit (YYYY-MM-DD)", "date"), RField("gps", "GPS position", "gps"), RField("notes", "Notes", "multiline")),
+        line = { "Stand ${it.s("stand_number")} – ${it.s("area_name")}" to "${it.s("reference")} · ${prettyDate(it.s("date"))} · ${it.s("owner_name")}\n${it.s("stage_label")}" },
+        tone = { when (it.s("action")) { "COMPLIANT" -> "ACTIVE"; "WARNING" -> "PENDING"; else -> "URGENT" } },
+        extra = { listOf("Action" to it.s("action_label"), "Inspector" to it.s("inspector_name")) }),
     RegisterSpec("fines", Entities.FINES, "Fines & penalties", "fine", listOf("fines.view", "fines.issue"), listOf("fines.issue"), emptyList(),
         line = { "${it.s("offender_name")} – ${it.s("offence_name").substringBefore(" (")}" to "${it.s("reference")} · ${prettyDate(it.s("date"))} · ${it.s("location")}\nIssued by ${it.s("issued_by_name")}" },
         amount = { "$" + money(it.s("amount")) },
@@ -346,7 +377,7 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
             if (list.isEmpty()) item { Empty("No records.") }
             items(list, key = { it.s("id") }) { o ->
                 val (t, sub) = spec.line(o)
-                val status = o.s("status_label").ifBlank { if (key == "beneficiaries") (if (o.s("is_active") == "true") "Active" else "Closed") else "" }
+                val status = o.s("status_label").ifBlank { o.s("result_label") }.ifBlank { o.s("action_label") }.ifBlank { if (key == "beneficiaries") (if (o.s("is_active") == "true") "Active" else "Closed") else "" }
                 val rid = o.s("id")
                 val actions = buildList {
                     if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o))

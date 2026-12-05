@@ -580,6 +580,37 @@ class Command(BaseCommand):
             for i in range(n):
                 AvailableStand.objects.get_or_create(area=area, stand_number=f"{prefix}{start + i}",
                                                      defaults=dict(stand_type=kind, size_sqm=size, price=price, created_by=u["growthpoint"]))
+        self._demo_layouts(u)
+
+    def _demo_layouts(self, u):
+        """Layout plans in preparation and site visits to allocated stands (illustrative only)."""
+        from datetime import timedelta
+
+        from departments.models import DevelopmentInspection, StandLayout
+        from finance.models import TradingArea
+
+        che = TradingArea.objects.filter(name__icontains="Checheche").first()
+        ms = TradingArea.objects.filter(name__icontains="Middle Sabi").first()
+        if che is None or StandLayout.objects.exists():
+            return
+        today = timezone.localdate()
+        gp = u["growthpoint"]
+        StandLayout.objects.create(name="Checheche Extension 2 – high density", area=che, plan_number="CHE/LP/2024/07", stand_type="RES",
+                                   stands_planned=120, status="PEGGED", surveyor="Mutasa & Partners Land Surveyors",
+                                   submitted_on=today - timedelta(days=300), approved_on=today - timedelta(days=210),
+                                   surveyed_on=today - timedelta(days=60), survey_cost=18000, created_by=gp)
+        StandLayout.objects.create(name="Checheche Light Industrial Park", area=che, plan_number="CHE/LP/2025/02", stand_type="IND",
+                                   stands_planned=24, status="SUBMITTED", submitted_on=today - timedelta(days=40), created_by=gp)
+        if ms:
+            StandLayout.objects.create(name="Middle Sabi Business Centre – commercial infill", area=ms, stand_type="COM", stands_planned=16,
+                                       status="PLANNED", created_by=gp)
+        for stand, owner, stage, action, ago, follow in (("CH-H12", "Rudo Sithole", "VACANT", "WARNING", 30, -2),
+                                                         ("CH-H14", "Peter Ndlovu", "ROOF", "COMPLIANT", 20, None),
+                                                         ("CH-C03", "Mlambo Traders", "FOUNDATION", "STOP", 10, 14)):
+            DevelopmentInspection.objects.create(area=che, stand_number=stand, owner_name=owner, date=today - timedelta(days=ago), stage=stage,
+                                                 action=action, plan_approved=action != "STOP", inspector=gp, created_by=gp,
+                                                 develop_by=today + timedelta(days=200),
+                                                 follow_up_date=today + timedelta(days=follow) if follow is not None else None)
 
     def _demo_many_places(self, u):
         """A resident with several places on two accounts: her house, two shops (one through her company), a farm and a fine –
@@ -1107,7 +1138,11 @@ class Command(BaseCommand):
                                                  ward=ward, created_by=gp)
             if act == "allocate":
                 dsv.stand_action(gp, st, "shortlist")
-                dsv.stand_action(gp, st, "allocate", stand="CH-H17", note="Serviced residential stand, 300 m²")
+                dsv.stand_action(gp, st, "approve", stand="CH-H17", price="1200", note="Serviced residential stand, 300 m²")
+                st.refresh_from_db()
+                from finance import services as fin
+                fin.issue_receipt(u["cashier"], revenue_head=st.deposit_bill.revenue_head, amount=Decimal("720"), account=st.account,
+                                  bill=st.deposit_bill, payer_name=name)                        # 60 % paid at the counter: stand issued
             elif act:
                 dsv.stand_action(gp, st, act)
         # leave at each approval step

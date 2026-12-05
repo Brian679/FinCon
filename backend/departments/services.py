@@ -313,9 +313,22 @@ def _join_waiting_list(st):
            f"/staff/growth-points/stands/{st.pk}/")
 
 
-def stand_issue_share():
-    """Share of the stand price that must be paid before the stand number is issued (the rest is paid off afterwards)."""
-    return Decimal(str(getattr(settings, "STAND_ISSUE_SHARE", "0.5")))
+def stand_issue_percent(st=None):
+    """Percentage of the stand price to be paid before the stand number is issued: the one stated in the applicant's
+    approval letter, else the council's default (STAND_ISSUE_PERCENT, 60 %)."""
+    if st is not None and st.issue_percent:
+        return int(st.issue_percent)
+    return int(getattr(settings, "STAND_ISSUE_PERCENT", 60))
+
+
+def stand_issue_share(st=None):
+    return Decimal(stand_issue_percent(st)) / Decimal(100)
+
+
+def stand_amount_required(st):
+    """USD that must be paid before the stand number is issued."""
+    b = st.deposit_bill
+    return (b.amount * stand_issue_share(st)).quantize(Decimal("0.01")) if b is not None else Decimal(0)
 
 
 def stand_amount_to_issue(st):
@@ -323,8 +336,25 @@ def stand_amount_to_issue(st):
     b = st.deposit_bill
     if b is None:
         return Decimal(0)
-    need = (b.amount * stand_issue_share()).quantize(Decimal("0.01"))
-    return max(need - b.amount_paid, Decimal(0))
+    return max(stand_amount_required(st) - b.amount_paid, Decimal(0))
+
+
+def _applicant_account(st, user):
+    """The account the stand is billed to: the applicant's own, or – for an application captured at the office – the
+    account with the applicant's National ID (opened if there is none), so office applicants pay and get the stand the
+    same way as those who applied in the app."""
+    from finance.models import ClientAccount
+
+    if st.account_id:
+        return st.account
+    acc = None
+    if st.national_id:
+        acc = ClientAccount.objects.alive().filter(id_number__iexact=st.national_id.strip()).first()
+    if acc is None:
+        acc = ClientAccount.objects.create(name=st.applicant_name, id_number=(st.national_id or "").strip().upper(), phone=st.phone,
+                                           ward=st.ward, created_by=user)
+    st.account = acc
+    return acc
 
 
 def settle_stand_fees(account):
@@ -388,22 +418,33 @@ def _stands_came_out(sender, instance, created, **kwargs):
     transaction.on_commit(lambda: announce_new_stands(area, kind))
 
 
-def stand_action(user, st, action, *, stand="", note="", deposit=None, price=None):
-    """shortlist; approve (reserve one of the available stands in the applicant's area and bill its price – the stand
-    number is issued when it is paid); allocate (council office applicants who pay at the counter); reject."""
+def stand_action(user, st, action, *, stand="", note="", deposit=None, price=None, percent=None, pay_days=None):
+    """shortlist; approve (reserve one of the available stands in the applicant's area, bill its price and send the
+    approval letter – the stand number is issued once ``percent`` of the price is paid); reject.
+    ``allocate`` is the same as approve (kept for older apps): every applicant pays before the stand is issued."""
     from core.messaging import notify_client
+    from core.models import SequenceCounter
 
     _need(user, "stands.manage")
     price = price if price not in (None, "") else deposit
     if action in ("shortlist", "approve", "allocate") and st.status == StandApplication.Status.FEE_DUE:
         raise ValidationError("The waiting-list fee has not been paid – the application has not been submitted yet.")
     if action == "shortlist":
+        if st.status != StandApplication.Status.RECEIVED:
+            raise ValidationError("Only applications on the waiting list can be shortlisted.")
         st.status = StandApplication.Status.SHORTLISTED
+        notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
+                      subject=f"Stand application {st.reference} shortlisted",
+                      body="Your application has been shortlisted. You will be told when a stand is approved for you.", link="/portal/stands/")
     elif action in ("approve", "allocate"):
         if not user.has_cap("stands.allocate"):
             raise PermissionDenied("Only the Growth Point Manager can approve stand applications.")
         if st.status not in (StandApplication.Status.RECEIVED, StandApplication.Status.SHORTLISTED):
             raise ValidationError("This application is not on the waiting list.")
+        pct = int(percent) if percent not in (None, "") else stand_issue_percent()
+        if not 1 <= pct <= 100:
+            raise ValidationError("The percentage to pay before the stand is issued must be between 1 and 100.")
+        days = int(pay_days) if pay_days not in (None, "") else int(getattr(settings, "STAND_PAY_DAYS", 30))
         free = AvailableStand.objects.alive().filter(status=AvailableStand.Status.AVAILABLE)
         av = None
         if stand:
@@ -418,40 +459,63 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
             raise ValidationError("Enter the stand number.")
         number = av.stand_number if av else stand.strip()
         amount = Decimal(str(price)) if price not in (None, "") else (av.price if av else Decimal(0))
+        if amount <= 0:
+            raise ValidationError("Enter the stand price – the stand is issued once the applicant has paid for it.")
         st.allocated_stand = number
         if av:
             av.status, av.application = AvailableStand.Status.RESERVED, st
             av.save()
-        if amount > 0 and st.account_id and action == "approve":
-            from finance.models import Bill, RevenueHead
+            if not st.area_id:  # an applicant who named no business centre is given the centre of the stand approved
+                st.area = av.area
+        st.issue_percent, st.approved_by, st.approved_at = pct, user, timezone.now()
+        st.pay_by = timezone.localdate() + timezone.timedelta(days=days)
+        st.letter_number = st.letter_number or SequenceCounter.next("SAL", 5)
+        from finance.models import Bill, RevenueHead
 
-            st.deposit_bill = Bill.objects.create(account=st.account, revenue_head=RevenueHead.objects.get(code="STAND"), amount=amount, created_by=user,
-                                                  description=f"Purchase of stand {number} – {st.area.name if st.area_id else st.preferred_location} ({st.reference})",
-                                                  due_date=timezone.localdate() + timezone.timedelta(days=30))
-            st.account.recalculate()
-            st.status = StandApplication.Status.APPROVED
-            st.save()
-            share = stand_issue_share()
-            notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user, campaign="Stand allocation",
-                          subject=f"Stand application {st.reference} approved",
-                          body=f"{st.get_stand_type_display()} stand, {st.area or st.preferred_location}"
-                               f"{f', {av.size_sqm:,.0f} m²' if av and av.size_sqm else ''}. Price USD {amount:,.2f}. "
-                               f"Stand number issued on payment of USD {(amount * share).quantize(Decimal('0.01')):,.2f} ({share * 100:.0f}%).",
-                          link="/portal/stands/")
-        else:
-            _issue_stand(st, user)
+        acc = _applicant_account(st, user)
+        st.deposit_bill = Bill.objects.create(account=acc, revenue_head=RevenueHead.objects.get(code="STAND"), amount=amount, created_by=user,
+                                              description=f"Purchase of stand {number} – {st.area.name if st.area_id else st.preferred_location} ({st.reference})",
+                                              due_date=st.pay_by)
+        acc.recalculate()
+        st.status = StandApplication.Status.APPROVED
+        st.save()
+        need = stand_amount_required(st)
+        notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
+                      campaign="Stand allocation", subject=f"Stand application {st.reference} approved – letter {st.letter_number}",
+                      body=f"{st.get_stand_type_display()} stand {number}, {st.area.name if st.area_id else st.preferred_location}"
+                           f"{f', {av.size_sqm:,.0f} m²' if av and av.size_sqm else ''}. Price USD {amount:,.2f}. "
+                           f"Pay at least USD {need:,.2f} ({pct}%) by {st.pay_by:%d %B %Y} to be issued the stand "
+                           f"(account {acc.account_number}).", link="/portal/stands/")
     elif action == "reject":
+        if st.status in (StandApplication.Status.ALLOCATED, StandApplication.Status.REJECTED, StandApplication.Status.WITHDRAWN):
+            raise ValidationError("This application is already closed.")
         st.status = StandApplication.Status.REJECTED
         AvailableStand.objects.filter(application=st, status=AvailableStand.Status.RESERVED).update(status=AvailableStand.Status.AVAILABLE,
                                                                                                     application=None)
-        notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user,
-                      subject=f"Stand application {st.reference} not approved", body=note or "Growth Points office.")
+        notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
+                      subject=f"Stand application {st.reference} not approved", body=note or "Growth Points office.", link="/portal/stands/")
     else:
         raise ValidationError("Unknown action.")
     if note:
         st.notes = (st.notes + "\n" + note).strip()
     st.save()
     return st
+
+
+STAND_LETTER_SALT = "stand-approval-letter"
+
+
+def stand_letter_context(st, request):
+    """Everything the printable approval letter shows (staff site, residents' website and both apps)."""
+    from django.templatetags.static import static
+    from django.urls import reverse
+
+    av = AvailableStand.objects.filter(application=st).first()
+    bill = st.deposit_bill
+    return {"st": st, "av": av, "bill": bill, "percent": stand_issue_percent(st), "required": stand_amount_required(st) if bill else Decimal(0),
+            "still": stand_amount_to_issue(st) if bill else Decimal(0), "account": st.account, "COUNCIL": settings.COUNCIL,
+            "logo": request.build_absolute_uri(static("img/logo.png")),
+            "verify_url": request.build_absolute_uri(reverse("letter_verify")) + f"?number={st.letter_number}"}
 
 
 def _issue_stand(st, user=None):

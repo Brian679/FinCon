@@ -31,6 +31,8 @@ ADD_LINKS = {
     "registers:roads_list": ("registers:roads_new", "roads.manage"), "registers:lights_list": ("registers:lights_new", "lighting.manage"),
     "registers:works_list": ("registers:works_new", "works.manage"), "registers:records_list": ("registers:records_new", "records.manage"),
     "registers:inspections_list": ("registers:inspections_new", "health.manage"),
+    "registers:layouts_list": ("registers:layouts_new", "stands.manage"),
+    "registers:devinspections_list": ("registers:devinspections_new", "stands.manage"),
     "registers:sanitation_list": ("registers:sanitation_new", "sanitation.manage"),
     "registers:facilities_list": ("registers:facilities_new", "facilities.manage"),
     "registers:land_list": ("registers:land_new", "land.manage"), "registers:engagements_list": ("registers:engagements_new", "engagements.manage"),
@@ -311,6 +313,9 @@ def build_nav(user):
         if c("stands.manage"):
             gp.append(_item("Housing & stand allocation", "departments:stands"))
             gp.append(_item("Stands Available – by Business Centre", "registers:available_list"))
+        if c("stands.view", "stands.manage"):
+            gp.append(_item("Layout Plans & Stand Surveys", "registers:layouts_list"))
+            gp.append(_item("Development Compliance Inspections", "registers:devinspections_list"))
         if c("leases.view"):
             gp.append(_item("Council premises leases", "finance:leases"))
         if c("plans.view") and dept == D.GROWTH_POINTS:

@@ -109,6 +109,13 @@ class StandApplication(SyncModel):
     deposit_bill = models.ForeignKey("finance.Bill", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                      help_text="Deposit billed when a stand is allocated")
     joined_waiting_list_at = models.DateTimeField(null=True, blank=True)
+    # Approval: the applicant gets an approval letter and pays for the stand; the stand number is issued once
+    # ``issue_percent`` of the price is paid (the rest is paid off afterwards).
+    issue_percent = models.PositiveSmallIntegerField("Percentage to pay before the stand is issued", null=True, blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    letter_number = models.CharField("Approval letter number", max_length=30, blank=True)
+    pay_by = models.DateField("Pay the required amount by", null=True, blank=True)
 
     def __str__(self):
         return f"{self.reference} {self.applicant_name} ({self.get_stand_type_display()})"
@@ -1006,6 +1013,97 @@ class AvailableStand(SyncModel):
 
     def __str__(self):
         return f"Stand {self.stand_number}, {self.area}"
+
+
+class StandLayout(SyncModel):
+    """A layout plan for new stands at a business centre (Growth Point Manager). It follows the plan from the idea through the
+    land survey, pegging on the ground and approval by the Department of Spatial Planning, until its stands are entered in the
+    register of stands available for allocation."""
+
+    class Status(models.TextChoices):
+        PLANNED = "PLANNED", "Planned"
+        SUBMITTED = "SUBMITTED", "Submitted for approval"
+        APPROVED = "APPROVED", "Layout approved"
+        SURVEYED = "SURVEYED", "Surveyed"
+        PEGGED = "PEGGED", "Pegged"
+        SERVICED = "SERVICED", "Serviced"
+        ALLOCATING = "ALLOCATING", "Open for allocation"
+        CLOSED = "CLOSED", "Fully allocated"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    name = models.CharField("Layout name", max_length=120)
+    area = models.ForeignKey("finance.TradingArea", on_delete=models.PROTECT, related_name="stand_layouts", verbose_name="Business centre")
+    plan_number = models.CharField("Layout plan number", max_length=40, blank=True)
+    stand_type = models.CharField("Type of stands", max_length=4, choices=StandApplication.StandType.choices,
+                                  default=StandApplication.StandType.RESIDENTIAL)
+    stands_planned = models.PositiveIntegerField("Number of stands", default=0)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PLANNED, db_index=True)
+    surveyor = models.CharField("Land surveyor", max_length=120, blank=True)
+    submitted_on = models.DateField("Submitted for approval on", null=True, blank=True)
+    approved_on = models.DateField("Layout approved on", null=True, blank=True)
+    surveyed_on = models.DateField("Survey completed on", null=True, blank=True)
+    survey_cost = models.DecimalField("Survey cost (USD)", max_digits=14, decimal_places=2, null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} {self.name}"
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("LP", 4)
+        super().save(*args, **kwargs)
+
+
+class DevelopmentInspection(SyncModel):
+    """A site visit to an allocated stand to check that the owner is developing it within the period in the agreement of sale.
+    Stands left undeveloped get a warning, then a final notice, then a recommendation to repossess and re-allocate."""
+
+    class Stage(models.TextChoices):
+        VACANT = "VACANT", "Vacant – no development"
+        CLEARED = "CLEARED", "Site cleared / materials on site"
+        FOUNDATION = "FOUNDATION", "Foundation"
+        WALLS = "WALLS", "Walls (window level to wall plate)"
+        ROOF = "ROOF", "Roofed"
+        COMPLETE = "COMPLETE", "Complete"
+        OCCUPIED = "OCCUPIED", "Occupied / trading"
+
+    class Action(models.TextChoices):
+        COMPLIANT = "COMPLIANT", "Compliant"
+        WARNING = "WARNING", "Warning letter"
+        FINAL = "FINAL", "Final notice"
+        REPOSSESS = "REPOSSESS", "Repossession recommended"
+        STOP = "STOP", "Stop order – no approved plan"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    area = models.ForeignKey("finance.TradingArea", on_delete=models.PROTECT, related_name="development_inspections",
+                             verbose_name="Business centre")
+    stand_number = models.CharField(max_length=40)
+    owner_name = models.CharField("Stand owner", max_length=120)
+    owner_phone = models.CharField("Owner phone", max_length=30, blank=True)
+    date = models.DateField("Inspection date")
+    stage = models.CharField("Building stage", max_length=12, choices=Stage.choices, default=Stage.VACANT)
+    plan_approved = models.BooleanField("Building plan approved", default=False)
+    develop_by = models.DateField("Development deadline (agreement of sale)", null=True, blank=True)
+    action = models.CharField("Finding / action", max_length=10, choices=Action.choices, default=Action.COMPLIANT, db_index=True)
+    follow_up_date = models.DateField("Follow-up visit", null=True, blank=True)
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
+    notes = models.TextField(blank=True)
+    inspector = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} stand {self.stand_number}"
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("DI", 4)
+        super().save(*args, **kwargs)
 
 
 # ======================================================= Administration – HR, fleet, procurement

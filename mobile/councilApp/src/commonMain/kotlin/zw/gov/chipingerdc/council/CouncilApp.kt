@@ -185,6 +185,15 @@ fun CouncilApp(sdk: CouncilSdk) {
         val sync by sdk.sync.state.collectAsState()
         val pending by sdk.pendingCount.collectAsState(initial = 0L)
         LaunchedEffect(user.username) { sdk.sync.startAuto(sdk.scope) }
+        // opened from a phone notification
+        LaunchedEffect(user.username) {
+            zw.gov.chipingerdc.shared.LaunchTarget.pending.collect { t ->
+                if (t != null && t.startsWith("notification:")) {
+                    nav.push(Screen.NotificationDetail(t.removePrefix("notification:")))
+                    zw.gov.chipingerdc.shared.LaunchTarget.pending.value = null
+                }
+            }
+        }
         PlatformBackHandler(nav.canGoBack) { nav.pop() }
         val ctx = Ctx(sdk, nav, user, sync, pending)
         CouncilRouter(ctx)

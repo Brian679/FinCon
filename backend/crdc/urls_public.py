@@ -13,6 +13,7 @@ urlpatterns = [
     path("verify/", __import__("core.verify", fromlist=["verify"]).verify, name="verify"),
     path("verify/permit/", __import__("core.verify", fromlist=["x"]).permit_verify, name="permit_verify"),
     path("verify/licence/", __import__("core.verify", fromlist=["x"]).licence_verify, name="licence_verify"),
+    path("stand-letter/<str:token>/", __import__("departments.views", fromlist=["x"]).stand_letter_public, name="stand_letter_public"),
     path("verify/letter/", __import__("core.verify", fromlist=["x"]).letter_verify, name="letter_verify"),
     path("verify/receipt/", __import__("core.verify", fromlist=["x"]).receipt_verify, name="receipt_verify"),
 ]

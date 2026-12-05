@@ -445,6 +445,24 @@ class PermitLinkView(AuditActorMixin, APIView):
         return Response({"url": request.build_absolute_uri(reverse("permit_public", args=[token]))})
 
 
+class StandLetterLinkView(AuditActorMixin, APIView):
+    """POST: a one-hour link to the printable stand approval letter (opened in the phone's browser)."""
+
+    def post(self, request, pk):
+        from django.core import signing
+        from django.urls import reverse
+
+        from departments.models import StandApplication
+        from departments.services import STAND_LETTER_SALT
+
+        st = get_object_or_404(StandApplication.objects.alive().exclude(letter_number=""), pk=pk)
+        mine = st.applicant_id == request.user.pk or (st.account_id and st.account.portal_users.filter(pk=request.user.pk).exists())
+        if not mine and not request.user.has_cap("stands.view", "stands.manage"):
+            return Response({"detail": "Not your letter."}, status=403)
+        token = signing.dumps(str(st.pk), salt=STAND_LETTER_SALT)
+        return Response({"url": request.build_absolute_uri(reverse("stand_letter_public", args=[token]))})
+
+
 class MapView(AuditActorMixin, APIView):
     """Located business centres, stands and field records the officer may see (the app's Map)."""
 

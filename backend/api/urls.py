@@ -14,6 +14,7 @@ urlpatterns = [
     path("certificates/<uuid:pk>/print-link/", v.LetterLinkView.as_view(), name="letter_link"),
     path("permits/<uuid:pk>/print-link/", v.PermitLinkView.as_view(), name="permit_link"),
     path("licences/<uuid:pk>/print-link/", v.LicenceLinkView.as_view(), name="licence_link"),
+    path("stands/<uuid:pk>/letter-link/", v.StandLetterLinkView.as_view(), name="stand_letter_link"),
     path("attachments/", v.AttachmentUploadView.as_view(), name="attachment_upload"),
     path("attachments/<uuid:pk>/link/", v.AttachmentLinkView.as_view(), name="attachment_link"),
     path("auth/password/", v.PasswordView.as_view(), name="password"),

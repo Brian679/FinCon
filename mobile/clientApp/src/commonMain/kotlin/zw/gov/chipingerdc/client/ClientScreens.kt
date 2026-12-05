@@ -359,14 +359,40 @@ fun NotificationsScreen(ctx: CCtx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { n ->
-                androidx.compose.foundation.layout.Column {
-                    RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
-                        if (!n.isRead) ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
-                    }
-                    zw.gov.chipingerdc.shared.ui.DeleteButton("this notification", "Delete", androidx.compose.ui.Modifier) {
-                        ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification")
-                    }
+                val actions = buildList {
+                    add(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(CScreen.NotificationDetail(n.id)) })
+                    if (!n.isRead) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as read") { markNotificationRead(ctx, n) })
+                    add(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") { ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification") })
                 }
+                RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING", actions = actions) {
+                    ctx.go(CScreen.NotificationDetail(n.id))
+                }
+            }
+        }
+    }
+}
+
+private fun markNotificationRead(ctx: CCtx, n: AppNotification) {
+    if (n.isRead) return
+    ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "", mapOf("is_read" to "true"))
+    ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
+}
+
+/** One notification in full; opening it marks it as read. */
+@Composable
+fun NotificationDetailScreen(ctx: CCtx, id: String) {
+    val n by ctx.sdk.observeOne(Entities.NOTIFICATIONS, id, AppNotification.serializer()).collectAsState(initial = null)
+    androidx.compose.runtime.LaunchedEffect(n?.id, n?.isRead) { n?.let { markNotificationRead(ctx, it) } }
+    AppScreen("Notification", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
+            ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, id, "Delete notification")
+            ctx.back()
+        }))
+        val x = n ?: return@AppScreen Empty("Notification not found.")
+        ScrollColumn {
+            SectionCard(x.title) {
+                KeyValue("Received", prettyDate(x.createdAt))
+                Text(x.body.ifBlank { "—" }, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
     }

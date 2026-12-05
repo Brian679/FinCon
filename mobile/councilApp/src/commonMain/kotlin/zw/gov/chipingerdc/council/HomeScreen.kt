@@ -227,6 +227,10 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("areas.view")) add(Tile("Business Centres – Revenue Compliance", Screen.Areas))
         if (me.can("stands.manage")) add(Tile("Housing & stand allocation", Screen.Stands, add = Screen.NewStand))
         if (me.can("stands.view", "stands.manage")) add(reg("Stands Available – by Business Centre", "available_stands", "stands.manage"))
+        if (me.can("stands.view", "stands.manage")) {
+            add(reg("Layout Plans & Stand Surveys", "stand_layouts", "stands.manage"))
+            add(reg("Development Compliance Inspections", "development_inspections", "stands.manage"))
+        }
         if (me.can("leases.view")) add(Tile("Council premises leases", Screen.Leases))
         if (me.can("plans.view")) add(Tile("Building plans", Screen.Plans))
         if (me.can("projects.view")) add(Tile("Housing & infrastructure projects", Screen.Projects))
@@ -344,6 +348,11 @@ fun HomeScreen(ctx: Ctx) {
                         Kpi("Stands available", growth.available.toString(), "${growth.reserved} reserved", CrdcColors.Blue, m) { ctx.go(Screen.Register("available_stands")) }
                     }
                     add { m ->
+                        Kpi("Stands not developed", growth.devAction.toString(), "${growth.followUps} follow-up visit(s) due", CrdcColors.Warning, m) {
+                            ctx.go(Screen.Register("development_inspections"))
+                        }
+                    }
+                    add { m ->
                         Kpi("Leases expiring (90 days)", growth.expiring.size.toString(), "${growth.expired} expired", CrdcColors.Danger, m) { ctx.go(Screen.Leases) }
                     }
                 }
@@ -403,6 +412,7 @@ private data class GrowthSummary(
     val worst: List<Pair<zw.gov.chipingerdc.shared.model.TradingArea, zw.gov.chipingerdc.shared.model.AreaTotals>> = emptyList(),
     val available: Int = 0, val reserved: Int = 0,
     val expiring: List<Pair<zw.gov.chipingerdc.shared.model.Lease, Int>> = emptyList(), val expired: Int = 0,
+    val devAction: Int = 0, val followUps: Int = 0,
 )
 
 @Composable
@@ -414,7 +424,8 @@ private fun rememberGrowthSummary(ctx: Ctx, today: String): GrowthSummary {
     val licences by sdk.observe(Entities.LICENCES, zw.gov.chipingerdc.shared.model.Licence.serializer()).collectAsState(initial = emptyList())
     val leases by sdk.observe(Entities.LEASES, zw.gov.chipingerdc.shared.model.Lease.serializer()).collectAsState(initial = emptyList())
     val stock by sdk.observe(Entities.AVAILABLE_STANDS, zw.gov.chipingerdc.shared.model.AvailableStand.serializer()).collectAsState(initial = emptyList())
-    return remember(areas, props, bills, licences, leases, stock, today) {
+    val visits by sdk.observe(Entities.DEVELOPMENT_INSPECTIONS, kotlinx.serialization.json.JsonObject.serializer()).collectAsState(initial = emptyList())
+    return remember(areas, props, bills, licences, leases, stock, visits, today) {
         val parentOf = areas.associate { it.id to (it.parent ?: it.id) }
         val byArea = props.filter { it.isActive && it.area != null }.groupBy { parentOf[it.area!!] ?: it.area!! }
             .mapValues { (_, ps) -> zw.gov.chipingerdc.shared.model.areaTotals(ps.map { zw.gov.chipingerdc.shared.model.shopStatus(it, bills, licences, leases, today) }) }
@@ -424,6 +435,10 @@ private fun rememberGrowthSummary(ctx: Ctx, today: String): GrowthSummary {
             .filter { it.second.owed > 0 }.sortedByDescending { it.second.owed }.take(3)
         val active = leases.filter { it.status == "ACTIVE" }.mapNotNull { l -> leaseDaysLeft(l, today)?.let { l to it } }
         GrowthSummary(all, worst, stock.count { it.status == "AVAILABLE" }, stock.count { it.status == "RESERVED" },
-            active.filter { it.second in 0..90 }.sortedBy { it.second }, active.count { it.second < 0 })
+            active.filter { it.second in 0..90 }.sortedBy { it.second }, active.count { it.second < 0 },
+            // the latest visit to each stand decides whether the owner still has to act
+            visits.groupBy { it.s("area") + "|" + it.s("stand_number").trim().uppercase() }.values
+                .map { v -> v.maxBy { it.s("date") } }.count { it.s("action") !in listOf("", "COMPLIANT") },
+            visits.count { it.s("follow_up_date").let { d -> d.isNotBlank() && d <= today } && it.s("action") != "COMPLIANT" })
     }
 }
