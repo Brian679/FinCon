@@ -37,7 +37,7 @@ SPECS = {
                   ("stands.manage",),
                   [("Stand", "stand_number"), ("Business centre", "area"), ("Type", "stand_type"), ("Size (m²)", "size_sqm"), ("Price (USD)", "price"),
                    ("Reserved for", "application"), ("Status", "status")],
-                  ["stand_number", "area", "stand_type", "size_sqm", "price", "status", "notes"], (), "status", ["stand_number", "area__name"]),
+                  ["stand_number", "area", "stand_type", "size_sqm", "price", "monthly_rates", "status", "notes"], (), "status", ["stand_number", "area__name"]),
     "layouts": (StandLayout, "growth/layouts", "Layout Plans & Stand Surveys", ("stands.view", "stands.manage"), ("stands.manage",),
                 [("Ref.", "reference"), ("Layout", "name"), ("Business centre", "area"), ("Plan no.", "plan_number"), ("Stands", "stands_planned"),
                  ("Surveyor", "surveyor"), ("Status", "status")],

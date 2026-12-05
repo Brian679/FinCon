@@ -124,9 +124,33 @@ def submit_building_plan(user, **data):
                                         due_date=timezone.localdate() + timezone.timedelta(days=14), created_by=user)
         plan.save(update_fields=["bill", "updated_at"])
         account.recalculate()
+    check = _plan_stand_check(plan)
+    if check:
+        BuildingPlan.objects.filter(pk=plan.pk).update(review_notes=check)
+        plan.review_notes = check
     notify([u for u in User.objects.filter(is_active=True) if u.has_cap("plans.review")], f"Building plan submitted: {plan.reference}",
-           f"{plan.applicant_name}, stand {plan.stand_number} {plan.location}", f"/staff/technical/plans/{plan.pk}/")
+           f"{plan.applicant_name}, stand {plan.stand_number} {plan.location}. {check}".strip(), f"/staff/technical/plans/{plan.pk}/")
     return plan
+
+
+def _plan_stand_check(plan):
+    """For the reviewer: is the stand on the applicant's council account, and is anything owed on it?"""
+    from finance.models import Property
+
+    number = (plan.stand_number or "").strip()
+    if not number or not plan.applicant_id:
+        return ""
+    stands = Property.objects.alive().filter(stand_number__iexact=number, account__portal_users=plan.applicant)
+    place = (plan.location or "").strip()
+    if place:
+        here = [p for p in stands if place.lower() in (p.location or "").lower() or (p.area_id and place.lower() in p.area.name.lower())]
+        stands = here or list(stands)
+    stands = list(stands)
+    if not stands:
+        return f"Check ownership: stand {number} is not on the applicant's council account."
+    owed = sum((b.outstanding for b in stands[0].bills.alive().filter(status__in=["UNPAID", "PART_PAID"])), Decimal(0))
+    who = f"Stand {number} is on account {stands[0].account.account_number}."
+    return who + (f" USD {owed:,.2f} is owed on the stand." if owed > 0 else " Nothing is owed on the stand.")
 
 
 @transaction.atomic
@@ -255,6 +279,14 @@ def stand_areas(stand_type=None):
     if stand_type:
         qs = qs.filter(stand_type=stand_type)
     counts = dict(qs.values_list("area").annotate(n=Count("id")))
+    # places already promised to approved applicants who are still paying are not free any more
+    promised = StandApplication.objects.alive().filter(status=StandApplication.Status.APPROVED, allocated_stand="", area__isnull=False)
+    if stand_type:
+        promised = promised.filter(stand_type=stand_type)
+    for area_id, n in promised.values_list("area").annotate(n=Count("id")):
+        if area_id in counts:
+            counts[area_id] -= n
+    counts = {k: v for k, v in counts.items() if v > 0}
     return [(a, counts[a.pk]) for a in TradingArea.objects.filter(pk__in=counts.keys()).order_by("name")]
 
 
@@ -357,6 +389,31 @@ def _applicant_account(st, user):
     return acc
 
 
+def stands_promised(area, stand_type):
+    """Approved applicants in ``area`` still paying for a stand of this type – each is owed one stand once paid."""
+    return StandApplication.objects.alive().filter(area=area, stand_type=stand_type, status=StandApplication.Status.APPROVED,
+                                                   allocated_stand="").count()
+
+
+def stands_free(area, stand_type):
+    """Stands of this type in ``area`` that can still be promised to a new applicant."""
+    left = AvailableStand.objects.alive().filter(area=area, stand_type=stand_type, status=AvailableStand.Status.AVAILABLE).count()
+    return left - stands_promised(area, stand_type)
+
+
+def _close_stand_bill(st):
+    """An approval that ends without a stand: an unpaid purchase bill is cancelled so the applicant no longer owes it."""
+    b = st.deposit_bill
+    if b is None or b.status == b.Status.CANCELLED:
+        return
+    b.refresh_from_db()
+    if b.amount_paid > 0:
+        raise ValidationError(f"USD {b.amount_paid:,.2f} has already been paid towards this stand – extend the time to pay instead, "
+                              "or refund the applicant through Finance first.")
+    type(b).objects.filter(pk=b.pk).update(status=b.Status.CANCELLED, updated_at=timezone.now())
+    b.account.recalculate()
+
+
 def settle_stand_fees(account):
     """After a payment: a paid waiting-list fee submits the application (waiting list); once at least half the stand price
     (STAND_ISSUE_SHARE) is paid the stand number is issued and the stand is put on the applicant's account."""
@@ -366,6 +423,17 @@ def settle_stand_fees(account):
                                                       ).select_related("deposit_bill"):
         if st.deposit_bill.status == "PAID" or stand_amount_to_issue(st) <= 0:
             _issue_stand(st)
+    # a receipt voided after the stand was allocated: the stand stays allocated, but the manager must follow it up
+    for st in StandApplication.objects.alive().filter(account=account, status=StandApplication.Status.ALLOCATED, deposit_bill__isnull=False
+                                                      ).select_related("deposit_bill"):
+        marker = "[payment voided after allocation]"
+        if stand_amount_to_issue(st) > 0 and marker not in st.notes:
+            StandApplication.objects.filter(pk=st.pk).update(notes=(st.notes + "\n" + marker).strip())
+            notify([u for u in User.objects.filter(is_active=True) if u.has_cap("stands.allocate")],
+                   f"Stand {st.allocated_stand}: payment reversed",
+                   f"A receipt for {st.reference} ({st.applicant_name}) was voided. Only USD {st.deposit_bill.amount_paid:,.2f} of the "
+                   f"USD {stand_amount_required(st):,.2f} required is now paid, but stand {st.allocated_stand} is already allocated.",
+                   f"/staff/growth-points/stands/{st.pk}/")
 
 
 def announce_new_stands(area, stand_type):
@@ -418,7 +486,7 @@ def _stands_came_out(sender, instance, created, **kwargs):
     transaction.on_commit(lambda: announce_new_stands(area, kind))
 
 
-def stand_action(user, st, action, *, stand="", note="", deposit=None, price=None, percent=None, pay_days=None):
+def stand_action(user, st, action, *, stand="", note="", deposit=None, price=None, percent=None, pay_days=None, area=None):
     """shortlist; approve (reserve one of the available stands in the applicant's area, bill its price and send the
     approval letter – the stand number is issued once ``percent`` of the price is paid); reject.
     ``allocate`` is the same as approve (kept for older apps): every applicant pays before the stand is issued."""
@@ -443,30 +511,28 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
             raise ValidationError("This application is not on the waiting list.")
         pct = int(percent) if percent not in (None, "") else stand_issue_percent()
         if not 1 <= pct <= 100:
-            raise ValidationError("The percentage to pay before the stand is issued must be between 1 and 100.")
+            raise ValidationError("The percentage to pay before a stand is allocated must be between 1 and 100.")
         days = int(pay_days) if pay_days not in (None, "") else int(getattr(settings, "STAND_PAY_DAYS", 30))
-        free = AvailableStand.objects.alive().filter(status=AvailableStand.Status.AVAILABLE)
-        av = None
-        if stand:
-            av = free.filter(stand_number__iexact=stand.strip()).filter(**({"area": st.area} if st.area_id else {})).first()
-            if av is None and st.area_id:
-                raise ValidationError(f"Stand {stand} is not available in {st.area.name}.")
-        elif st.area_id:
-            av = free.filter(area=st.area, stand_type=st.stand_type).first()
-            if av is None:
-                raise ValidationError(f"No stands left in {st.area.name}.")
-        else:
-            raise ValidationError("Enter the stand number.")
-        number = av.stand_number if av else stand.strip()
-        amount = Decimal(str(price)) if price not in (None, "") else (av.price if av else Decimal(0))
+        if not 1 <= days <= 365:
+            raise ValidationError("The days to pay must be between 1 and 365.")
+        if not st.area_id:
+            from finance.models import TradingArea
+
+            chosen = TradingArea.objects.alive().filter(pk=area).first() if area else None
+            if chosen is None:
+                raise ValidationError("Choose the business centre the stand will be in.")
+            st.area = chosen
+        # No stand number is given at approval: the applicant is promised a stand of this type in this centre, and the number
+        # is allocated from the stands still available once the set percentage of the price has been paid.
+        free = stands_free(st.area, st.stand_type)
+        if free <= 0:
+            raise ValidationError(f"No {st.get_stand_type_display().lower()} stands are left in {st.area.name} for a new approval "
+                                  f"({stands_promised(st.area, st.stand_type)} already promised to approved applicants).")
+        first = AvailableStand.objects.alive().filter(area=st.area, stand_type=st.stand_type, status=AvailableStand.Status.AVAILABLE).first()
+        amount = Decimal(str(price)) if price not in (None, "") else (first.price if first else Decimal(0))
         if amount <= 0:
-            raise ValidationError("Enter the stand price – the stand is issued once the applicant has paid for it.")
-        st.allocated_stand = number
-        if av:
-            av.status, av.application = AvailableStand.Status.RESERVED, st
-            av.save()
-            if not st.area_id:  # an applicant who named no business centre is given the centre of the stand approved
-                st.area = av.area
+            raise ValidationError("Enter the stand price – a stand is allocated once the applicant has paid for it.")
+        st.allocated_stand = ""
         st.issue_percent, st.approved_by, st.approved_at = pct, user, timezone.now()
         st.pay_by = timezone.localdate() + timezone.timedelta(days=days)
         st.letter_number = st.letter_number or SequenceCounter.next("SAL", 5)
@@ -474,26 +540,62 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
 
         acc = _applicant_account(st, user)
         st.deposit_bill = Bill.objects.create(account=acc, revenue_head=RevenueHead.objects.get(code="STAND"), amount=amount, created_by=user,
-                                              description=f"Purchase of stand {number} – {st.area.name if st.area_id else st.preferred_location} ({st.reference})",
+                                              description=f"Purchase of a {st.get_stand_type_display().lower()} stand – {st.area.name} ({st.reference})",
                                               due_date=st.pay_by)
         acc.recalculate()
         st.status = StandApplication.Status.APPROVED
         st.save()
         need = stand_amount_required(st)
         notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
-                      campaign="Stand allocation", subject=f"Stand application {st.reference} approved – letter {st.letter_number}",
-                      body=f"{st.get_stand_type_display()} stand {number}, {st.area.name if st.area_id else st.preferred_location}"
-                           f"{f', {av.size_sqm:,.0f} m²' if av and av.size_sqm else ''}. Price USD {amount:,.2f}. "
-                           f"Pay at least USD {need:,.2f} ({pct}%) by {st.pay_by:%d %B %Y} to be issued the stand "
-                           f"(account {acc.account_number}).", link="/portal/stands/")
+                      campaign="Stand allocation", subject=f"Stand application {st.reference} approved",
+                      body=f"Your application for a {st.get_stand_type_display().lower()} stand at {st.area.name} has been approved "
+                           f"(letter {st.letter_number}). Price USD {amount:,.2f}. Pay at least USD {need:,.2f} ({pct}%) by "
+                           f"{st.pay_by:%d %B %Y} on account {acc.account_number}. Your stand number will be given to you once "
+                           f"this amount is paid.", link=f"/portal/stands/{st.pk}/letter/")
     elif action == "reject":
         if st.status in (StandApplication.Status.ALLOCATED, StandApplication.Status.REJECTED, StandApplication.Status.WITHDRAWN):
             raise ValidationError("This application is already closed.")
+        if st.status == StandApplication.Status.APPROVED:
+            _close_stand_bill(st)
         st.status = StandApplication.Status.REJECTED
         AvailableStand.objects.filter(application=st, status=AvailableStand.Status.RESERVED).update(status=AvailableStand.Status.AVAILABLE,
                                                                                                     application=None)
         notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
                       subject=f"Stand application {st.reference} not approved", body=note or "Growth Points office.", link="/portal/stands/")
+    elif action == "lapse":
+        # the applicant did not pay by the date in the letter: the place goes to the next person on the waiting list
+        if st.status != StandApplication.Status.APPROVED:
+            raise ValidationError("Only an approved application still waiting for payment can lapse.")
+        if st.pay_by and st.pay_by >= timezone.localdate():
+            raise ValidationError(f"The applicant has until {st.pay_by:%d %B %Y} to pay.")
+        _close_stand_bill(st)
+        st.status = StandApplication.Status.REJECTED
+        AvailableStand.objects.filter(application=st, status=AvailableStand.Status.RESERVED).update(status=AvailableStand.Status.AVAILABLE,
+                                                                                                    application=None)
+        note = note or f"Approval lapsed – the required amount was not paid by {st.pay_by:%d %B %Y}."
+        notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
+                      subject=f"Stand application {st.reference} – approval lapsed", body=note, link="/portal/stands/")
+    elif action == "extend":
+        if st.status != StandApplication.Status.APPROVED:
+            raise ValidationError("Only an approved application still waiting for payment can be given more time.")
+        days = int(pay_days) if pay_days not in (None, "") else int(getattr(settings, "STAND_PAY_DAYS", 30))
+        if not 1 <= days <= 365:
+            raise ValidationError("The days to pay must be between 1 and 365.")
+        st.pay_by = max(st.pay_by or timezone.localdate(), timezone.localdate()) + timezone.timedelta(days=days)
+        if st.deposit_bill_id:
+            type(st.deposit_bill).objects.filter(pk=st.deposit_bill_id).update(due_date=st.pay_by, updated_at=timezone.now())
+        notify_client(users=[st.applicant] if st.applicant_id else [], phone="" if st.applicant_id else st.phone, sent_by=user,
+                      subject=f"Stand application {st.reference} – more time to pay",
+                      body=f"Pay at least USD {stand_amount_to_issue(st):,.2f} by {st.pay_by:%d %B %Y} to be allocated your stand.",
+                      link=f"/portal/stands/{st.pk}/letter/")
+    elif action == "issue":
+        # the required amount is paid but no stand was left to allocate automatically: the manager allocates one now
+        if not user.has_cap("stands.allocate"):
+            raise PermissionDenied("Only the Growth Point Manager can allocate stands.")
+        if st.status != StandApplication.Status.APPROVED or stand_amount_to_issue(st) > 0:
+            raise ValidationError("A stand is allocated only once the required amount has been paid.")
+        _issue_stand(st, user, stand_number=stand)
+        return st
     else:
         raise ValidationError("Unknown action.")
     if note:
@@ -518,25 +620,67 @@ def stand_letter_context(st, request):
             "verify_url": request.build_absolute_uri(reverse("letter_verify")) + f"?number={st.letter_number}"}
 
 
-def _issue_stand(st, user=None):
-    """The stand is paid for (or allocated at the office): issue the stand number and put the stand on the applicant's account."""
+def _pick_stand(st, stand_number=""):
+    """The stand allocated once the applicant has paid: one already reserved for them (older approvals), the number the
+    manager chose, or the first stand of the right type still available in the business centre – at the price billed if
+    there is one."""
+    av = AvailableStand.objects.alive().filter(application=st, status=AvailableStand.Status.RESERVED).first()
+    if av:
+        return av
+    free = AvailableStand.objects.alive().filter(status=AvailableStand.Status.AVAILABLE, stand_type=st.stand_type)
+    if st.area_id:
+        free = free.filter(area=st.area)
+    if stand_number:
+        av = free.filter(stand_number__iexact=stand_number.strip()).first()
+        if av is None:
+            raise ValidationError(f"Stand {stand_number} is not available{f' in {st.area.name}' if st.area_id else ''}.")
+        return av
+    price = st.deposit_bill.amount if st.deposit_bill_id else None
+    return (free.filter(price=price).first() if price else None) or free.first()
+
+
+def _tell_manager_no_stand(st):
+    marker = "[no stand left to allocate]"
+    if marker in st.notes:
+        return
+    StandApplication.objects.filter(pk=st.pk).update(notes=(st.notes + "\n" + marker).strip())
+    managers = [u for u in User.objects.filter(is_active=True) if u.has_cap("stands.allocate")]
+    notify(managers, f"Stand to allocate: {st.reference}",
+           f"{st.applicant_name} has paid for a {st.get_stand_type_display().lower()} stand at "
+           f"{st.area.name if st.area_id else st.preferred_location}, but no stand of that type is available. "
+           f"Add stands to the register and allocate one.", f"/staff/growth-points/stands/{st.pk}/")
+
+
+def _issue_stand(st, user=None, stand_number=""):
+    """The required share of the price is paid: allocate a stand number from the stands available, put the stand on the
+    applicant's account (so rates or the levy are billed on it) and tell the applicant and the revenue office."""
     from core.messaging import notify_client
     from finance.models import Property
 
+    av = None
+    if not st.allocated_stand or stand_number:
+        av = _pick_stand(st, stand_number)
+        if av is None:
+            _tell_manager_no_stand(st)
+            return False
+        st.allocated_stand, st.area = av.stand_number, av.area
+    else:
+        av = AvailableStand.objects.alive().filter(application=st).first()
     st.status, st.allocated_by, st.allocated_at = StandApplication.Status.ALLOCATED, user or st.allocated_by, timezone.now()
     st.save()
-    av = AvailableStand.objects.filter(application=st).first()
     if av:
-        av.status = AvailableStand.Status.SOLD
+        av.status, av.application = AvailableStand.Status.SOLD, st
         av.save()
     prop = None
     if st.account_id:
-        prop = Property.objects.alive().filter(account=st.account, stand_number=st.allocated_stand).first()
+        location = st.area.name if st.area_id else st.preferred_location
+        prop = Property.objects.alive().filter(account=st.account, stand_number=st.allocated_stand, location=location).first()
         if prop is None:
             use = {"RES": "RES", "COM": "COM", "IND": "IND", "INST": "INST"}.get(st.stand_type, "RES")
-            prop = Property.objects.create(account=st.account, stand_number=st.allocated_stand, area=st.area,
-                                           location=(st.area.name if st.area_id else st.preferred_location),
-                                           ward=st.ward, land_use=use, size_sqm=av.size_sqm if av else None, created_by=user or st.created_by)
+            prop = Property.objects.create(account=st.account, stand_number=st.allocated_stand, area=st.area, location=location,
+                                           ward=(st.area.ward if st.area_id and st.area.ward else st.ward), land_use=use,
+                                           size_sqm=av.size_sqm if av else None, monthly_rates=_stand_rates(st, av), valuation=av.price if av else 0,
+                                           created_by=user or st.created_by)
     balance = Decimal(0)
     if st.deposit_bill_id:
         bill = st.deposit_bill
@@ -544,10 +688,35 @@ def _issue_stand(st, user=None):
         balance = bill.outstanding
         if prop is not None and bill.property_id is None:
             type(bill).objects.filter(pk=bill.pk).update(property=prop, updated_at=timezone.now())   # the balance shows on the new stand
-    owe = f" Balance USD {balance:,.2f}." if balance > 0 else ""
+    owe = f" Balance of the price: USD {balance:,.2f}, on the same account." if balance > 0 else ""
+    where = st.area.name if st.area_id else st.preferred_location
     notify_client(users=[st.applicant] if st.applicant_id else [], phone=st.phone, sent_by=user, campaign="Stand allocation",
-                  subject=f"Stand {st.allocated_stand} allocated",
-                  body=f"Stand {st.allocated_stand}, {st.area or st.preferred_location}. Application {st.reference}.{owe}")
+                  subject=f"Stand {st.allocated_stand} allocated to you",
+                  body=f"Payment received. You have been allocated {st.get_stand_type_display().lower()} stand {st.allocated_stand}, "
+                       f"{where}{f', {av.size_sqm:,.0f} m²' if av and av.size_sqm else ''} (application {st.reference}).{owe}",
+                  link="/portal/stands/")
+    if prop is not None:
+        revenue = [u for u in User.objects.filter(is_active=True) if u.has_cap("billing.run")]
+        notify(revenue, f"New stand on the rates roll: {st.allocated_stand}, {where}",
+               f"{prop.get_land_use_display()} stand allocated to {st.account.name} ({st.account.account_number}). "
+               f"{'Annual levy' if prop.land_use == 'RES' else 'Rates'} will be billed on it from the next billing run.",
+               f"/staff/finance/accounts/{st.account_id}/")
+    return True
+
+
+def _stand_rates(st, av):
+    """Monthly rates for a newly allocated stand: what the register says for the stand, else what similar stands in the
+    same business centre pay (residential stands are billed the standard annual levy instead)."""
+    from statistics import median
+
+    from finance.models import Property
+
+    if av is not None and getattr(av, "monthly_rates", None):
+        return av.monthly_rates
+    if st.stand_type == "RES" or not st.area_id:
+        return Decimal(0)
+    rates = [p.monthly_rates for p in Property.objects.alive().filter(area=st.area, land_use=st.stand_type, monthly_rates__gt=0)]
+    return Decimal(str(median(rates))).quantize(Decimal("0.01")) if rates else Decimal(0)
 
 
 @transaction.atomic

@@ -38,17 +38,17 @@ class StandWaitingListTests(CouncilTestCase):
         st.refresh_from_db()
         self.assertEqual(st.status, "RECEIVED")
         self.assertTrue(sync.entities_for(gp)["stands"][0].filter(pk=st.pk).exists())
-        dept.stand_action(gp, st, "approve")                                               # a stand in the chosen area is reserved, its price billed
+        dept.stand_action(gp, st, "approve")                    # a place in the chosen area is held and its price billed – no number yet
         st.refresh_from_db()
-        av = AvailableStand.objects.get(application=st)
-        self.assertEqual((st.status, av.status, st.deposit_bill.amount), ("APPROVED", "RESERVED", av.price))
-        self.assertFalse(Property.objects.filter(stand_number=av.stand_number, account=st.account).exists())
-        fin.issue_receipt(self.user("cashier"), revenue_head=st.deposit_bill.revenue_head, amount=av.price, account=st.account, bill=st.deposit_bill)
+        self.assertEqual((st.status, st.allocated_stand), ("APPROVED", ""))
+        self.assertFalse(AvailableStand.objects.filter(application=st).exists())
+        fin.issue_receipt(self.user("cashier"), revenue_head=st.deposit_bill.revenue_head, amount=st.deposit_bill.amount, account=st.account,
+                          bill=st.deposit_bill)
         st.refresh_from_db()
-        av.refresh_from_db()
-        self.assertEqual((st.status, av.status, st.allocated_stand), ("ALLOCATED", "SOLD", av.stand_number))
+        av = AvailableStand.objects.get(application=st)                                   # allocated from the register once paid
+        self.assertEqual((st.status, av.status, st.allocated_stand, av.area), ("ALLOCATED", "SOLD", av.stand_number, area))
         self.assertTrue(Property.objects.filter(stand_number=av.stand_number, account=st.account, area=area).exists())   # on the applicant's account
-        self.assertTrue(Notification.objects.filter(recipient=u, title=f"Stand {av.stand_number} allocated").exists())
+        self.assertTrue(Notification.objects.filter(recipient=u, title=f"Stand {av.stand_number} allocated to you").exists())
         with self.assertRaises(ValidationError):
             dept.apply_for_stand(User.objects.get(username="tenant"), stand_type="RES", preferred_location="again")   # already applied (seed)
 

@@ -308,15 +308,14 @@ fun StandsScreen(ctx: CCtx) {
                         Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
                         s.waitingPosition?.let { KeyValue("Waiting list position", it.toString()) }
                         if (s.status == "FEE_DUE") s.fee?.let { KeyValue("Application fee due", "USD ${money(it)}") }
-                        if (s.status in listOf("APPROVED", "ALLOCATED") && s.allocatedStand.isNotBlank())
-                            KeyValue(if (s.status == "ALLOCATED") "Stand number" else "Stand reserved for you", s.allocatedStand)
+                        if (s.status == "ALLOCATED" && s.allocatedStand.isNotBlank()) KeyValue("Stand number", s.allocatedStand)
                         if (s.deposit != null && s.status in listOf("APPROVED", "ALLOCATED")) {
                             KeyValue("Price", "USD ${money(s.deposit ?: "0")}")
                             s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
                             if (s.status == "APPROVED") s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let {
-                                KeyValue("To pay before the stand is issued", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}% of the price)")
+                                KeyValue("To pay before a stand is allocated", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}% of the price)")
                                 s.payBy?.let { d -> KeyValue("Pay by", prettyDate(d)) }
-                                if (s.paymentOverdue) InfoBox("The payment date has passed. Pay now or contact the Growth Points office – the stand may be offered to the next applicant.")
+                                if (s.paymentOverdue) InfoBox("The payment date has passed. Pay now or contact the Growth Points office – the place may be offered to the next applicant.")
                             }
                             s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance", "USD ${money(it)}") }
                         }
@@ -332,7 +331,7 @@ fun StandsScreen(ctx: CCtx) {
 }
 
 /** Opens the printable approval letter in the phone's browser (a one-hour link from the council system). */
-private fun openStandLetter(ctx: CCtx, id: String, scope: kotlinx.coroutines.CoroutineScope, uri: androidx.compose.ui.platform.UriHandler) {
+internal fun openStandLetter(ctx: CCtx, id: String, scope: kotlinx.coroutines.CoroutineScope, uri: androidx.compose.ui.platform.UriHandler) {
     scope.launch {
         runCatching { ctx.sdk.postJson("stands/$id/letter-link/", buildJsonObject { }) }
             .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }

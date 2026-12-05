@@ -57,6 +57,7 @@ private fun isHeadOf(ctx: Ctx, dept: String) = ctx.me.isCeo || (ctx.me.isHead &&
 fun StandDetailScreen(ctx: Ctx, id: String) {
     val st by ctx.sdk.observeOne(Entities.STANDS, id, StandApplication.serializer()).collectAsState(initial = null)
     val avail by ctx.sdk.observe(Entities.AVAILABLE_STANDS, zw.gov.chipingerdc.shared.model.AvailableStand.serializer()).collectAsState(initial = emptyList())
+    val apps by ctx.sdk.observe(Entities.STANDS, StandApplication.serializer()).collectAsState(initial = emptyList())
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     AppScreen("Stand Application", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
@@ -66,7 +67,7 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
             SectionCard("${s.reference} – ${s.applicantName}") {
                 KeyValue("National ID", s.nationalId); KeyValue("Phone", s.phone); KeyValue("Stand type", s.standTypeLabel)
                 KeyValue("Area", "${s.areaName.ifBlank { s.preferredLocation }} · Ward ${s.ward ?: "-"}")
-                if (s.allocatedStand.isNotBlank()) KeyValue(if (s.status == "ALLOCATED") "Stand issued" else "Stand reserved", s.allocatedStand)
+                if (s.allocatedStand.isNotBlank()) KeyValue(if (s.status == "ALLOCATED") "Stand allocated" else "Stand reserved", s.allocatedStand)
                 s.waitingPosition?.let { KeyValue("Waiting-list number", it.toString()) }
                 s.fee?.let { KeyValue("Waiting-list fee", "USD ${money(it)}" + if (s.status == "FEE_DUE") " – not paid yet" else " – paid") }
                 Row { StatusChip(s.statusLabel, s.status) }
@@ -75,9 +76,9 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                 s.approvedAt?.let { KeyValue("Approved", prettyDate(it)) }
                 s.deposit?.let { KeyValue("Stand price", "USD ${money(it)}") }
                 s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
-                s.amountRequired?.let { KeyValue("Required before issue", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}%)") }
+                s.amountRequired?.let { KeyValue("Required before allocation", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}%)") }
                 if (s.status == "APPROVED") {
-                    s.toGetStandNumber?.let { KeyValue("Still to pay before issue", "USD ${money(it)}") }
+                    s.toGetStandNumber?.let { KeyValue("Still to pay before allocation", "USD ${money(it)}") }
                     s.payBy?.let { KeyValue("Pay by", prettyDate(it)) }
                     if (s.paymentOverdue) StatusChip("Payment overdue", "URGENT")
                 }
@@ -89,26 +90,50 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                     }
                 })
             }
+            fun send(action: String, v: Map<String, String>) {
+                ctx.sdk.markPending(Entities.STANDS, s.id, "Processing")
+                ctx.sdk.enqueue("stand.action", "Stand ${s.reference}: $action", Entities.STANDS, s.id) {
+                    put("stand", s.id); put("action", action); put("note", v["note"] ?: "")
+                    listOf("price", "percent", "pay_days", "area", "allocated_stand").forEach { k -> v[k]?.takeIf { it.isNotBlank() }?.let { put(k, it) } }
+                }
+            }
+            // places that can still be promised: stands available less applicants approved and still paying
+            fun freeIn(area: String) = avail.count { it.status == "AVAILABLE" && it.standType == s.standType && it.area == area } -
+                apps.count { it.status == "APPROVED" && it.allocatedStand.isBlank() && it.standType == s.standType && it.area == area }
             if (s.status in listOf("RECEIVED", "SHORTLISTED") && ctx.me.can("stands.manage")) {
                 val buttons = buildList {
                     if (s.status == "RECEIVED") add("shortlist" to "Shortlist")
                     if (ctx.me.can("stands.allocate")) add("approve" to "Approve – Send Approval Letter")
                     add("reject" to "Reject")
                 }
-                val free = avail.filter { it.status == "AVAILABLE" && (s.area == null || it.area == s.area) }
-                ActionPanel("Process Application", listOf(
-                    FieldSpec("allocated_stand", "Stand", "choice", listOf("" to "First free stand in the area") +
-                        free.map { it.standNumber to "${it.standNumber} – ${it.areaName} · USD ${money(it.price)}" }),
-                    FieldSpec("price", "Price (USD) – blank uses the stand's price", "number"),
-                    FieldSpec("percent", "Percentage to pay before the stand is issued (default ${s.issueShare}%)", "number"),
-                    FieldSpec("pay_days", "Days given to pay (default 30)", "number"),
-                    FieldSpec("note", "Note", "multiline")),
-                    buttons) { action, v ->
-                    ctx.sdk.markPending(Entities.STANDS, s.id, "Processing")
-                    ctx.sdk.enqueue("stand.action", "Stand ${s.reference}: $action", Entities.STANDS, s.id) {
-                        put("stand", s.id); put("action", action); put("allocated_stand", v["allocated_stand"] ?: ""); put("note", v["note"] ?: "")
-                        listOf("price", "percent", "pay_days").forEach { k -> v[k]?.takeIf { it.isNotBlank() }?.let { put(k, it) } }
+                val centres = avail.filter { it.status == "AVAILABLE" && it.standType == s.standType }.associate { it.area to it.areaName }
+                    .map { (a, n) -> Triple(a, n, freeIn(a)) }.filter { it.third > 0 }.sortedBy { it.second }
+                val fields = buildList {
+                    val area = s.area
+                    if (area == null) add(FieldSpec("area", "Business centre", "choice", centres.map { (a, n, c) -> a to "$n – $c free" }))
+                    add(FieldSpec("price", "Price (USD) – blank uses the register price", "number"))
+                    add(FieldSpec("percent", "Percentage to pay before a stand is allocated (default ${s.issueShare}%)", "number"))
+                    add(FieldSpec("pay_days", "Days given to pay (default 30)", "number"))
+                    add(FieldSpec("note", "Note", "multiline"))
+                }
+                s.area?.let { a -> InfoBox("${s.standTypeLabel} stands that can still be approved in ${s.areaName}: ${maxOf(freeIn(a), 0)}. " +
+                    "The stand number is allocated automatically once the applicant has paid.") }
+                ActionPanel("Process Application", fields, buttons) { action, v -> send(action, v) }
+            }
+            if (s.status == "APPROVED" && ctx.me.can("stands.manage")) {
+                val paid = (s.toGetStandNumber?.toDoubleOrNull() ?: 1.0) <= 0.0
+                if (paid && ctx.me.can("stands.allocate")) {
+                    val free = avail.filter { it.status == "AVAILABLE" && it.standType == s.standType && (s.area == null || it.area == s.area) }
+                    InfoBox("The required amount is paid but no stand was available to allocate. Choose a stand from the register.")
+                    ActionPanel("Allocate a Stand", listOf(FieldSpec("allocated_stand", "Stand", "choice", free.map { it.standNumber to "${it.standNumber} – ${it.areaName}" })),
+                        listOf("issue" to "Allocate this Stand")) { action, v -> send(action, v) }
+                } else {
+                    val buttons = buildList {
+                        add("extend" to "Give More Time")
+                        if (s.paymentOverdue && (s.depositAmountPaid?.toDoubleOrNull() ?: 0.0) == 0.0) add("lapse" to "Approval Lapsed – Release the Place")
                     }
+                    ActionPanel("Waiting for Payment", listOf(FieldSpec("pay_days", "More days to pay (default 30)", "number"), FieldSpec("note", "Note", "multiline")),
+                        buttons) { action, v -> send(action, v) }
                 }
             }
         }

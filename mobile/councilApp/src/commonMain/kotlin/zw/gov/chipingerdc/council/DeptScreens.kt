@@ -337,6 +337,35 @@ fun NotificationDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Received", prettyDate(x.createdAt))
                 Text(x.body.ifBlank { "—" }, fontSize = 14.sp, lineHeight = 20.sp, color = CrdcColors.Body)
             }
+            screenForLink(x.link)?.let { target -> zw.gov.chipingerdc.shared.ui.PrimaryButton("Open", onClick = { ctx.go(target) }) }
         }
+    }
+}
+
+/** The app screen a notification's web link points to, so staff open the record itself from the notification. */
+internal fun screenForLink(link: String): Screen? {
+    val path = link.substringBefore("?").removePrefix("/staff/").trim('/')
+    if (path.isBlank()) return null
+    val id = Regex("([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})").find(path)?.value
+    val base = if (id != null) path.substringBefore(id).trim('/') else path
+    return when (base) {
+        "growth-points/stands" -> id?.let { Screen.StandDetail(it) } ?: Screen.Stands
+        "tasks" -> id?.let { Screen.TaskDetail(it) } ?: Screen.Tasks
+        "memos" -> id?.let { Screen.MemoDetail(it) } ?: Screen.Memos
+        "funds" -> id?.let { Screen.FundsDetail(it) } ?: Screen.Funds
+        "correspondence" -> id?.let { Screen.CorrespondenceDetail(it) } ?: Screen.Correspondence
+        "leave" -> id?.let { Screen.LeaveDetail(it) } ?: Screen.Leave
+        "complaints" -> id?.let { Screen.ComplaintDetail(it) } ?: Screen.Complaints
+        "finance/accounts" -> id?.let { Screen.AccountDetail(it) } ?: Screen.Accounts
+        "finance/licences" -> id?.let { Screen.LicenceDetail(it) } ?: Screen.Licences
+        "finance/receipts" -> id?.let { Screen.ReceiptDetail(it) } ?: Screen.Receipts
+        "finance/vouchers" -> id?.let { Screen.VoucherDetail(it) } ?: Screen.Vouchers
+        "finance/areas" -> id?.let { Screen.AreaBoard(it) } ?: Screen.Areas
+        "technical/plans" -> id?.let { Screen.PlanDetail(it) } ?: Screen.Plans
+        "phone-messages" -> Screen.PhoneMessages
+        "growth/layouts" -> id?.let { Screen.RegisterItem("stand_layouts", it) } ?: Screen.Register("stand_layouts")
+        "growth/development-inspections" -> id?.let { Screen.RegisterItem("development_inspections", it) } ?: Screen.Register("development_inspections")
+        "growth/available-stands" -> Screen.Register("available_stands")
+        else -> null
     }
 }

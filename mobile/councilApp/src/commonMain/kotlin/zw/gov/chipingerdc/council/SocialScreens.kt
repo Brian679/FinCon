@@ -177,6 +177,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         listOf(RField("stand_number", "Stand number", required = true), RField("area", "Business centre", "area", required = true),
             RField("stand_type", "Type", "choice", listOf("RES" to "Residential", "COM" to "Commercial", "INST" to "Institutional", "IND" to "Industrial")),
             RField("size_sqm", "Size (m²)", "number"), RField("price", "Price (USD)", "number"),
+            RField("monthly_rates", "Monthly rates once allocated (USD) – not for residential", "number"),
             RField("status", "Status", "choice", listOf("AVAILABLE" to "Available", "RESERVED" to "Reserved", "SOLD" to "Sold / allocated")),
             RField("notes", "Notes")),
         line = { "Stand ${it.s("stand_number")} – ${it.s("area_name")}" to "${it.s("stand_type_label")} · ${it.s("size_sqm")} m²" +

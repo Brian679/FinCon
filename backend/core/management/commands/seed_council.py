@@ -347,10 +347,10 @@ class Command(BaseCommand):
         self._demo_contracts(u)
         self._demo_payroll(u)
         self._demo_farms_and_intern(u)
+        self._demo_available_stands(u)
         self._demo_social(u)
         self._demo_charter_registers(u)
         self._demo_admin(u)
-        self._demo_available_stands(u)
         self._demo_many_places(u)
         self._demo_sections_and_farms(u)
         self._demo_business_types()
@@ -1138,11 +1138,14 @@ class Command(BaseCommand):
                                                  ward=ward, created_by=gp)
             if act == "allocate":
                 dsv.stand_action(gp, st, "shortlist")
-                dsv.stand_action(gp, st, "approve", stand="CH-H17", price="1200", note="Serviced residential stand, 300 m²")
+                from finance.models import TradingArea
+
+                che = TradingArea.objects.filter(name__icontains="Checheche").first()
+                dsv.stand_action(gp, st, "approve", area=che.pk if che else None, price="1200", note="Serviced residential stand, 300 m²")
                 st.refresh_from_db()
                 from finance import services as fin
                 fin.issue_receipt(u["cashier"], revenue_head=st.deposit_bill.revenue_head, amount=Decimal("720"), account=st.account,
-                                  bill=st.deposit_bill, payer_name=name, method="BANK", reference="CBZ-DEP-77120")  # 60 % paid: stand issued
+                                  bill=st.deposit_bill, payer_name=name, method="BANK", reference="CBZ-DEP-77120")  # 60 % paid: stand allocated
             elif act:
                 dsv.stand_action(gp, st, act)
         # leave at each approval step

@@ -251,6 +251,7 @@ def run_property_billing(user, year: int, half: int = 1):
     Any unpaid balance on the same stand is **brought forward** and printed on the new bill."""
     _require(user, "billing.run")
     created = skipped = 0
+    no_rates = []
     res_head = RevenueHead.objects.get(code="RES-LEVY")
     rates_head = RevenueHead.objects.get(code="RATES")
     tag, label, first_month = HALVES[half]
@@ -268,6 +269,7 @@ def run_property_billing(user, year: int, half: int = 1):
             amount = q2(prop.monthly_rates * 6)
             what, due = f"Rates {label} {year} – {prop}", date(year, first_month, monthrange(year, first_month)[1])
         if not amount or amount <= 0:
+            no_rates.append(prop)                                 # a commercial stand with no rates set is never billed – report it
             continue
         if Bill.objects.alive().filter(property=prop, revenue_head=head, period=period).exclude(status=Bill.Status.CANCELLED).exists():
             skipped += 1
@@ -283,7 +285,12 @@ def run_property_billing(user, year: int, half: int = 1):
         c2, s2 = run_levy_billing(user, farm_head, year)
         created, skipped = created + c2, skipped + s2
     audit.log(AuditLog.Action.OTHER, user=user, model_label="finance.Bill",
-              message=f"Billing run {year} {label}: {created} bills raised, {skipped} already billed")
+              message=f"Billing run {year} {label}: {created} bills raised, {skipped} already billed"
+                      + (f", {len(no_rates)} stand(s) not billed – no rates set" if no_rates else ""))
+    if no_rates:
+        listed = "; ".join(f"{p} ({p.account.account_number})" for p in no_rates[:15]) + (" …" if len(no_rates) > 15 else "")
+        notify([user], f"{len(no_rates)} stand(s) not billed – no rates set",
+               f"Set the monthly rates (or the type of business) on these stands and run the billing again: {listed}", "/staff/finance/areas/")
     run_licence_renewals(user, year, half)
     return created, skipped
 

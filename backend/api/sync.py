@@ -238,8 +238,8 @@ def client_entities(user):
         "complaints": (Complaint.objects.filter(client=user), s.ComplaintSerializer),
         "service_requests": (ServiceRequest.objects.filter(reporter=user), s.ServiceRequestSerializer),
         "stands": (StandApplication.objects.filter(applicant=user).select_related("area", "deposit_bill", "fee_bill"), s.StandApplicationSerializer),
-        "available_stands": (s.AvailableStand.objects.filter(Q(status="AVAILABLE") | Q(application__applicant=user)).select_related("area"),
-                             s.AvailableStandSerializer),
+        "available_stands": (s.AvailableStand.objects.filter(Q(status="AVAILABLE") | Q(application__applicant=user))
+                             .select_related("area", "application"), s.ResidentAvailableStandSerializer),
         "notifications": (Notification.objects.filter(recipient=user), s.NotificationSerializer),
         "online_payments": (OnlinePayment.objects.filter(user=user).select_related("receipt"), s.OnlinePaymentSerializer),
         "claims": (s.AccountClaim.objects.filter(user=user).select_related("area", "account"), s.ClaimSerializer),
@@ -292,7 +292,7 @@ def pull(user, cursors: dict, limit=PAGE):
         rows = list(q.order_by("updated_at", "pk")[: limit + 1]) if has_updated else list(q[: limit + 1])
         has_more = len(rows) > limit
         rows = rows[:limit]
-        items = serializer(rows, many=True).data
+        items = serializer(rows, many=True, context={"user": user}).data
         if rows and issubclass(qs.model, SyncModel):
             # the apps show Delete only where the council's rules allow it (core/deletion.py)
             label = qs.model._meta.label
@@ -540,7 +540,7 @@ def op_task_create(user, p):
 def op_stand_action(user, p):
     st = dept.stand_action(user, _get(StandApplication, p["stand"]), p["action"], stand=p.get("allocated_stand", ""), note=p.get("note", ""),
                            deposit=p.get("deposit") or None, price=p.get("price") or None, percent=p.get("percent") or None,
-                           pay_days=p.get("pay_days") or None)
+                           pay_days=p.get("pay_days") or None, area=p.get("area") or None)
     return "stands", s.StandApplicationSerializer(st).data
 
 

@@ -187,8 +187,23 @@ class StandApplicationTests(_Base):
         self.assertIsNotNone(st.pay_by)
         price = st.deposit_bill.amount
         note = Notification.objects.filter(recipient=u, title__startswith=f"Stand application {st.reference} approved").latest("created_at")
-        self.assertIn(st.letter_number, note.title)
+        self.assertIn(st.letter_number, note.body)
         self.assertIn("60%", note.body)
+        self.assertEqual(note.link, f"/portal/stands/{st.pk}/letter/")                 # the letter opens from the notification
+        # no stand number before payment – none reserved, none in the letter or the message
+        self.assertEqual(st.allocated_stand, "")
+        self.assertFalse(AvailableStand.objects.filter(application=st).exists())
+        numbers = list(AvailableStand.objects.filter(area=st.area).values_list("stand_number", flat=True))
+        letter = self.web(u.username).get(f"/portal/stands/{st.pk}/letter/").content.decode()
+        for n in numbers:
+            self.assertNotIn(n, letter)
+            self.assertNotIn(n, note.body)
+        self.assertNotIn("<table class=\"d\"", letter)
+        self.assertNotIn("council app", letter)
+        # the resident's app is told how many stands are free, never their numbers
+        pulled = self.api_pull(u)
+        self.assertTrue(pulled["available_stands"]["items"])
+        self.assertTrue(all(x["stand_number"] == "" for x in pulled["available_stands"]["items"]))
         # the approval letter prints (staff and resident) and can be verified
         self.assertContains(self.web("growthpoint").get(f"/staff/growth-points/stands/{st.pk}/letter/"), st.letter_number)
         self.assertContains(self.web(u.username).get(f"/portal/stands/{st.pk}/letter/"), "Approval of your application")
@@ -206,8 +221,66 @@ class StandApplicationTests(_Base):
         st.deposit_bill.refresh_from_db()
         self.assertEqual(st.deposit_bill.property, prop)
         self.assertGreater(st.deposit_bill.outstanding, 0)
-        self.assertIn("Balance", Notification.objects.filter(recipient=u, title=f"Stand {st.allocated_stand} allocated").get().body)
+        self.assertIn("Balance", Notification.objects.filter(recipient=u, title=f"Stand {st.allocated_stand} allocated to you").get().body)
+        self.assertEqual(AvailableStand.objects.get(area=st.area, stand_number=st.allocated_stand).status, "SOLD")
+        self.assertIn(st.allocated_stand, [x["stand_number"] for x in self.api_pull(u)["available_stands"]["items"]])   # their own stand
         self.assertTrue(gp.has_cap("stands.allocate"))
+
+    def api_pull(self, user):
+        from rest_framework.test import APIClient
+
+        c = APIClient()
+        c.force_authenticate(user)
+        return c.post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]
+
+    def test_only_as_many_approvals_as_stands_and_unpaid_approvals_lapse(self):
+        from finance.models import TradingArea
+
+        gp = self.user("growthpoint")
+        area = TradingArea.objects.alive().exclude(available_stands__isnull=False).first()
+        AvailableStand.objects.create(stand_number="Z-1", area=area, stand_type="COM", price=Decimal("2000"), monthly_rates=Decimal("40"))
+        a = dept.apply_for_stand(gp, stand_type="COM", area=area, applicant_name="First Trader", national_id="63-000001-A-63", phone="0771000001")
+        b = dept.apply_for_stand(gp, stand_type="COM", area=area, applicant_name="Second Trader", national_id="63-000002-B-63", phone="0771000002")
+        dept.stand_action(gp, a, "approve")
+        with self.assertRaises(ValidationError):                 # the only stand is already promised to the first applicant
+            dept.stand_action(gp, b, "approve")
+        # the first does not pay: the approval cannot lapse before the date, then lapses and the bill is cancelled
+        with self.assertRaises(ValidationError):
+            dept.stand_action(gp, a, "lapse")
+        StandApplication.objects.filter(pk=a.pk).update(pay_by=timezone.localdate() - timedelta(days=1))
+        a.refresh_from_db()
+        dept.stand_action(gp, a, "lapse")
+        a.refresh_from_db()
+        a.deposit_bill.refresh_from_db()
+        self.assertEqual((a.status, a.deposit_bill.status), ("REJECTED", "CANCELLED"))
+        # the place goes to the next applicant, who pays in full: the commercial stand goes on the rates roll
+        dept.stand_action(gp, b, "approve")
+        b.refresh_from_db()
+        self._pay(b.deposit_bill, b.deposit_bill.amount)
+        b.refresh_from_db()
+        self.assertEqual((b.status, b.allocated_stand), ("ALLOCATED", "Z-1"))
+        prop = Property.objects.get(account=b.account, stand_number="Z-1")
+        self.assertEqual((prop.land_use, prop.monthly_rates), ("COM", Decimal("40")))
+        self.assertTrue(Notification.objects.filter(title__startswith="New stand on the rates roll: Z-1").exists())
+
+    def test_paid_but_no_stand_left_the_manager_allocates_one(self):
+        from finance.models import TradingArea
+
+        gp = self.user("growthpoint")
+        area = TradingArea.objects.alive().exclude(available_stands__isnull=False).first()
+        stand = AvailableStand.objects.create(stand_number="Y-1", area=area, stand_type="RES", price=Decimal("500"))
+        st = dept.apply_for_stand(gp, stand_type="RES", area=area, applicant_name="Late Payer", national_id="63-000003-C-63", phone="0771000003")
+        dept.stand_action(gp, st, "approve")
+        AvailableStand.objects.filter(pk=stand.pk).update(status="SOLD")          # sold off-system in the meantime
+        st.refresh_from_db()
+        self._pay(st.deposit_bill, st.deposit_bill.amount)
+        st.refresh_from_db()
+        self.assertEqual(st.status, "APPROVED")
+        self.assertTrue(Notification.objects.filter(recipient=gp, title=f"Stand to allocate: {st.reference}").exists())
+        AvailableStand.objects.create(stand_number="Y-2", area=area, stand_type="RES", price=Decimal("500"))
+        dept.stand_action(gp, st, "issue", stand="Y-2")
+        st.refresh_from_db()
+        self.assertEqual((st.status, st.allocated_stand), ("ALLOCATED", "Y-2"))
 
     def test_office_applicant_is_billed_and_gets_the_stand_on_payment(self):
         gp = self.user("growthpoint")

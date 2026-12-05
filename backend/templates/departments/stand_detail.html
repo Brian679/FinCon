@@ -2,19 +2,38 @@
 {% block actions %}{% if object.letter_number %}
 <div class="card shadow-sm mb-3"><div class="card-header">Approval letter {{ object.letter_number }}</div><div class="card-body">
 {% if object.deposit_bill %}<p class="mb-2">Price USD {{ object.deposit_bill.amount|floatformat:2 }} · paid USD {{ object.deposit_bill.amount_paid|floatformat:2 }} ·
-required before issue USD {{ required|floatformat:2 }} ({{ object.issue_percent }}%){% if object.status == 'APPROVED' %} · still to pay USD {{ still|floatformat:2 }} by {{ object.pay_by|date:"j M Y" }}{% endif %}</p>{% endif %}
-<a class="btn btn-outline-primary" href="{% url 'departments:stand_letter' object.pk %}" target="_blank">Print approval letter</a></div></div>{% endif %}{% if 'stands.manage' in user.capabilities %}{% if object.status == 'RECEIVED' or object.status == 'SHORTLISTED' %}
+required before a stand is allocated USD {{ required|floatformat:2 }} ({{ object.issue_percent }}%){% if object.status == 'APPROVED' %} · still to pay USD {{ still|floatformat:2 }} by {{ object.pay_by|date:"j M Y" }}{% endif %}</p>{% endif %}
+<a class="btn btn-outline-primary" href="{% url 'departments:stand_letter' object.pk %}" target="_blank">Print approval letter</a></div></div>{% endif %}
+{% if 'stands.manage' in user.capabilities %}
+{% if object.status == 'RECEIVED' or object.status == 'SHORTLISTED' %}
 <div class="card shadow-sm mb-3"><div class="card-header">Process application</div><div class="card-body">
 <form method="post" action="{% url 'departments:stand_action' object.pk %}">{% csrf_token %}
 <input class="form-control mb-2" name="note" placeholder="Note">
 {% if 'stands.allocate' in user.capabilities %}
-<select class="form-select mb-2" name="stand"><option value="">Stand from {{ object.area|default:"the register" }}…</option>
-{% for s in free_stands %}<option value="{{ s.stand_number }}">{{ s.stand_number }} – {{ s.area.name }} · {{ s.get_stand_type_display }} · USD {{ s.price|floatformat:2 }}</option>{% endfor %}</select>
-<input class="form-control mb-2" name="price" type="number" step="0.01" min="0" placeholder="Price (USD) – blank uses the stand's price">
-<div class="row g-2 mb-2"><div class="col"><label class="form-label small mb-0">Percentage to pay before the stand is issued</label>
+{% if object.area %}<p class="mb-2">{{ object.get_stand_type_display }} stands that can still be approved in {{ object.area.name }}: <strong>{{ free_here }}</strong></p>
+{% else %}<select class="form-select mb-2" name="area"><option value="">Business centre…</option>
+{% for a, n in centres %}<option value="{{ a.pk }}">{{ a.name }} – {{ n }} {{ object.get_stand_type_display|lower }} stand{{ n|pluralize }} free</option>{% endfor %}</select>{% endif %}
+<input class="form-control mb-2" name="price" type="number" step="0.01" min="0" placeholder="Price (USD) – blank uses the register price">
+<div class="row g-2 mb-2"><div class="col"><label class="form-label small mb-0">Percentage to pay before a stand is allocated</label>
 <input class="form-control" name="percent" type="number" min="1" max="100" value="{{ default_percent }}"></div>
 <div class="col"><label class="form-label small mb-0">Days to pay</label><input class="form-control" name="pay_days" type="number" min="1" max="365" value="30"></div></div>
+<p class="small text-muted mb-2">The stand number is allocated automatically from the register once the applicant has paid the percentage above.</p>
 {% endif %}
 {% if object.status == 'RECEIVED' %}<button class="btn btn-outline-primary" name="action" value="shortlist">Shortlist</button>{% endif %}
 {% if 'stands.allocate' in user.capabilities %}<button class="btn btn-success" name="action" value="approve">Approve – send the approval letter</button>{% endif %}
-<button class="btn btn-outline-danger" name="action" value="reject">Reject</button></form></div></div>{% endif %}{% endif %}{% endblock %}
+<button class="btn btn-outline-danger" name="action" value="reject">Reject</button></form></div></div>
+{% elif object.status == 'APPROVED' %}
+<div class="card shadow-sm mb-3"><div class="card-header">Waiting for payment</div><div class="card-body">
+<form method="post" action="{% url 'departments:stand_action' object.pk %}">{% csrf_token %}
+{% if still <= 0 and 'stands.allocate' in user.capabilities %}
+<p class="mb-2">The required amount is paid but no stand was available to allocate. Choose one:</p>
+<select class="form-select mb-2" name="stand" required>{% for s in free_stands %}<option value="{{ s.stand_number }}">{{ s.stand_number }} – {{ s.area.name }} · {{ s.get_stand_type_display }}</option>{% empty %}<option value="">No stands available – add stands to the register</option>{% endfor %}</select>
+<button class="btn btn-success" name="action" value="issue">Allocate this stand</button>
+{% else %}
+<input class="form-control mb-2" name="note" placeholder="Note">
+<div class="row g-2 mb-2 align-items-end"><div class="col"><label class="form-label small mb-0">More days to pay</label>
+<input class="form-control" name="pay_days" type="number" min="1" max="365" value="30"></div>
+<div class="col-auto"><button class="btn btn-outline-primary" name="action" value="extend">Extend</button></div></div>
+{% if overdue %}<button class="btn btn-outline-danger" name="action" value="lapse">Approval lapsed – offer the place to the next applicant</button>{% endif %}
+{% endif %}</form></div></div>
+{% endif %}{% endif %}{% endblock %}

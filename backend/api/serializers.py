@@ -977,8 +977,21 @@ class AvailableStandSerializer(SyncSerializer):
 
     class Meta:
         model = AvailableStand
-        fields = _sync_fields(AvailableStand, ["stand_number", "area", "area_name", "stand_type", "stand_type_label", "size_sqm", "price", "status",
-                                               "status_label", "application", "applicant_name", "notes"])
+        fields = _sync_fields(AvailableStand, ["stand_number", "area", "area_name", "stand_type", "stand_type_label", "size_sqm", "price", "monthly_rates",
+                                               "status", "status_label", "application", "applicant_name", "notes"])
+
+
+class ResidentAvailableStandSerializer(AvailableStandSerializer):
+    """What a resident's app receives: only how many stands are available where, never the numbers or who they are for –
+    the number is the council's to allocate once the applicant has paid. Their own allocated stand is shown in full."""
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        user = self.context.get("user")
+        own = obj.application_id and user is not None and obj.application.applicant_id == getattr(user, "pk", None) and obj.status == "SOLD"
+        if not own:
+            data.update(stand_number="", application=None, applicant_name="", notes="", monthly_rates=None)
+        return data
 
 
 from departments.models import DevelopmentInspection, StandLayout  # noqa: E402

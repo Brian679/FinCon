@@ -142,19 +142,30 @@ class StandDetail(GenericDetailView):
               ("Preferred location", "preferred_location"), ("Ward", "ward"), ("Allocated stand", "allocated_stand"),
               ("Business centre chosen", "area"), ("Waiting-list number", "waiting_position"), ("Approved by", "approved_by"),
               ("Approved at", "approved_at"), ("Approval letter", "letter_number"), ("Pay by", "pay_by"),
-              ("Percentage to pay before issue", "issue_percent"), ("Issued by", "allocated_by"), ("Stand issued at", "allocated_at"),
+              ("Percentage to pay before allocation", "issue_percent"), ("Allocated by", "allocated_by"), ("Stand allocated at", "allocated_at"),
               ("Waiting-list fee", "fee_bill"), ("Stand price bill", "deposit_bill"), ("Council account", "account"), ("Notes", "notes")]
 
     def get_context_data(self, **kwargs):
         from .models import AvailableStand
 
         ctx = super().get_context_data(**kwargs)
-        qs = AvailableStand.objects.alive().filter(status="AVAILABLE")
-        ctx["free_stands"] = qs.filter(area=self.object.area) if self.object.area_id else qs
+        from django.utils import timezone
+
+        from finance.models import TradingArea
+
         st = self.object
+        qs = AvailableStand.objects.alive().filter(status="AVAILABLE", stand_type=st.stand_type).select_related("area")
+        ctx["free_stands"] = qs.filter(area=st.area) if st.area_id else qs
         ctx["default_percent"] = services.stand_issue_percent()
+        if st.area_id:
+            ctx["free_here"] = max(services.stands_free(st.area, st.stand_type), 0)
+        else:
+            centres = [(a, services.stands_free(a, st.stand_type)) for a in TradingArea.objects.alive().filter(
+                available_stands__status="AVAILABLE", available_stands__stand_type=st.stand_type).distinct()]
+            ctx["centres"] = [(a, n) for a, n in centres if n > 0]
         if st.deposit_bill_id:
             ctx["required"], ctx["still"] = services.stand_amount_required(st), services.stand_amount_to_issue(st)
+        ctx["overdue"] = bool(st.pay_by and st.pay_by < timezone.localdate() and st.deposit_bill_id and st.deposit_bill.amount_paid == 0)
         return ctx
 
 
@@ -166,7 +177,8 @@ def stand_action(request, pk):
     st = get_object_or_404(StandApplication.objects.alive(), pk=pk)
     run_action(request, services.stand_action, st, request.POST.get("action"), stand=request.POST.get("stand", ""),
                note=request.POST.get("note", ""), price=request.POST.get("price") or None, percent=request.POST.get("percent") or None,
-               pay_days=request.POST.get("pay_days") or None, success="Updated – the applicant has been notified.")
+               pay_days=request.POST.get("pay_days") or None, area=request.POST.get("area") or None,
+               success="Updated – the applicant has been notified.")
     return redirect("departments:stand", pk=pk)
 
 

@@ -394,6 +394,12 @@ fun NotificationDetailScreen(ctx: CCtx, id: String) {
                 KeyValue("Received", prettyDate(x.createdAt))
                 Text(x.body.ifBlank { "—" }, fontSize = 14.sp, lineHeight = 20.sp)
             }
+            // a notification can carry a document or open the screen it is about
+            val letter = Regex("/stands/([0-9a-fA-F-]{36})/letter/").find(x.link)?.groupValues?.get(1)
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            if (letter != null) PrimaryButton("View Approval Letter", onClick = { openStandLetter(ctx, letter, scope, uri) })
+            if (x.link.startsWith("/portal/stands")) SecondaryButton("Open Stand Applications", { ctx.go(CScreen.Stands) })
         }
     }
 }

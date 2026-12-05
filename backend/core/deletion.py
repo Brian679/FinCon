@@ -257,6 +257,17 @@ def _linked(obj):
     return found
 
 
+def _available_stand_rule(user, obj):
+    if not user.has_cap("stands.manage"):
+        return "You cannot delete this."
+    if obj.status != "AVAILABLE":
+        return "This stand has been allocated or promised to an applicant, so it stays in the register."
+    return ""
+
+
+RULES["departments.AvailableStand"] = _available_stand_rule
+
+
 def why_not(user, obj):
     """Why ``user`` may not delete ``obj`` – "" when they may."""
     if not getattr(user, "is_authenticated", False):

@@ -61,28 +61,19 @@
   </div>
   <p>{{ st.applicant_name }}<br>National ID: {{ st.national_id|default:"—" }}{% if st.phone %}<br>Tel: {{ st.phone }}{% endif %}</p>
   <p>Dear {{ st.applicant_name }},</p>
-  <p class="subject">Approval of your application for a {{ st.get_stand_type_display|lower }} stand – Stand {{ st.allocated_stand }}, {% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}</p>
-  <p>We are pleased to inform you that your application for a {{ st.get_stand_type_display|lower }} stand has been approved, and the stand below has been reserved for you.</p>
-  <table class="d">
-    <tr><th>Stand number</th><td>{{ st.allocated_stand }}</td></tr>
-    <tr><th>Location</th><td>{% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}</td></tr>
-    <tr><th>Use</th><td>{{ st.get_stand_type_display }}</td></tr>
-    {% if av.size_sqm %}<tr><th>Size</th><td>{{ av.size_sqm|floatformat:0 }} m²</td></tr>{% endif %}
-    {% if bill %}<tr><th>Purchase price</th><td>USD {{ bill.amount|floatformat:2|intcomma }}</td></tr>{% endif %}
-    {% if account %}<tr><th>Council account</th><td>{{ account.account_number }}</td></tr>{% endif %}
-  </table>
+  <p class="subject">Approval of your application for a {{ st.get_stand_type_display|lower }} stand – {% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}</p>
+  <p>We are pleased to inform you that your application for a {{ st.get_stand_type_display|lower }} stand at {% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}{% if st.area_id and st.area.ward %},{% endif %} has been approved.</p>
   {% if bill %}
-  <div class="due">To be issued the stand, pay at least <strong>USD {{ required|floatformat:2|intcomma }}</strong> ({{ percent }}% of the price)
-    by <strong>{{ st.pay_by|date:"j F Y" }}</strong>.
-    {% if st.status == "ALLOCATED" %}<br>This amount has been paid and the stand has been issued to you.{% elif still > 0 %}<br>Still to pay: USD {{ still|floatformat:2|intcomma }}.{% endif %}</div>
-  <h3>Conditions</h3>
-  <ol>
-    <li>Pay through the council app, the residents' website (Pay bills) or at any council cash office, quoting account {{ account.account_number }}.</li>
-    <li>The stand is issued to you once {{ percent }}% of the price has been paid. The rest of the price is then paid on the same account.</li>
-    <li>If the required amount is not paid by {{ st.pay_by|date:"j F Y" }}, the council may offer the stand to the next person on the waiting list.</li>
-    <li>Building plans must be approved by the council before any construction starts on the stand.</li>
-    <li>This letter is not a title deed and the stand may not be sold or ceded without the council's written consent.</li>
-  </ol>
+  <p>The purchase price of the stand is <strong>USD {{ bill.amount|floatformat:2|intcomma }}</strong>. You are required to pay at least
+    <strong>USD {{ required|floatformat:2|intcomma }}</strong>, being {{ percent }}% of the purchase price, on or before
+    <strong>{{ st.pay_by|date:"j F Y" }}</strong>{% if account %}, on council account {{ account.account_number }}{% endif %}, quoting application
+    {{ st.reference }}.</p>
+  <p>Once this payment has been received, a stand will be allocated to you and you will be advised of the stand number.
+    The balance of the purchase price is thereafter payable on the same account.</p>
+  <p>Should the required amount not be paid by {{ st.pay_by|date:"j F Y" }}, the council reserves the right to offer the stand to the next
+    applicant on the waiting list.</p>
+  <p>Please note that no construction may begin on the stand before your building plans have been approved by the council. This letter is
+    not a title deed, and the stand may not be sold or ceded without the council's written consent.</p>
   {% endif %}
   <p>Yours faithfully,</p>
   <div class="sign">

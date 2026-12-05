@@ -111,7 +111,7 @@ class StandApplication(SyncModel):
     joined_waiting_list_at = models.DateTimeField(null=True, blank=True)
     # Approval: the applicant gets an approval letter and pays for the stand; the stand number is issued once
     # ``issue_percent`` of the price is paid (the rest is paid off afterwards).
-    issue_percent = models.PositiveSmallIntegerField("Percentage to pay before the stand is issued", null=True, blank=True)
+    issue_percent = models.PositiveSmallIntegerField("Percentage to pay before a stand is allocated", null=True, blank=True)
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     approved_at = models.DateTimeField(null=True, blank=True)
     letter_number = models.CharField("Approval letter number", max_length=30, blank=True)
@@ -1003,6 +1003,9 @@ class AvailableStand(SyncModel):
     stand_type = models.CharField(max_length=4, choices=StandApplication.StandType.choices, default=StandApplication.StandType.RESIDENTIAL)
     size_sqm = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price = models.DecimalField(max_digits=14, decimal_places=2, default=0, help_text="Selling price (USD)")
+    monthly_rates = models.DecimalField("Monthly rates once allocated (USD)", max_digits=14, decimal_places=2, default=0,
+                                        help_text="Commercial, industrial and institutional stands – billed every six months. "
+                                                  "Residential stands pay the standard annual levy.")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.AVAILABLE, db_index=True)
     application = models.ForeignKey(StandApplication, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     notes = models.CharField(max_length=255, blank=True)
@@ -1013,6 +1016,23 @@ class AvailableStand(SyncModel):
 
     def __str__(self):
         return f"Stand {self.stand_number}, {self.area}"
+
+    def clean(self):
+        """A stand sold through an application keeps its number, centre and status: changing them here would let it be sold twice."""
+        from django.core.exceptions import ValidationError
+
+        if not self.pk:
+            if self.status != self.Status.AVAILABLE:
+                raise ValidationError({"status": "New stands are added as available – they are allocated through stand applications."})
+            return
+        old = type(self).objects.filter(pk=self.pk).first()
+        if old is None:
+            return
+        if old.application_id and old.status == self.Status.SOLD:
+            if (self.status, self.stand_number, self.area_id) != (old.status, old.stand_number, old.area_id):
+                raise ValidationError("This stand has been allocated to an applicant – its number, centre and status cannot be changed here.")
+        elif self.status == self.Status.RESERVED and old.status != self.Status.RESERVED:
+            raise ValidationError({"status": "Stands are reserved only through an approved stand application."})
 
 
 class StandLayout(SyncModel):
@@ -1103,6 +1123,11 @@ class DevelopmentInspection(SyncModel):
     def save(self, *args, **kwargs):
         if not self.reference:
             self.reference = SequenceCounter.next("DI", 4)
+        if not self.plan_approved and self.area_id and self.stand_number:
+            # Technical Services' register of building plans says whether the owner has an approved plan for this stand
+            self.plan_approved = BuildingPlan.objects.alive().filter(
+                stand_number__iexact=self.stand_number.strip(), location__icontains=self.area.name.split(" ")[0],
+                status__in=[BuildingPlan.Status.APPROVED, BuildingPlan.Status.CONSTRUCTION, BuildingPlan.Status.COMPLETED]).exists()
         super().save(*args, **kwargs)
 
 
