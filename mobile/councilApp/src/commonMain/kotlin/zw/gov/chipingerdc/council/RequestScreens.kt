@@ -6,6 +6,7 @@ import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -123,10 +124,12 @@ fun FundsScreen(ctx: Ctx) {
 
 @Composable
 fun Tabs(tabs: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(CrdcColors.Darkened).bottomRule(CrdcColors.Border), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    // scrolls sideways when the tabs are wider than the screen
+    Row(Modifier.fillMaxWidth().background(CrdcColors.Darkened).bottomRule(CrdcColors.Border)
+        .horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         tabs.forEach { (key, label) ->
             val on = key == selected
-            Text(label, fontSize = 13.sp, color = if (on) CrdcColors.Body else CrdcColors.Blue, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            Text(label, fontSize = 13.sp, maxLines = 1, softWrap = false, color = if (on) CrdcColors.Body else CrdcColors.Blue, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.background(if (on) Color.White else CrdcColors.Darkened).clickable { onSelect(key) }
                     .padding(horizontal = 12.dp, vertical = 10.dp))
         }

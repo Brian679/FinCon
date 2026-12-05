@@ -107,6 +107,8 @@ fun CouncilMenu(ctx: Ctx) {
             add(Tile("Council Meetings", Screen.Meetings)); add(Tile("Council Resolutions", Screen.Resolutions))
             if (me.can("policies.view")) add(Tile("Policies & By-laws", Screen.Policies))
         }
+    }
+    val councilBusiness = buildList {
         if (me.can("resolutions.update") && !me.can("meetings.view")) add(Tile("Council Resolutions – Department", Screen.Resolutions))
     }
     val communication = buildList {
@@ -247,7 +249,7 @@ fun CouncilMenu(ctx: Ctx) {
     val common = listOf(
         "Overview" to overview, "Office of the CEO" to office, "Correspondence & Communication" to communication,
         "Tasks & Staff Matters" to workflow, "Expenditure Requests" to requisitions, "Service Delivery & Support" to support,
-        "Records & Certification" to issuance,
+        "Records & Certification" to issuance, "Council Business" to councilBusiness,
     )
     val sections = buildList {
         addAll(common)
@@ -317,6 +319,7 @@ fun HomeScreen(ctx: Ctx) {
     val mail = inTray(me, letters)
     val openCalls = calls.filter { it.status == "NEW" && (it.forUser == me.id || (it.forUser == null && me.isHead && it.forDepartment == me.department)) }
 
+    val growth = if (me.can("growth.manage")) rememberGrowthSummary(ctx, today) else GrowthSummary()
     AppScreen("Dashboard", sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             Text(me.departmentLabel, fontSize = 13.sp, color = CrdcColors.Muted)
@@ -328,9 +331,21 @@ fun HomeScreen(ctx: Ctx) {
                 } else if (me.can("receipt.create")) add { m ->
                     Kpi("My collections today", moneyTotals(myToday, { it.currency }) { it.amount.toDoubleOrNull() ?: 0.0 }, "${myToday.size} receipt(s)", modifier = m) { ctx.go(Screen.Receipts) }
                 }
-                if (me.can("growth.manage")) add { m ->
-                    val waiting = stands.filter { it.status in listOf("RECEIVED", "SHORTLISTED") }
-                    Kpi("Stand applications waiting", waiting.size.toString(), "${stands.count { it.status == "ALLOCATED" }} allocated", CrdcColors.Warning, m) { ctx.go(Screen.Stands) }
+                if (me.can("growth.manage")) {
+                    add { m ->
+                        Kpi("Revenue compliance", if (growth.all.shops > 0) "${growth.all.paid * 100 / growth.all.shops}%" else "–",
+                            "USD ${money(growth.all.owed.toString())} owed", CrdcColors.Success, m) { ctx.go(Screen.Areas) }
+                    }
+                    add { m ->
+                        val waiting = stands.filter { it.status in listOf("RECEIVED", "SHORTLISTED") }
+                        Kpi("Stand applications waiting", waiting.size.toString(), "${stands.count { it.status == "APPROVED" }} awaiting payment", CrdcColors.Warning, m) { ctx.go(Screen.Stands) }
+                    }
+                    add { m ->
+                        Kpi("Stands available", growth.available.toString(), "${growth.reserved} reserved", CrdcColors.Blue, m) { ctx.go(Screen.Register("available_stands")) }
+                    }
+                    add { m ->
+                        Kpi("Leases expiring (90 days)", growth.expiring.size.toString(), "${growth.expired} expired", CrdcColors.Danger, m) { ctx.go(Screen.Leases) }
+                    }
                 }
                 add { m -> Kpi("Faults / service requests", openFaults.size.toString(), "${openFaults.count { isPast(it.dueAt) }} overdue", CrdcColors.Blue, m) { ctx.go(Screen.Requests) } }
                 if (me.can("complaints.view_all", "complaints.manage", "complaints.department") || openComplaints.isNotEmpty()) add { m ->
@@ -338,6 +353,18 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             zw.gov.chipingerdc.shared.ui.AdaptiveGrid(figures)
+            if (me.can("growth.manage") && growth.worst.isNotEmpty()) SectionCard("Business Centres – Highest Arrears") {
+                growth.worst.forEach { (a, t) ->
+                    RowCard(a.name, "${t.paid} of ${t.shops} paid up · ${t.noLicence} without a valid licence", "USD ${money(t.owed.toString())}",
+                        if (t.shops > 0) "${t.paid * 100 / t.shops}% paid" else null, if (t.shops > 0 && t.paid * 100 / t.shops >= 80) "GOOD" else "URGENT") { ctx.go(Screen.AreaBoard(a.id)) }
+                }
+                Text("All business centres ›", color = CrdcColors.Blue, fontSize = 13.sp, modifier = Modifier.padding(8.dp).clickable { ctx.go(Screen.Areas) })
+            }
+            if (me.can("growth.manage") && growth.expiring.isNotEmpty()) SectionCard("Leases Expiring Soon (${growth.expiring.size})") {
+                growth.expiring.take(4).forEach { (l, d) ->
+                    RowCard(l.premisesName, "${l.number} · ${l.lesseeName}", "USD ${money(l.monthlyRent)}/m", "Expires in $d day(s)", "PENDING") { ctx.go(Screen.Leases) }
+                }
+            }
             if (mail.isNotEmpty()) SectionCard("Incoming Correspondence (${mail.size})") {
                 mail.take(5).forEach { c ->
                     RowCard(c.subject, "${c.reference} · from ${c.sender}" + (if (c.receivedByName.isNotBlank()) " · received by ${c.receivedByName}" else ""),
@@ -366,5 +393,37 @@ fun HomeScreen(ctx: Ctx) {
                 myFunds.forEach { r -> RowCard(r.title, r.statusLabel, "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote, actions = rowActions(ctx, Screen.FundsDetail(r.id))) { ctx.go(Screen.FundsDetail(r.id)) } }
             }
         }
+    }
+}
+
+
+/** Figures for the Growth Point Manager's dashboard. */
+private data class GrowthSummary(
+    val all: zw.gov.chipingerdc.shared.model.AreaTotals = zw.gov.chipingerdc.shared.model.AreaTotals(0, 0, 0, 0.0, 0, 0),
+    val worst: List<Pair<zw.gov.chipingerdc.shared.model.TradingArea, zw.gov.chipingerdc.shared.model.AreaTotals>> = emptyList(),
+    val available: Int = 0, val reserved: Int = 0,
+    val expiring: List<Pair<zw.gov.chipingerdc.shared.model.Lease, Int>> = emptyList(), val expired: Int = 0,
+)
+
+@Composable
+private fun rememberGrowthSummary(ctx: Ctx, today: String): GrowthSummary {
+    val sdk = ctx.sdk
+    val areas by sdk.observe(Entities.TRADING_AREAS, zw.gov.chipingerdc.shared.model.TradingArea.serializer()).collectAsState(initial = emptyList())
+    val props by sdk.observe(Entities.PROPERTIES, zw.gov.chipingerdc.shared.model.Property.serializer()).collectAsState(initial = emptyList())
+    val bills by sdk.observe(Entities.BILLS, zw.gov.chipingerdc.shared.model.Bill.serializer()).collectAsState(initial = emptyList())
+    val licences by sdk.observe(Entities.LICENCES, zw.gov.chipingerdc.shared.model.Licence.serializer()).collectAsState(initial = emptyList())
+    val leases by sdk.observe(Entities.LEASES, zw.gov.chipingerdc.shared.model.Lease.serializer()).collectAsState(initial = emptyList())
+    val stock by sdk.observe(Entities.AVAILABLE_STANDS, zw.gov.chipingerdc.shared.model.AvailableStand.serializer()).collectAsState(initial = emptyList())
+    return remember(areas, props, bills, licences, leases, stock, today) {
+        val parentOf = areas.associate { it.id to (it.parent ?: it.id) }
+        val byArea = props.filter { it.isActive && it.area != null }.groupBy { parentOf[it.area!!] ?: it.area!! }
+            .mapValues { (_, ps) -> zw.gov.chipingerdc.shared.model.areaTotals(ps.map { zw.gov.chipingerdc.shared.model.shopStatus(it, bills, licences, leases, today) }) }
+        val all = zw.gov.chipingerdc.shared.model.AreaTotals(byArea.values.sumOf { it.shops }, byArea.values.sumOf { it.paid }, byArea.values.sumOf { it.owing },
+            byArea.values.sumOf { it.owed }, byArea.values.sumOf { it.noLicence }, byArea.values.sumOf { it.notOnApp })
+        val worst = areas.filter { it.isActive && it.isCentre }.mapNotNull { a -> byArea[a.id]?.let { a to it } }
+            .filter { it.second.owed > 0 }.sortedByDescending { it.second.owed }.take(3)
+        val active = leases.filter { it.status == "ACTIVE" }.mapNotNull { l -> leaseDaysLeft(l, today)?.let { l to it } }
+        GrowthSummary(all, worst, stock.count { it.status == "AVAILABLE" }, stock.count { it.status == "RESERVED" },
+            active.filter { it.second in 0..90 }.sortedBy { it.second }, active.count { it.second < 0 })
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
@@ -306,15 +307,39 @@ fun ClaimDetailScreen(ctx: Ctx, id: String) {
 @Composable
 fun LeasesScreen(ctx: Ctx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var tab by remember { mutableStateOf("ACTIVE") }
     val list by ctx.sdk.observe(Entities.LEASES, Lease.serializer()).collectAsState(initial = emptyList())
-    AppScreen("Leases of council premises", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    val today = Clock.System.now().toLocalDateTime(TimeZone.of("Africa/Harare")).date.toString()
+    val withDays = list.map { it to leaseDaysLeft(it, today) }
+    fun inTab(k: String, l: Lease, d: Int?) = when (k) {
+        "ACTIVE" -> l.status == "ACTIVE" && (d == null || d >= 0)
+        "EXPIRING" -> l.status == "ACTIVE" && d != null && d in 0..90
+        "EXPIRED" -> l.status != "ACTIVE" || (d != null && d < 0)
+        else -> true
+    }
+    val shown = withDays.filter { (l, d) -> inTab(tab, l, d) }.sortedBy { it.first.endDate }
+    AppScreen("Leases of Council Premises", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        Tabs(listOf("ACTIVE" to "Active (${withDays.count { (l, d) -> inTab("ACTIVE", l, d) }})",
+            "EXPIRING" to "Expiring Soon (${withDays.count { (l, d) -> inTab("EXPIRING", l, d) }})",
+            "EXPIRED" to "Ended", "ALL" to "All"), tab) { tab = it }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            if (list.isEmpty()) item { Empty("No leases.") }
-            items(list.matching(listQuery), key = { it.id }) { l ->
+            if (shown.isEmpty()) item { Empty("No leases.") }
+            items(shown.filter { it.first in list.matching(listQuery) }, key = { it.first.id }) { (l, d) ->
+                val expiry = when {
+                    l.status != "ACTIVE" || d == null -> null
+                    d < 0 -> "Expired ${-d} day(s) ago – renew or end the lease"
+                    d <= 90 -> "Expires in $d day(s)"
+                    else -> null
+                }
                 RowCard(l.premisesName, "${l.number} · ${l.lesseeName} · ${l.purpose}\n${prettyDate(l.startDate)} – ${prettyDate(l.endDate)}",
-                    "USD ${money(l.monthlyRent)}/m", l.statusLabel, l.status)
+                    "USD ${money(l.monthlyRent)}/m", if (expiry != null && d!! < 0) "Expired" else l.statusLabel, if (expiry != null && d!! < 0) "EXPIRED" else l.status, expiry)
             }
         }
     }
 }
+
+/** Days from [today] to the lease's end date (negative once it has ended); null if the date is missing. */
+fun leaseDaysLeft(l: Lease, today: String): Int? = runCatching {
+    kotlinx.datetime.LocalDate.parse(today).daysUntil(kotlinx.datetime.LocalDate.parse(l.endDate.take(10)))
+}.getOrNull()

@@ -64,15 +64,30 @@ fun ProjectsScreen(ctx: Ctx) {
 @Composable
 fun StandsScreen(ctx: Ctx) {
     var q by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf("WAITING") }
     val list by ctx.sdk.search(Entities.STANDS, q, StandApplication.serializer()).collectAsState(initial = emptyList())
-    AppScreen("Stand applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        if (ctx.me.can("stands.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Capture application", onClick = { ctx.go(Screen.NewStand) }) }
+    val groups = mapOf(
+        "WAITING" to listOf("RECEIVED"), "SHORTLISTED" to listOf("SHORTLISTED"), "APPROVED" to listOf("APPROVED"),
+        "ALLOCATED" to listOf("ALLOCATED"), "CLOSED" to listOf("REJECTED", "WITHDRAWN", "FEE_DUE"),
+    )
+    val shown = list.filter { tab == "ALL" || it.status in groups[tab].orEmpty() }
+        .sortedWith(compareBy<StandApplication>({ it.waitingPosition ?: Int.MAX_VALUE }, { it.createdAt }))
+    fun count(k: String) = list.count { it.status in groups[k].orEmpty() }
+    AppScreen("Stand Applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        if (ctx.me.can("stands.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Capture Application", onClick = { ctx.go(Screen.NewStand) }) }
+        Tabs(listOf("WAITING" to "Waiting List (${count("WAITING")})", "SHORTLISTED" to "Shortlisted (${count("SHORTLISTED")})",
+            "APPROVED" to "Awaiting Payment (${count("APPROVED")})", "ALLOCATED" to "Allocated (${count("ALLOCATED")})",
+            "CLOSED" to "Closed", "ALL" to "All"), tab) { tab = it }
         Field("Search", q, { q = it }, Modifier.padding(12.dp))
         ListScreen {
-            if (list.isEmpty()) item { Empty("No applications.") }
-            items(list, key = { it.id }) { s ->
-                RowCard(s.applicantName, "${s.reference} · ${s.standTypeLabel} · ${s.preferredLocation}" +
-                    if (s.allocatedStand.isNotBlank()) "\nAllocated: ${s.allocatedStand}" else "", null, s.statusLabel, s.status, actions = rowActions(ctx, Screen.StandDetail(s.id))) { ctx.go(Screen.StandDetail(s.id)) }
+            if (shown.isEmpty()) item { Empty("No applications.") }
+            items(shown, key = { it.id }) { s ->
+                val where = s.areaName.ifBlank { s.preferredLocation }
+                RowCard(s.applicantName, listOfNotNull(s.reference, s.standTypeLabel, where.ifBlank { null }).joinToString(" · ") +
+                    (s.waitingPosition?.takeIf { s.status == "RECEIVED" }?.let { "\nWaiting-list position: $it" } ?: "") +
+                    (if (s.allocatedStand.isNotBlank()) "\nAllocated stand: ${s.allocatedStand}" else ""),
+                    s.deposit?.takeIf { s.status == "APPROVED" }?.let { "USD ${money(it)}" }, s.statusLabel, s.status,
+                    actions = rowActions(ctx, Screen.StandDetail(s.id))) { ctx.go(Screen.StandDetail(s.id)) }
             }
         }
     }
