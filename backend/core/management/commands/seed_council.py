@@ -1142,7 +1142,7 @@ class Command(BaseCommand):
                 st.refresh_from_db()
                 from finance import services as fin
                 fin.issue_receipt(u["cashier"], revenue_head=st.deposit_bill.revenue_head, amount=Decimal("720"), account=st.account,
-                                  bill=st.deposit_bill, payer_name=name)                        # 60 % paid at the counter: stand issued
+                                  bill=st.deposit_bill, payer_name=name, method="BANK", reference="CBZ-DEP-77120")  # 60 % paid: stand issued
             elif act:
                 dsv.stand_action(gp, st, act)
         # leave at each approval step
