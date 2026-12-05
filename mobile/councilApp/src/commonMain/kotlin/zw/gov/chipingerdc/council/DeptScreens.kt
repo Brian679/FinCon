@@ -189,13 +189,14 @@ fun NotificationsScreen(ctx: Ctx) {
                     ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
                 }
                 val actions = buildList {
+                    add(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(Screen.NotificationDetail(n.id)) })
                     if (!n.isRead) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as read") { markRead() })
                     add(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
                         ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification")
                     })
                 }
                 RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING", actions = actions) {
-                    if (!n.isRead) markRead()
+                    ctx.go(Screen.NotificationDetail(n.id))
                 }
             }
         }
@@ -282,7 +283,7 @@ fun LeaveDetailScreen(ctx: Ctx, id: String) {
                 }
             }
             if (lv.status == "PENDING" && ctx.me.id in lv.approvers && lv.localNote == null) {
-                DecisionPanel("Your decision (${lv.stageLabel})") { ok, comment ->
+                DecisionPanel("Decision (${lv.stageLabel})") { ok, comment ->
                     ctx.sdk.markPending(Entities.LEAVE, lv.id, "Processing")
                     ctx.sdk.enqueue("leave.decide", "Leave decision ${lv.employeeName}", Entities.LEAVE, lv.id) {
                         put("leave", lv.id); put("approve", ok); put("comment", comment)
@@ -290,10 +291,37 @@ fun LeaveDetailScreen(ctx: Ctx, id: String) {
                 }
             }
             if (lv.employee == ctx.me.id && lv.status in listOf("PENDING", "APPROVED") && lv.localNote == null)
-                SecondaryButton("Cancel my application", {
+                SecondaryButton("Cancel Application", {
                     ctx.sdk.markPending(Entities.LEAVE, lv.id, "Processing")
                     ctx.sdk.enqueue("leave.decide", "Cancel leave ${lv.startDate}", Entities.LEAVE, lv.id) { put("leave", lv.id); put("cancel", true) }
                 })
+        }
+    }
+}
+
+
+/** One notification in full; opening it marks it as read. */
+@Composable
+fun NotificationDetailScreen(ctx: Ctx, id: String) {
+    val n by ctx.sdk.observeOne(Entities.NOTIFICATIONS, id, AppNotification.serializer()).collectAsState(initial = null)
+    androidx.compose.runtime.LaunchedEffect(n?.id, n?.isRead) {
+        val cur = n ?: return@LaunchedEffect
+        if (!cur.isRead) {
+            ctx.sdk.markPending(Entities.NOTIFICATIONS, cur.id, "", mapOf("is_read" to "true"))
+            ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, cur.id) { put("notification", cur.id) }
+        }
+    }
+    AppScreen("Notification", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
+            ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, id, "Delete notification")
+            ctx.back()
+        }))
+        val x = n ?: return@AppScreen Empty("Notification not found.")
+        ScrollColumn {
+            SectionCard(x.title) {
+                KeyValue("Received", prettyDate(x.createdAt))
+                Text(x.body.ifBlank { "—" }, fontSize = 14.sp, lineHeight = 20.sp, color = CrdcColors.Body)
+            }
         }
     }
 }

@@ -53,6 +53,14 @@ import zw.gov.chipingerdc.shared.ui.moneyTotals
 /** Lets tooling (e.g. the screenshot harness) read the menu as shown to the signed-in user. Unused in the app. */
 var menuListener: ((List<Pair<String, List<Pair<String, Screen>>>>) -> Unit)? = null
 
+private val SMALL_WORDS = setOf("and", "of", "for", "to", "by", "the", "in", "on", "vs", "a", "at", "per")
+
+/** Menu labels in one style (Title Case), keeping acronyms such as ICT, PAYE and CAMPFIRE as they are. */
+private fun menuCase(label: String): String = label.split(" ").mapIndexed { i, w ->
+    if (i > 0 && w.lowercase() in SMALL_WORDS) w.lowercase()
+    else w.split("-").joinToString("-") { part -> part.replaceFirstChar { it.uppercaseChar() } }
+}.joinToString(" ")
+
 private data class Tile(val label: String, val screen: Screen, val badge: Int = 0, val add: Screen? = null)
 
 /**
@@ -83,33 +91,46 @@ fun CouncilMenu(ctx: Ctx) {
     val mail = inTray(me, letters).size
     val openCalls = calls.count { it.status == "NEW" }
 
-    val work = buildList {
+    val full = !me.isContractor
+    // Day-to-day work, grouped by function (like the apps on the Django admin index)
+    val overview = buildList {
         add(Tile("Dashboard", Screen.Home))
         if (me.can(*MAP_CAPS)) add(Tile("Map", Screen.Map))
-        if (me.can("reports.executive")) add(Tile("Executive overview", Screen.Executive))
-        if (me.can("ceo.followup")) add(Tile("Awaiting the CEO", Screen.CeoAwaiting))
+        if (me.can("reports.executive")) add(Tile("Executive Overview", Screen.Executive))
+        if (me.can("dept.overview", "dept.overview_all")) add(Tile("Department Overview", Screen.Department()))
+    }
+    val office = buildList {
+        if (me.can("ceo.followup")) add(Tile("Pending CEO Action", Screen.CeoAwaiting))
         if (me.can("diary.view", "diary.manage")) add(Tile("CEO's Diary – Appointments", Screen.Register("appointments"),
             add = if (me.can("diary.manage")) Screen.RegisterForm("appointments", null) else null))
         if (me.department == "EXEC" && !me.isCeo && me.can("meetings.view")) {
             add(Tile("Council Meetings", Screen.Meetings)); add(Tile("Council Resolutions", Screen.Resolutions))
             if (me.can("policies.view")) add(Tile("Policies & By-laws", Screen.Policies))
         }
-        if (me.can("dept.overview", "dept.overview_all")) add(Tile("Department overview", Screen.Department()))
-        val full = !me.isContractor
+        if (me.can("resolutions.update") && !me.can("meetings.view")) add(Tile("Council Resolutions – Department", Screen.Resolutions))
+    }
+    val communication = buildList {
         if (full || me.can("correspondence.manage")) add(Tile("Incoming Correspondence", Screen.InTray, mail, if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
-        if (full || me.can("calls.log")) add(Tile("Telephone Messages", Screen.PhoneMessages, openCalls, if (me.can("calls.log")) Screen.NewPhoneMessage else null))
-        add(Tile("Tasks", Screen.Tasks, myTasks, if (me.can("tasks.assign_any", "tasks.assign_department")) Screen.NewTask else null))
         if (full || me.can("memos.send")) add(Tile("Internal Memoranda", Screen.Memos, newMemos, Screen.NewMemo))
+        if (full || me.can("calls.log")) add(Tile("Telephone Messages", Screen.PhoneMessages, openCalls, if (me.can("calls.log")) Screen.NewPhoneMessage else null))
+    }
+    val workflow = buildList {
+        add(Tile("Tasks", Screen.Tasks, myTasks, if (me.can("tasks.assign_any", "tasks.assign_department")) Screen.NewTask else null))
+        if (me.can("leave.approve")) add(Tile("Leave Approvals", Screen.Leave))
+        if (me.can("contracts.issue")) add(Tile("Contracted Personnel", Screen.Contracts, add = Screen.NewContract))
+    }
+    val requisitions = buildList {
         if (me.can("funds.request")) add(Tile("Requests for Funds", Screen.Funds, myFunds, Screen.NewFunds))
         if (me.can("requisition.create")) add(Tile("Purchase Requisitions", Screen.Requisitions, add = Screen.NewRequisition))
+    }
+    val support = buildList {
         if (full || me.can("requests.department")) add(Tile("Service Requests & Faults", Screen.Requests, overdueFaults, Screen.NewRequest))
         if (!me.can("ict.manage") && (full || me.can("ict.raise"))) add(Tile("ICT Service Desk", Screen.Tickets, add = Screen.NewTicket))
-        if (me.can("contracts.issue")) add(Tile("Contracted Personnel", Screen.Contracts, add = Screen.NewContract))
-        if (me.can("leave.approve")) add(Tile("Leave Approvals", Screen.Leave))
-        if (me.can("certificates.issue")) add(Tile("Letters & Certificates – Issuance", Screen.Certificates))
+    }
+    val issuance = buildList {
+        if (me.can("certificates.issue")) add(Tile("Letters & Certificates", Screen.Certificates))
         if (me.can("accounts.manage", "growth.manage", "finance.view_all", "receipt.create", "claims.review"))
-            add(Tile("Stands, houses & farms – beneficiaries", Screen.StandRecords))
-        if (me.can("resolutions.update") && !me.can("meetings.view")) add(Tile("Council resolutions for the department", Screen.Resolutions))
+            add(Tile("Property Beneficiaries Register", Screen.StandRecords))
     }
     fun reg(label: String, key: String, cap: String) = Tile(label, Screen.Register(key), add = if (me.can(cap)) (REGISTERS[key]?.newScreen ?: Screen.RegisterForm(key, null)) else null)
     val finance = buildList {
@@ -123,7 +144,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("voucher.prepare", "voucher.check", "voucher.approve", "voucher.authorise", "voucher.pay", "finance.view_all"))
             add(Tile("Payment vouchers", Screen.Vouchers, add = if (me.can("voucher.prepare")) Screen.NewVoucher(null) else null))
         if (me.can("payroll.view", "payroll.manage")) {
-            add(Tile("Payroll", Screen.Payroll)); add(Tile("Salaries", Screen.Salaries)); add(Tile("Salaries owed to staff", Screen.Arrears))
+            add(Tile("Payroll", Screen.Payroll)); add(Tile("Salaries", Screen.Salaries)); add(Tile("Salary Arrears", Screen.Arrears))
             add(Tile("PAYE tax tables", Screen.TaxTables))
         }
         if (me.can("budget.view")) add(Tile("Budget vs actual", Screen.Budget))
@@ -131,7 +152,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("fines.view")) add(Tile("Fines & penalties", Screen.Register("fines"), add = if (me.can("fines.issue")) Screen.NewFine else null))
         if (me.department != "SOCIAL") {
             if (me.can("hunts.view")) add(Tile("CAMPFIRE trophy fees", Screen.Register("trophy_hunts")))
-            if (me.can("permits.monitor")) add(Tile("Permit check-in / check-out", Screen.PermitChecks))
+            if (me.can("permits.monitor")) add(Tile("Permit Checkpoint Register", Screen.PermitChecks))
             if (me.can("permits.view")) add(Tile("Sand, mining & forestry permits", Screen.Register("resource_permits")))
             if (me.can("farms.view")) add(Tile("Farms", Screen.Farms))
         }
@@ -194,7 +215,7 @@ fun CouncilMenu(ctx: Ctx) {
             add(reg("CAMPFIRE – hunting quotas", "hunting_quotas", "hunts.manage"))
             add(reg("CAMPFIRE – trophy hunts", "trophy_hunts", "hunts.manage"))
         }
-        if (me.can("permits.monitor")) add(Tile("Permit check-in / check-out", Screen.PermitChecks))
+        if (me.can("permits.monitor")) add(Tile("Permit Checkpoint Register", Screen.PermitChecks))
         if (me.can("permits.view", "permits.manage")) add(reg("Sand, mining & forestry permits", "resource_permits", "permits.manage"))
         if (me.can("incidents.view") && !communityStaff && me.can("wildlife.manage")) add(Tile("Human-wildlife conflict & fires", Screen.Incidents, add = Screen.NewIncident))
         if (me.can("farms.view", "farms.manage")) { add(Tile("Farms", Screen.Farms)); add(reg("Farmers & plots", "farms", "farms.manage")) }
@@ -223,24 +244,30 @@ fun CouncilMenu(ctx: Ctx) {
     val assets = if (me.can("assets.view")) listOf(Tile(if (me.can("assets.manage") || seesAll) "Assets & infrastructure" else "Department assets", Screen.Assets)) else emptyList()
 
     val byDept = mapOf("FINANCE" to finance, "SOCIAL" to social, "TECH" to tech, "AUDIT" to audit, "GROWTH" to growth)
+    val common = listOf(
+        "Overview" to overview, "Office of the CEO" to office, "Correspondence & Communication" to communication,
+        "Tasks & Staff Matters" to workflow, "Expenditure Requests" to requisitions, "Service Delivery & Support" to support,
+        "Records & Certification" to issuance,
+    )
     val sections = buildList {
+        addAll(common)
         if (seesAll) {
-            add(me.departmentLabel to work)
             listOf("FINANCE" to "Finance", "ADMIN" to "Administration", "SOCIAL" to "Social Services", "TECH" to "Technical Services", "GROWTH" to "Growth Points",
                 "AUDIT" to "Internal Audit")
                 .forEach { (code, label) -> if (code == "ADMIN") addAll(adminUnits) else add(label to (byDept[code] ?: emptyList())) }
             add("Assets" to assets)
         } else {
-            // own department: day-to-day work + its registers in one list
-            add(me.departmentLabel to work + (byDept[me.department] ?: emptyList()) + assets + audit.takeIf { me.department != "AUDIT" }.orEmpty())
+            // the person's own department: its registers
+            add(me.departmentLabel to (byDept[me.department] ?: emptyList()) + assets)
+            if (me.department != "AUDIT") add("Audit & Risk" to audit)
             // Administration units appear for Administration staff, and for officers elsewhere who hold an Administration function (e.g. Procurement, Fleet)
             adminUnits.forEach { (t, tiles) -> if (inAdmin || t.endsWith("Procurement") || t.endsWith("Fleet Management")) add(t to tiles) }
         }
         if (me.can("complaints.view_all", "complaints.manage", "complaints.department") || complaints.isNotEmpty())
-            add("Customer care" to listOf(Tile(if (me.can("complaints.view_all", "complaints.manage", "complaints.department")) "Complaints, compliments & suggestions"
-                else "Complaints given to me", Screen.Complaints, unacked, if (me.can("complaints.manage", "complaints.department", "complaints.view_all")) Screen.NewComplaint else null)))
+            add("Customer Care" to listOf(Tile(if (me.can("complaints.view_all", "complaints.manage", "complaints.department")) "Complaints, Compliments & Suggestions"
+                else "Assigned Complaints", Screen.Complaints, unacked, if (me.can("complaints.manage", "complaints.department", "complaints.view_all")) Screen.NewComplaint else null)))
         if (me.can("fines.issue") && me.department != "FINANCE" && !seesAll)
-            add("By-law enforcement" to listOf(Tile("Fines I have issued", Screen.Register("fines"), add = Screen.NewFine)))
+            add("By-law Enforcement" to listOf(Tile("Fines Issued", Screen.Register("fines"), add = Screen.NewFine)))
         if (me.can("audit.view_trail")) add("Governance" to listOf(Tile("Audit trail", Screen.AuditTrail)))
     }.filter { it.second.isNotEmpty() }.let { secs ->
         val seen = mutableSetOf<Screen>()
@@ -253,7 +280,7 @@ fun CouncilMenu(ctx: Ctx) {
         Field("Filter", find, { find = it })
         val shown = sections.map { (title, tiles) -> title to tiles.filter { find.isBlank() || it.label.contains(find.trim(), ignoreCase = true) } }
             .filter { it.second.isNotEmpty() }
-        if (shown.isEmpty()) Text("Nothing called \"$find\" in your menu.", color = CrdcColors.Muted, fontSize = 13.sp)
+        if (shown.isEmpty()) Text("No menu items match \"$find\".", color = CrdcColors.Muted, fontSize = 13.sp)
         // headings are departments (a department's units are sub-headings); one department open at a time; searching opens every match
         val groupOf = { t: String -> if (t.startsWith("Administration – ") || t == "Assets") "Administration" else t }
         val groups = shown.groupBy { groupOf(it.first) }.toList()
@@ -261,8 +288,8 @@ fun CouncilMenu(ctx: Ctx) {
         groups.forEach { (title, parts) ->
             val accordion = groups.size > 1 && find.isBlank()
             val rows = parts.flatMap { (sub, tiles) ->
-                (if (parts.size > 1) listOf(IndexRow(sub.substringAfter(" – "), onOpen = {}, heading = true)) else emptyList()) +
-                    tiles.map { t -> IndexRow(t.label, t.badge, { ctx.go(t.screen) }, t.add?.let { a -> { ctx.go(a) } }) }
+                (if (parts.size > 1) listOf(IndexRow(menuCase(sub.substringAfter(" – ")), onOpen = {}, heading = true)) else emptyList()) +
+                    tiles.map { t -> IndexRow(menuCase(t.label), t.badge, { ctx.go(t.screen) }, t.add?.let { a -> { ctx.go(a) } }) }
             }
             IndexModule(title, rows, expanded = !accordion || title == openTitle,
                 onToggle = if (accordion) ({ openTitle = if (openTitle == title) null else title }) else null)
@@ -328,8 +355,8 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             // 2. what needs me – each list shows its own count
-            SectionCard("Pending my approval (${approvals.size})") {
-                if (approvals.isEmpty()) Empty("No items pending your action.")
+            SectionCard("Pending Approval (${approvals.size})") {
+                if (approvals.isEmpty()) Empty("No items pending approval.")
                 approvals.take(5).forEach { a -> RowCard(a.ref, "${a.kind} · ${a.text}", null, a.stage, "PENDING") { a.screen?.let(ctx::go) ?: ctx.go(Screen.Approvals) } }
                 if (approvals.size > 5) Text("See all ${approvals.size} ›", color = CrdcColors.Blue, fontSize = 13.sp,
                     modifier = Modifier.padding(8.dp).clickable { ctx.go(Screen.Approvals) })

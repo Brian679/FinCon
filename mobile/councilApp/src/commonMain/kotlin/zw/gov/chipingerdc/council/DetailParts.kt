@@ -150,7 +150,7 @@ fun FundsPartScreen(ctx: Ctx, id: String, part: String) {
                         listOf("approve" to "Approve", "return" to "Return for amendment", "reject" to "Decline")) { a, v ->
                         funds(ctx, r, a, v["comment"] ?: "", "Processing"); ctx.back()
                     }
-                } ?: Empty("No items pending your action.")
+                } ?: Empty("No items pending approval.")
                 "pay" -> if (canPreparePayment(me, r)) ActionPanel("Payment voucher",
                     listOf(FieldSpec("method", "Payment method", "choice", Choices.fundsPayment, r.paymentMethod)), listOf("pay" to "Prepare payment voucher")) { _, v ->
                     ctx.sdk.markPending(Entities.FUNDS_REQUESTS, r.id, "Processing")
@@ -221,7 +221,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
                         }
                         ctx.back()
                     }
-                } ?: Empty("No items pending your action.")
+                } ?: Empty("No items pending approval.")
                 "order" -> IssueOrderPanel(ctx, req)
             }
         }

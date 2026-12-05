@@ -72,6 +72,7 @@ sealed interface Screen {
     data object Leave : Screen
     data object NewLeave : Screen
     data object Notifications : Screen
+    data class NotificationDetail(val id: String) : Screen
     data object SyncCentre : Screen
     data object Charter : Screen
     // department oversight & charter registers
@@ -283,6 +284,7 @@ private fun CouncilScreens(ctx: Ctx) {
         Screen.Leave -> LeaveScreen(ctx)
         Screen.NewLeave -> LeaveFormScreen(ctx)
         Screen.Notifications -> NotificationsScreen(ctx)
+        is Screen.NotificationDetail -> NotificationDetailScreen(ctx, s.id)
         Screen.SyncCentre -> SyncCentreScreen(ctx)
         Screen.Charter -> CharterScreen(ctx)
         is Screen.Department -> DepartmentScreen(ctx, s.dept)

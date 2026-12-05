@@ -200,7 +200,7 @@ fun CashUpsScreen(ctx: Ctx) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (ctx.me.can("cashup.submit")) item {
-                SectionCard("End of day: declare my cash") {
+                SectionCard("End-of-Day Cash Declaration") {
                     ChoicePicker("Currency", Choices.currencies, currency) { currency = it }
                     Field("Cash counted", declared, { declared = it }, number = true)
                     Field("Notes (optional)", notes, { notes = it })

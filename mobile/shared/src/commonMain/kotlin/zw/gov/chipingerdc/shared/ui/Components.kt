@@ -245,7 +245,7 @@ fun RowCard(
                 if (trailing != null) Text(trailing, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Body)
                 if (status != null) StatusChip(status, statusCode ?: status)
             }
-            if (selected) Spacer(Modifier.width(36.dp))   // room for the ⋮ button
+            if (selected) Spacer(Modifier.width(30.dp))   // room for the ⋮ button
         }
     }
 }
@@ -301,9 +301,8 @@ fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
 
 @Composable
 private fun MenuDots(onClick: () -> Unit) {
-    Box(Modifier.width(36.dp).height(36.dp).background(Color.White, RoundedCornerShape(18.dp)).border(1.dp, CrdcColors.Border, RoundedCornerShape(18.dp))
-        .clickable { onClick() }, contentAlignment = Alignment.Center) {
-        Text("⋮", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Body)
+    Box(Modifier.width(32.dp).height(36.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Text("⋮", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Medium)
     }
 }
 
@@ -321,7 +320,7 @@ private fun ActionsMenu(actions: List<ItemAction>, expanded: Boolean, onDismiss:
     }
     asking?.let { a ->
         ConfirmDialog("${a.label} ${a.confirm}?",
-            if (a.danger) "This cannot be undone. It disappears from your lists and the council's records show who deleted it." else "Please confirm.",
+            if (a.danger) "This action cannot be undone." else "Do you want to continue?",
             a.label, onConfirm = { onDone(); a.onClick() }) { asking = null }
     }
 }
@@ -515,12 +514,15 @@ fun Gap(h: Int = 8) = Spacer(Modifier.height(h.dp))
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val danger = confirm.startsWith("Delete") || confirm.startsWith("Remove")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        shape = Radius4,
+        containerColor = Color.White,
+        title = { Text(title, fontSize = 18.sp, color = CrdcColors.Body) },
+        text = { Text(text, fontSize = 14.sp, color = CrdcColors.Muted) },
+        confirmButton = { AdminButton(confirm, { onConfirm(); onDismiss() }, if (danger) CrdcColors.Danger else CrdcColors.Action, true, false, Modifier) },
+        dismissButton = { AdminButton("Cancel", onDismiss, CrdcColors.CloseButton, true, false, Modifier) },
     )
 }
 
@@ -529,7 +531,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onCo
 fun DeleteButton(what: String, label: String = "Delete", modifier: Modifier = Modifier.fillMaxWidth(), onDelete: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     AdminButton(label, { asking = true }, CrdcColors.Danger, true, false, modifier)
-    if (asking) ConfirmDialog("Delete $what?", "This cannot be undone. It disappears from your lists and the council's records show who deleted it.",
+    if (asking) ConfirmDialog("Delete $what?", "This action cannot be undone.",
         "Delete", onDelete) { asking = false }
 }
 
@@ -663,7 +665,7 @@ fun parseGps(text: String): Pair<Double, Double>? {
 /** Opens the place in Google Maps (the Google Maps app on a phone, the browser elsewhere). */
 fun googleMapsLink(gps: String): String? = parseGps(gps)?.let { (lat, lng) -> "https://www.google.com/maps/search/?api=1&query=$lat,$lng" }
 
-/** A GPS position field: typed, or taken from the device ("Use my current location"), with a link to Google Maps. */
+/** A GPS position field: typed, or taken from the device ("Use current location"), with a link to Google Maps. */
 @Composable
 fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
     var note by remember { mutableStateOf<String?>(null) }
@@ -678,7 +680,7 @@ fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
     }
     Field(label, value, onChange)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton(if (busy) "Finding your position…" else "Use my current location", { busy = true; note = null; locate() }, Modifier.weight(1f))
+        SecondaryButton(if (busy) "Finding your position…" else "Use current location", { busy = true; note = null; locate() }, Modifier.weight(1f))
         googleMapsLink(value)?.let { link -> SecondaryButton("View on Google Maps", { uri.openUri(link) }, Modifier.weight(1f)) }
     }
     note?.let { Text(it, fontSize = 12.sp, color = CrdcColors.Muted) }

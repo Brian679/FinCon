@@ -285,7 +285,7 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                     Unit
                 }
                 val actions = buildList {
-                    if (canDone) add(zw.gov.chipingerdc.shared.ui.ItemAction("Done – called back") { done() })
+                    if (canDone) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as Called Back") { done() })
                     if (m.callerPhone.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("Call ${m.callerPhone}") { uri.openUri("tel:" + m.callerPhone.filter { it.isDigit() || it == '+' }) })
                     if (m.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("message from ${m.callerName}") {
                         ctx.sdk.deleteRecord(Entities.PHONE_MESSAGES, m.id, "Delete phone message ${m.callerName}")
@@ -294,14 +294,14 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                 zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ ->
                     SectionCard(m.callerName + (if (m.callerPhone.isNotBlank()) " – ${m.callerPhone}" else "")) {
                         Text(m.message, fontSize = 14.sp)
-                        if (m.callBack) Text("Please call back", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        if (m.callBack) Text("Call-back requested", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text("For ${m.forUserName?.takeIf { it.isNotBlank() } ?: m.forDepartmentLabel} · taken by ${m.takenByName ?: ""} · ${prettyDate(m.createdAt)}",
                             fontSize = 12.sp, color = CrdcColors.Muted)
                         Row { StatusChip(m.statusLabel.ifBlank { "New" }, m.status) }
-                        if (m.status == "NEW" && dueWithin(m.createdAt, -2)) StatusChip("Over 24 hours", "URGENT")
+                        if (m.status == "NEW" && dueWithin(m.createdAt, -2)) StatusChip("Overdue – over 24 hours", "URGENT")
                         if (m.doneNote.isNotBlank()) KeyValue("Note", m.doneNote)
                         m.localNote?.let { InfoBox(it) }
-                        if (canDone) SecondaryButton("Done – called back", done)
+                        if (canDone) SecondaryButton("Mark as Called Back", done)
                     }
                 }
             }
@@ -326,7 +326,7 @@ fun NewPhoneMessageScreen(ctx: Ctx) {
             if (forUser.isBlank()) ChoicePicker("Or for the department", listOf("" to "—") + Choices.departments, forDept) { forDept = it }
             Field("Message", message, { message = it }, singleLine = false, minLines = 3)
             Row(Modifier.fillMaxWidth().clickable { callBack = !callBack }.padding(vertical = 4.dp)) {
-                Text("Please call back", Modifier.weight(1f), fontSize = 15.sp)
+                Text("Call-back requested", Modifier.weight(1f), fontSize = 15.sp)
                 androidx.compose.material3.Switch(checked = callBack, onCheckedChange = { callBack = it })
             }
             PrimaryButton("Pass on", enabled = caller.isNotBlank() && message.isNotBlank() && (forUser.isNotBlank() || forDept.isNotBlank()), onClick = {

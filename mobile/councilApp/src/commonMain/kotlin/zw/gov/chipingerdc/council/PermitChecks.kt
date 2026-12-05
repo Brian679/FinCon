@@ -60,7 +60,7 @@ fun PermitChecksScreen(ctx: Ctx) {
         return JsonObject(p + ("extractions" to JsonArray(visits)))
     }
 
-    AppScreen("Permit check-in / check-out", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Permit Checkpoint Register", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item {
                 SectionCard("Verify a permit") {

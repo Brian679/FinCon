@@ -115,8 +115,8 @@ fun MyProfileScreen(ctx: Ctx) {
             }
             SectionCard("My payslips") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Kpi("Paid to me $year", moneyTotals(mySlips.filter { it.year == year }, { it.currency }) { d(it.amountPaid) }, null, CrdcColors.Success, Modifier.weight(1f))
-                    Kpi("Still owed to me", moneyTotals(mySlips, { it.currency }) { d(it.balance) }, null, if (owed > 0) CrdcColors.Danger else CrdcColors.Green, Modifier.weight(1f))
+                    Kpi("Paid in $year", moneyTotals(mySlips.filter { it.year == year }, { it.currency }) { d(it.amountPaid) }, null, CrdcColors.Success, Modifier.weight(1f))
+                    Kpi("Outstanding balance", moneyTotals(mySlips, { it.currency }) { d(it.balance) }, null, if (owed > 0) CrdcColors.Danger else CrdcColors.Green, Modifier.weight(1f))
                 }
                 if (mySlips.isEmpty()) Empty("No payslips.")
                 mySlips.take(12).forEach { s ->
@@ -350,7 +350,7 @@ fun ArrearsScreen(ctx: Ctx) {
     val slips by ctx.sdk.observe(Entities.PAYSLIPS, Payslip.serializer()).collectAsState(initial = emptyList())
     val rows = slips.filter { it.status in listOf("APPROVED", "PART") }.groupBy { it.employeeId }
         .map { (_, l) -> Triple(l.first().employeeName, l.size, l) }.sortedByDescending { r -> r.third.sumOf { d(it.balance) } }
-    AppScreen("Salaries owed to staff", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Salary Arrears", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             item { Kpi("Total owed", moneyTotals(rows.flatMap { it.third }, { it.currency }) { d(it.balance) }, "${rows.size} people", CrdcColors.Danger, Modifier.fillMaxWidth()) }

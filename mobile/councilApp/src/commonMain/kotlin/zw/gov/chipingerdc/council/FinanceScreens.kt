@@ -364,9 +364,9 @@ private fun inspect(ctx: Ctx, lic: Licence, passed: Boolean, notes: String) {
 fun ApprovalsScreen(ctx: Ctx) {
     val approvals = rememberApprovals(ctx)
     var leaveOpen by remember { mutableStateOf<String?>(null) }
-    AppScreen("Pending my action", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Pending Action", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            if (approvals.isEmpty()) item { Empty("No items pending your action.") }
+            if (approvals.isEmpty()) item { Empty("No items pending approval.") }
             items(approvals, key = { it.kind + it.ref + it.text }) { a ->
                 if (a.leave != null && leaveOpen == a.leave.id) {
                     DecisionPanel("Leave: ${a.leave.employeeName} – ${a.text}") { ok, comment ->
@@ -417,7 +417,7 @@ fun VoucherDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Total", "${pv.currency} ${money(pv.amount)}")
             }
             voucherStage(ctx.me, pv)?.let { stage ->
-                DecisionPanel("Your decision: $stage") { ok, comment ->
+                DecisionPanel("Decision: $stage") { ok, comment ->
                     ctx.sdk.markPending(Entities.VOUCHERS, pv.id, "Processing")
                     ctx.sdk.enqueue("voucher.decide", "Voucher ${pv.number}: ${if (ok) "approve" else "reject"}", Entities.VOUCHERS, pv.id) {
                         put("voucher", pv.id); put("approve", ok); put("comment", comment)

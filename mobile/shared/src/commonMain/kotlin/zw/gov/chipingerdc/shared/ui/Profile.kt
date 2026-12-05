@@ -106,7 +106,7 @@ fun ChangePasswordScreen(sdk: CouncilSdk, onBack: () -> Unit) {
             Field("New password confirmation", new2, { new2 = it }, password = true,
                 error = if (new2.isNotEmpty() && new1 != new2) "The two passwords do not match." else null)
             Text("At least 8 characters; not too similar to your name; not a common password; not entirely numeric.", fontSize = 12.sp, color = CrdcColors.Muted)
-            PrimaryButton("Change my password", busy = busy, enabled = old.isNotBlank() && new1.length >= 8 && new1 == new2, onClick = {
+            PrimaryButton("Change Password", busy = busy, enabled = old.isNotBlank() && new1.length >= 8 && new1 == new2, onClick = {
                 busy = true
                 scope.launch {
                     msg = runCatching { sdk.changePassword(old, new1) }.fold(

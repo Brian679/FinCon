@@ -96,7 +96,7 @@ fun FundsScreen(ctx: Ctx) {
     val waiting = all.filter { fundsStage(me, it) != null || canPreparePayment(me, it) }
     val tabs = buildList {
         add("mine" to "Mine")
-        if (me.isHead || me.can("funds.admin_approve", "funds.treasurer_approve", "funds.ceo_approve", "voucher.prepare")) add("waiting" to "For me (${waiting.size})")
+        if (me.isHead || me.can("funds.admin_approve", "funds.treasurer_approve", "funds.ceo_approve", "voucher.prepare")) add("waiting" to "Assigned to Me (${waiting.size})")
         if (me.isHead) add("dept" to "Department")
         if (me.can("funds.view_all", "funds.admin_approve")) add("all" to "All")
     }
@@ -219,7 +219,7 @@ fun NewFundsScreen(ctx: Ctx) {
             if (payment) {
                 ChoicePicker("Payment method", Choices.fundsPayment, method) { method = it }
                 Field("Bank / mobile money details", details, { details = it })
-                Field("Pay to (blank = me)", payee, { payee = it })
+                Field("Payee (leave blank for self)", payee, { payee = it })
             }
             val needsQuote = type in PURCHASE_TYPES
             PendingFiles(files, if (needsQuote) "Quotation / supporting documents (required)" else "Supporting documents")
@@ -320,7 +320,7 @@ fun MemoDetailScreen(ctx: Ctx, id: String) {
             }
             val officers = staff.filter { it.department == m.toDepartment && it.isActive && it.userId != me.id }
             if (me.isHead && me.department == m.toDepartment && m.taskReference.isNullOrBlank() && officers.isNotEmpty()) {
-                ActionPanel("Assign as a task to my officer", listOf(FieldSpec("who", "Officer", "choice", officers.map { it.userId.toString() to "${it.fullName} – ${it.roleLabel}" }),
+                ActionPanel("Assign as Task to Officer", listOf(FieldSpec("who", "Officer", "choice", officers.map { it.userId.toString() to "${it.fullName} – ${it.roleLabel}" }),
                     FieldSpec("due", "Due date (YYYY-MM-DD)")), listOf("task" to "Create task")) { _, v ->
                     ctx.sdk.markPending(Entities.MEMOS, m.id, "Processing")
                     ctx.sdk.enqueue("memo.reply", "${m.reference}: assign", Entities.MEMOS, m.id) {
