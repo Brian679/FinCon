@@ -41,7 +41,7 @@ fun CertificatesToIssueScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No requests.") }
             items(list.sortedWith(compareBy({ if (it.status == "PROCESSING") 0 else 1 }, { it.createdAt })), key = { it.id }) { c ->
                 RowCard("${c.kindLabel} – ${c.applicantName}", "${c.reference} · ${c.propertyLabel.ifBlank { c.address }}\n${c.purpose}".trim(),
-                    c.number.ifBlank { null }, c.statusLabel, c.status) { ctx.go(Screen.CertificateDetail(c.id)) }
+                    c.number.ifBlank { null }, c.statusLabel, c.status, actions = rowActions(ctx, Screen.CertificateDetail(c.id))) { ctx.go(Screen.CertificateDetail(c.id)) }
             }
         }
     }

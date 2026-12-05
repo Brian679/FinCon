@@ -115,9 +115,7 @@ fun FundsScreen(ctx: Ctx) {
             if (shown.isEmpty()) item { Empty("No requests.") }
             items(shown.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.title, "${r.reference} · ${r.requestedByName}\n${r.statusLabel}",
-                    "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) {
-                    ctx.go(Screen.FundsDetail(r.id))
-                }
+                    "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote, actions = rowActions(ctx, Screen.FundsDetail(r.id))) { ctx.go(Screen.FundsDetail(r.id)) }
             }
         }
     }
@@ -279,7 +277,7 @@ fun MemosScreen(ctx: Ctx) {
             if (shown.isEmpty()) item { Empty("No memos.") }
             items(shown.matching(listQuery), key = { it.id }) { m ->
                 val who = if (tab == "in") "From ${m.senderName} (${m.fromDepartmentLabel})" else "To ${m.toUserName?.takeIf { it.isNotBlank() } ?: "Head of"} ${m.toDepartmentLabel}"
-                RowCard(m.subject, "${m.reference} · ${m.kindLabel} · $who", null, m.statusLabel, m.status, m.localNote) { ctx.go(Screen.MemoDetail(m.id)) }
+                RowCard(m.subject, "${m.reference} · ${m.kindLabel} · $who", null, m.statusLabel, m.status, m.localNote, actions = rowActions(ctx, Screen.MemoDetail(m.id))) { ctx.go(Screen.MemoDetail(m.id)) }
             }
         }
     }

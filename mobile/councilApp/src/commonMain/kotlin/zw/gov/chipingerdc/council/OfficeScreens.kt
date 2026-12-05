@@ -246,7 +246,7 @@ fun OrdersScreen(ctx: Ctx) {
             if (ready.isNotEmpty() && ctx.me.can("procurement.order")) {
                 item { Text("  Approved requisitions waiting for an order", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
                 items(ready.matching(listQuery), key = { "r" + it.id }) { r ->
-                    RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel}", "USD ${money(r.total)}", "Issue order", "APPROVED") { ctx.go(Screen.RequisitionDetail(r.id)) }
+                    RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel}", "USD ${money(r.total)}", "Issue order", "APPROVED", actions = rowActions(ctx, Screen.RequisitionDetail(r.id))) { ctx.go(Screen.RequisitionDetail(r.id)) }
                 }
             }
             item { Text("  Orders", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
@@ -318,9 +318,7 @@ fun CorrespondenceScreen(ctx: Ctx) {
             items(list.matching(listQuery), key = { it.id }) { c ->
                 val late = c.status in listOf("RECEIVED", "ASSIGNED") && zw.gov.chipingerdc.shared.ui.isPast(c.responseDue)
                 RowCard(c.subject, "${c.reference} · from ${c.sender} · ${c.departmentLabel}" + (c.assignedToName?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") +
-                    "\nReply due ${prettyDate(c.responseDue)}" + if (late) " – LATE" else "", null, c.statusLabel, if (late) "URGENT" else c.status, c.localNote) {
-                    ctx.go(Screen.CorrespondenceDetail(c.id))
-                }
+                    "\nReply due ${prettyDate(c.responseDue)}" + if (late) " – LATE" else "", null, c.statusLabel, if (late) "URGENT" else c.status, c.localNote, actions = rowActions(ctx, Screen.CorrespondenceDetail(c.id))) { ctx.go(Screen.CorrespondenceDetail(c.id)) }
             }
         }
     }

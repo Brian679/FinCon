@@ -57,7 +57,7 @@ fun TasksScreen(ctx: Ctx) {
             items(shown.matching(listQuery), key = { it.id }) { t ->
                 val overdue = t.dueDate != null && t.status in listOf("OPEN", "IN_PROGRESS") && isPast(t.dueDate + "T23:59:59Z")
                 RowCard(t.title, "${t.reference} · ${t.kindLabel} · from ${t.assignedByName}\nDue ${prettyDate(t.dueDate)}${if (overdue) " – OVERDUE" else ""}",
-                    "${t.progress}%", t.statusLabel, if (overdue) "URGENT" else t.status, t.localNote) { ctx.go(Screen.TaskDetail(t.id)) }
+                    "${t.progress}%", t.statusLabel, if (overdue) "URGENT" else t.status, t.localNote, actions = rowActions(ctx, Screen.TaskDetail(t.id))) { ctx.go(Screen.TaskDetail(t.id)) }
             }
         }
     }
@@ -130,7 +130,7 @@ fun ComplaintsScreen(ctx: Ctx) {
                 val breached = c.acknowledgedAt == null && isPast(c.acknowledgeDue)
                 RowCard(c.subject, "${c.reference} · ${c.kindLabel} · ${c.departmentLabel}\n${c.name} · ${prettyDate(c.createdAt)}" +
                     if (breached) "\n48-hour acknowledgement standard breached" else "",
-                    null, c.statusLabel, if (breached) "URGENT" else c.status, c.localNote) { ctx.go(Screen.ComplaintDetail(c.id)) }
+                    null, c.statusLabel, if (breached) "URGENT" else c.status, c.localNote, actions = rowActions(ctx, Screen.ComplaintDetail(c.id))) { ctx.go(Screen.ComplaintDetail(c.id)) }
             }
         }
     }
@@ -226,7 +226,7 @@ fun RequestsScreen(ctx: Ctx) {
             items(list, key = { it.id }) { s ->
                 val overdue = isPast(s.dueAt) && s.status !in listOf("RESOLVED", "CLOSED", "REJECTED")
                 RowCard(s.categoryLabel, "${s.reference} · ${s.location} · Ward ${s.ward ?: "-"}\nDue ${prettyDate(s.dueAt)}${if (overdue) " – OVERDUE" else ""}",
-                    s.priorityLabel, s.statusLabel, if (overdue) "URGENT" else s.status, s.localNote) { ctx.go(Screen.RequestDetail(s.id)) }
+                    s.priorityLabel, s.statusLabel, if (overdue) "URGENT" else s.status, s.localNote, actions = rowActions(ctx, Screen.RequestDetail(s.id))) { ctx.go(Screen.RequestDetail(s.id)) }
             }
         }
     }

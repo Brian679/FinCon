@@ -317,7 +317,7 @@ fun HomeScreen(ctx: Ctx) {
             if (mail.isNotEmpty()) SectionCard("Incoming Correspondence (${mail.size})") {
                 mail.take(5).forEach { c ->
                     RowCard(c.subject, "${c.reference} · from ${c.sender}" + (if (c.receivedByName.isNotBlank()) " · received by ${c.receivedByName}" else ""),
-                        null, c.statusLabel, c.status, c.localNote) { ctx.go(Screen.CorrespondenceDetail(c.id)) }
+                        null, c.statusLabel, c.status, c.localNote, actions = rowActions(ctx, Screen.CorrespondenceDetail(c.id))) { ctx.go(Screen.CorrespondenceDetail(c.id)) }
                 }
                 if (mail.size > 5) Text("See all ${mail.size} ›", color = CrdcColors.Blue, fontSize = 13.sp, modifier = Modifier.padding(8.dp).clickable { ctx.go(Screen.InTray) })
             }
@@ -336,10 +336,10 @@ fun HomeScreen(ctx: Ctx) {
             }
             SectionCard("My tasks (${myTasks.size})") {
                 if (myTasks.isEmpty()) Empty("No open tasks.")
-                myTasks.take(4).forEach { t -> RowCard(t.title, "${t.reference} · due ${prettyDate(t.dueDate)} · from ${t.assignedByName}", null, t.statusLabel, t.status) { ctx.go(Screen.TaskDetail(t.id)) } }
+                myTasks.take(4).forEach { t -> RowCard(t.title, "${t.reference} · due ${prettyDate(t.dueDate)} · from ${t.assignedByName}", null, t.statusLabel, t.status, actions = rowActions(ctx, Screen.TaskDetail(t.id))) { ctx.go(Screen.TaskDetail(t.id)) } }
             }
             if (myFunds.isNotEmpty()) SectionCard("My requests for funds & purchases (${myFunds.size})") {
-                myFunds.forEach { r -> RowCard(r.title, r.statusLabel, "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote) { ctx.go(Screen.FundsDetail(r.id)) } }
+                myFunds.forEach { r -> RowCard(r.title, r.statusLabel, "${r.currency} ${money(r.total)}", fundsShortStatus(r.status), r.status, r.localNote, actions = rowActions(ctx, Screen.FundsDetail(r.id))) { ctx.go(Screen.FundsDetail(r.id)) } }
             }
         }
     }

@@ -222,7 +222,7 @@ fun AccountsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No accounts found.") }
             items(list, key = { it.id }) { a ->
                 RowCard(a.name, "${a.accountNumber} · ${a.accountTypeLabel} · Ward ${a.ward ?: "-"} · ${a.phone}", "USD ${money(a.balance)}",
-                    a.statusLabel, a.status) { ctx.go(Screen.AccountDetail(a.id)) }
+                    a.statusLabel, a.status, actions = rowActions(ctx, Screen.AccountDetail(a.id))) { ctx.go(Screen.AccountDetail(a.id)) }
             }
         }
     }
@@ -252,7 +252,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
                 props.filter { it.account == acc.id }.forEach {
                     RowCard(if (it.hectares != null) "Farm ${it.standNumber}" else "Stand ${it.standNumber}",
                         if (it.hectares != null) "${it.location} · ${it.hectares} ha" else "${it.location} · ${it.landUseLabel} · USD ${money(it.monthlyRates)}/month",
-                        null, null, null) { ctx.go(Screen.StandRecord(it.id)) }
+                        null, null, null, actions = rowActions(ctx, Screen.StandRecord(it.id))) { ctx.go(Screen.StandRecord(it.id)) }
                 }
             }
             SectionCard("Unpaid / recent bills") {
@@ -284,9 +284,7 @@ fun LicencesScreen(ctx: Ctx) {
         ListScreen {
             if (list.isEmpty()) item { Empty("No licences.") }
             items(list, key = { it.id }) { l ->
-                RowCard(l.businessName, "${l.number} · ${l.licenceTypeLabel}\n${l.premises}", "USD ${money(l.fee)}", l.statusLabel, l.status, l.localNote) {
-                    ctx.go(Screen.LicenceDetail(l.id))
-                }
+                RowCard(l.businessName, "${l.number} · ${l.licenceTypeLabel}\n${l.premises}", "USD ${money(l.fee)}", l.statusLabel, l.status, l.localNote, actions = rowActions(ctx, Screen.LicenceDetail(l.id))) { ctx.go(Screen.LicenceDetail(l.id)) }
             }
         }
     }

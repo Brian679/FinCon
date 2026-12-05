@@ -143,9 +143,9 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
             }
             SectionCard("Pending approval – Head of Department") {
                 if (waitingReqs.isEmpty() && waitingLeave.isEmpty() && toVerify.isEmpty()) Text("Nothing waiting.", color = CrdcColors.Muted)
-                waitingReqs.forEach { r -> RowCard("Requisition ${r.number}", "${r.requestedByName} · ${r.purpose}", "USD ${money(r.total)}") { ctx.go(Screen.RequisitionDetail(r.id)) } }
+                waitingReqs.forEach { r -> RowCard("Requisition ${r.number}", "${r.requestedByName} · ${r.purpose}", "USD ${money(r.total)}", actions = rowActions(ctx, Screen.RequisitionDetail(r.id))) { ctx.go(Screen.RequisitionDetail(r.id)) } }
                 waitingLeave.forEach { l -> RowCard("Leave: ${l.employeeName}", "${l.leaveTypeLabel} ${prettyDate(l.startDate)} – ${prettyDate(l.endDate)}", null, "Approve", "PENDING") { ctx.go(Screen.Approvals) } }
-                toVerify.forEach { a -> RowCard("Activity report: ${a.title}", "${a.officerName} · ${a.participants} participants") { ctx.go(Screen.ActivityDetail(a.id)) } }
+                toVerify.forEach { a -> RowCard("Activity report: ${a.title}", "${a.officerName} · ${a.participants} participants", actions = rowActions(ctx, Screen.ActivityDetail(a.id))) { ctx.go(Screen.ActivityDetail(a.id)) } }
             }
             SectionCard("Staff (${deptStaff.size})") {
                 deptStaff.forEach { s ->
@@ -219,7 +219,7 @@ fun RequisitionsScreen(ctx: Ctx) {
             items(list.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}" +
                     "\n${r.statusLabel}", "USD ${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
-                    r.localNote) { ctx.go(Screen.RequisitionDetail(r.id)) }
+                    r.localNote, actions = rowActions(ctx, Screen.RequisitionDetail(r.id))) { ctx.go(Screen.RequisitionDetail(r.id)) }
             }
         }
     }

@@ -100,7 +100,7 @@ fun IncidentsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No incidents.") }
             items(list.matching(listQuery), key = { it.id }) { i ->
                 RowCard(i.title, "${i.reference} · ${i.incidentTypeLabel} · ${i.location}, ward ${i.ward ?: "-"}\n${prettyDate(i.occurredAt)} · ${i.householdsAffected} households",
-                    null, i.statusLabel, if (i.status == "CLOSED") "CLOSED" else "URGENT", i.localNote) { ctx.go(Screen.IncidentDetail(i.id)) }
+                    null, i.statusLabel, if (i.status == "CLOSED") "CLOSED" else "URGENT", i.localNote, actions = rowActions(ctx, Screen.IncidentDetail(i.id))) { ctx.go(Screen.IncidentDetail(i.id)) }
             }
         }
     }
@@ -187,7 +187,7 @@ fun ActivitiesScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No activities.") }
             items(list.sortedByDescending { it.date }.matching(listQuery), key = { it.id }) { a ->
                 RowCard(a.title, "${a.reference} · ${a.activityTypeLabel}\n${prettyDate(a.date)} · ward ${a.ward ?: "-"} · ${a.participants} people · ${a.officerName}",
-                    null, a.statusLabel, a.status, a.localNote) { ctx.go(Screen.ActivityDetail(a.id)) }
+                    null, a.statusLabel, a.status, a.localNote, actions = rowActions(ctx, Screen.ActivityDetail(a.id))) { ctx.go(Screen.ActivityDetail(a.id)) }
             }
         }
     }
@@ -299,7 +299,7 @@ fun PlansScreen(ctx: Ctx) {
             items(list.matching(listQuery), key = { it.id }) { p ->
                 val late = isPast(p.dueAt) && p.status in listOf("SUBMITTED", "REVIEW", "RECOMMEND")
                 RowCard("${p.applicantName} – stand ${p.standNumber}", "${p.reference} · ${p.developmentTypeLabel} · ${p.location}\nDecision due ${prettyDate(p.dueAt)}" +
-                    if (late) " – PAST CHARTER DEADLINE" else "", null, p.statusLabel, if (late) "URGENT" else p.status, p.localNote) { ctx.go(Screen.PlanDetail(p.id)) }
+                    if (late) " – PAST CHARTER DEADLINE" else "", null, p.statusLabel, if (late) "URGENT" else p.status, p.localNote, actions = rowActions(ctx, Screen.PlanDetail(p.id))) { ctx.go(Screen.PlanDetail(p.id)) }
             }
         }
     }
@@ -355,7 +355,7 @@ fun AssetsScreen(ctx: Ctx) {
             if (shown.isEmpty()) item { Empty("No assets.") }
             items(shown.matching(listQuery), key = { it.id }) { a ->
                 RowCard(a.name, "${a.assetNumber} · ${a.categoryLabel} · ${a.location} · ${a.departmentLabel}", null, a.conditionLabel,
-                    when (a.condition) { "BROKEN" -> "URGENT"; "POOR" -> "PENDING"; else -> "VALID" }, a.localNote) { ctx.go(Screen.AssetDetail(a.id)) }
+                    when (a.condition) { "BROKEN" -> "URGENT"; "POOR" -> "PENDING"; else -> "VALID" }, a.localNote, actions = rowActions(ctx, Screen.AssetDetail(a.id))) { ctx.go(Screen.AssetDetail(a.id)) }
             }
         }
     }
@@ -448,7 +448,7 @@ fun MeetingsScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No meetings.") }
             items(list.sortedByDescending { it.date }.matching(listQuery), key = { it.id }) { m ->
-                RowCard(m.title, "${m.reference} · ${m.meetingTypeLabel}\n${prettyDate(m.date)} · ${m.venue}", null, m.statusLabel, m.status) { ctx.go(Screen.MeetingDetail(m.id)) }
+                RowCard(m.title, "${m.reference} · ${m.meetingTypeLabel}\n${prettyDate(m.date)} · ${m.venue}", null, m.statusLabel, m.status, actions = rowActions(ctx, Screen.MeetingDetail(m.id))) { ctx.go(Screen.MeetingDetail(m.id)) }
             }
         }
     }
@@ -467,7 +467,7 @@ fun MeetingDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Agenda", mt.agenda); KeyValue("Minutes", mt.minutes)
             }
             SectionCard("Resolutions") {
-                res.filter { it.meeting == mt.id }.forEach { r -> RowCard(r.number, r.text, null, r.statusLabel, r.status) { ctx.go(Screen.ResolutionDetail(r.id)) } }
+                res.filter { it.meeting == mt.id }.forEach { r -> RowCard(r.number, r.text, null, r.statusLabel, r.status, actions = rowActions(ctx, Screen.ResolutionDetail(r.id))) { ctx.go(Screen.ResolutionDetail(r.id)) } }
             }
         }
     }
@@ -484,7 +484,7 @@ fun ResolutionsScreen(ctx: Ctx) {
             items(list.matching(listQuery), key = { it.id }) { r ->
                 val late = r.dueDate != null && r.status !in listOf("DONE", "RESCINDED") && isPast(r.dueDate + "T23:59:59Z")
                 RowCard(r.text.take(80), "${r.number} · ${r.departmentLabel} · ${r.responsibleName}\nDue ${prettyDate(r.dueDate)}${if (late) " – OVERDUE" else ""}",
-                    null, r.statusLabel, if (late) "URGENT" else r.status, r.localNote) { ctx.go(Screen.ResolutionDetail(r.id)) }
+                    null, r.statusLabel, if (late) "URGENT" else r.status, r.localNote, actions = rowActions(ctx, Screen.ResolutionDetail(r.id))) { ctx.go(Screen.ResolutionDetail(r.id)) }
             }
         }
     }
@@ -525,9 +525,7 @@ fun TicketsScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No tickets.") }
             items(list.matching(listQuery), key = { it.id }) { t ->
-                RowCard(t.subject, "${t.reference} · ${t.categoryLabel} · ${t.raisedByName}", t.priorityLabel, t.statusLabel, t.status, t.localNote) {
-                    ctx.go(Screen.TicketDetail(t.id))
-                }
+                RowCard(t.subject, "${t.reference} · ${t.categoryLabel} · ${t.raisedByName}", t.priorityLabel, t.statusLabel, t.status, t.localNote, actions = rowActions(ctx, Screen.TicketDetail(t.id))) { ctx.go(Screen.TicketDetail(t.id)) }
             }
         }
     }

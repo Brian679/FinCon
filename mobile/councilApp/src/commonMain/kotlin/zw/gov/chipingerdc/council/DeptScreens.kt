@@ -55,7 +55,7 @@ fun ProjectsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No projects.") }
             items(list.matching(listQuery), key = { it.id }) { p ->
                 RowCard(p.name, "${p.code} · ${p.categoryLabel} · Ward ${p.ward ?: "-"}\nBudget USD ${money(p.budget)} · ${p.funder.ifBlank { "Council" }}",
-                    "${p.progress}%", p.statusLabel, p.status) { ctx.go(Screen.ProjectDetail(p.id)) }
+                    "${p.progress}%", p.statusLabel, p.status, actions = rowActions(ctx, Screen.ProjectDetail(p.id))) { ctx.go(Screen.ProjectDetail(p.id)) }
             }
         }
     }
@@ -72,7 +72,7 @@ fun StandsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No applications.") }
             items(list, key = { it.id }) { s ->
                 RowCard(s.applicantName, "${s.reference} · ${s.standTypeLabel} · ${s.preferredLocation}" +
-                    if (s.allocatedStand.isNotBlank()) "\nAllocated: ${s.allocatedStand}" else "", null, s.statusLabel, s.status) { ctx.go(Screen.StandDetail(s.id)) }
+                    if (s.allocatedStand.isNotBlank()) "\nAllocated: ${s.allocatedStand}" else "", null, s.statusLabel, s.status, actions = rowActions(ctx, Screen.StandDetail(s.id))) { ctx.go(Screen.StandDetail(s.id)) }
             }
         }
     }
@@ -121,7 +121,7 @@ fun FindingsScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No findings.") }
             items(list.matching(listQuery), key = { it.id }) { f ->
                 RowCard(f.title, "${f.reference} · ${f.auditTypeLabel} · ${f.departmentLabel}\nRisk: ${f.riskRatingLabel}", null, f.statusLabel,
-                    if (f.riskRating in listOf("HIGH", "CRITICAL")) "URGENT" else f.status) { ctx.go(Screen.FindingDetail(f.id)) }
+                    if (f.riskRating in listOf("HIGH", "CRITICAL")) "URGENT" else f.status, actions = rowActions(ctx, Screen.FindingDetail(f.id))) { ctx.go(Screen.FindingDetail(f.id)) }
             }
         }
     }
@@ -139,7 +139,7 @@ fun LeaveScreen(ctx: Ctx) {
             items(list.matching(listQuery), key = { it.id }) { l ->
                 RowCard(l.employeeName.ifBlank { ctx.me.fullName }, "${l.leaveTypeLabel} · ${prettyDate(l.startDate)} – ${prettyDate(l.endDate)} · ${l.days} day(s)" +
                     (if (l.status == "PENDING" && l.stageLabel.isNotBlank()) "\nPending approval – ${l.stageLabel}" else "\n${l.decisionComment}"), null,
-                    l.statusLabel.ifBlank { l.status }, l.status, l.localNote) { ctx.go(Screen.LeaveDetail(l.id)) }
+                    l.statusLabel.ifBlank { l.status }, l.status, l.localNote, actions = rowActions(ctx, Screen.LeaveDetail(l.id))) { ctx.go(Screen.LeaveDetail(l.id)) }
             }
         }
     }
@@ -184,16 +184,18 @@ fun NotificationsScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { n ->
-                androidx.compose.foundation.layout.Column {
-                    RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING") {
-                        if (!n.isRead) {
-                            ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "Processing", mapOf())
-                            ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
-                        }
-                    }
-                    zw.gov.chipingerdc.shared.ui.DeleteButton("this notification", "Delete", androidx.compose.ui.Modifier) {
+                val markRead = {
+                    ctx.sdk.markPending(Entities.NOTIFICATIONS, n.id, "Processing", mapOf())
+                    ctx.sdk.enqueue("notification.read", "Read notification", Entities.NOTIFICATIONS, n.id) { put("notification", n.id) }
+                }
+                val actions = buildList {
+                    if (!n.isRead) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as read") { markRead() })
+                    add(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
                         ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification")
-                    }
+                    })
+                }
+                RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING", actions = actions) {
+                    if (!n.isRead) markRead()
                 }
             }
         }

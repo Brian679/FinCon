@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -216,7 +217,7 @@ fun Caption(title: String, color: Color = CrdcColors.Green) {
         modifier = Modifier.fillMaxWidth().background(color).padding(horizontal = 8.dp, vertical = 8.dp))
 }
 
-/** One row of a Django admin results table. */
+/** One row of a Django admin results table. Long-press it to get its [actions] (edit, delete, …) in a ⋮ menu. */
 @Composable
 fun RowCard(
     title: String,
@@ -225,23 +226,103 @@ fun RowCard(
     status: String? = null,
     statusCode: String? = null,
     note: String? = null,
+    actions: List<ItemAction> = emptyList(),
     onClick: (() -> Unit)? = null,
 ) {
-    Row(
-        Modifier.fillMaxWidth().background(Color.White).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .bottomRule().padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (onClick != null) CrdcColors.Blue else CrdcColors.Body, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 12.sp, color = CrdcColors.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                lineHeight = 16.sp)
-            if (!note.isNullOrBlank()) Text(note, fontSize = 12.sp, color = CrdcColors.Warning)
+    LongPressItem(actions, onClick) { selected ->
+        Row(
+            Modifier.fillMaxWidth().background(if (selected) CrdcColors.Selected else Color.White)
+                .bottomRule().padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = if (onClick != null) CrdcColors.Blue else CrdcColors.Body, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 12.sp, color = CrdcColors.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    lineHeight = 16.sp)
+                if (!note.isNullOrBlank()) Text(note, fontSize = 12.sp, color = CrdcColors.Warning)
+            }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                if (trailing != null) Text(trailing, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Body)
+                if (status != null) StatusChip(status, statusCode ?: status)
+            }
+            if (selected) Spacer(Modifier.width(36.dp))   // room for the ⋮ button
         }
-        Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
-            if (trailing != null) Text(trailing, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Body)
-            if (status != null) StatusChip(status, statusCode ?: status)
+    }
+}
+
+/** Something a user can do to an item, offered in its long-press (⋮) menu. [confirm] names the item and asks first. */
+data class ItemAction(val label: String, val danger: Boolean = false, val confirm: String? = null, val onClick: () -> Unit)
+
+/** "Delete" for a long-press menu: asks "Delete [what]?" before [onDelete]. */
+fun deleteAction(what: String, onDelete: () -> Unit) = ItemAction("Delete", danger = true, confirm = what, onClick = onDelete)
+
+/**
+ * An item that a tap opens and a long press selects: the item is highlighted, a ⋮ button appears on it and the menu of
+ * [actions] opens. Tapping the item again (or picking an action) clears the selection. With no actions it is a plain tap target.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun LongPressItem(actions: List<ItemAction>, onClick: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable (selected: Boolean) -> Unit) {
+    var selected by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val press = when {
+        actions.isEmpty() && onClick == null -> Modifier
+        actions.isEmpty() -> Modifier.clickable { onClick?.invoke() }
+        else -> Modifier.combinedClickable(
+            onClick = { if (selected) { selected = false; menu = false } else onClick?.invoke() },
+            onLongClick = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                selected = true; menu = true
+            },
+        )
+    }
+    Box(modifier.fillMaxWidth().then(press)) {
+        content(selected)
+        if (selected && actions.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)) {
+            MenuDots { menu = true }
+            ActionsMenu(actions, menu, onDismiss = { menu = false }, onDone = { selected = false })
         }
+    }
+}
+
+/** A ⋮ button that opens [actions] – for detail screens, where there is no list row to long-press. Shows nothing when there are none. */
+@Composable
+fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
+    if (actions.isEmpty()) return
+    var menu by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+        Box {
+            MenuDots { menu = true }
+            ActionsMenu(actions, menu, onDismiss = { menu = false }, onDone = {})
+        }
+    }
+}
+
+@Composable
+private fun MenuDots(onClick: () -> Unit) {
+    Box(Modifier.width(36.dp).height(36.dp).background(Color.White, RoundedCornerShape(18.dp)).border(1.dp, CrdcColors.Border, RoundedCornerShape(18.dp))
+        .clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Text("⋮", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Body)
+    }
+}
+
+@Composable
+private fun ActionsMenu(actions: List<ItemAction>, expanded: Boolean, onDismiss: () -> Unit, onDone: () -> Unit) {
+    var asking by remember { mutableStateOf<ItemAction?>(null) }
+    DropdownMenu(expanded, onDismiss, containerColor = Color.White) {
+        actions.forEachIndexed { i, a ->
+            if (a.danger && i > 0) HorizontalDivider(color = CrdcColors.Hairline)
+            DropdownMenuItem(
+                text = { Text(a.label, fontSize = 15.sp, color = if (a.danger) CrdcColors.Danger else CrdcColors.Body) },
+                onClick = { onDismiss(); if (a.confirm != null) asking = a else { onDone(); a.onClick() } },
+            )
+        }
+    }
+    asking?.let { a ->
+        ConfirmDialog("${a.label} ${a.confirm}?",
+            if (a.danger) "This cannot be undone. It disappears from your lists and the council's records show who deleted it." else "Please confirm.",
+            a.label, onConfirm = { onDone(); a.onClick() }) { asking = null }
     }
 }
 

@@ -74,6 +74,8 @@ class CouncilSdk(driverFactory: DatabaseDriverFactory, val app: AppKind, default
     fun <T> search(entity: String, text: String, serializer: KSerializer<T>) = store.observeSearch(entity, text, serializer)
     fun <T> observeOne(entity: String, id: String, serializer: KSerializer<T>) = store.observeOne(entity, id, serializer)
     fun <T> list(entity: String, serializer: KSerializer<T>) = store.list(entity, serializer)
+    /** The stored record as sent by the server (null if not here), e.g. to read ``can_delete`` for a long-press menu. */
+    fun raw(entity: String, id: String): kotlinx.serialization.json.JsonObject? = store.raw(entity, id)
 
     // ------------------------------------------------------------ writes
     /**

@@ -56,7 +56,7 @@ fun StandRecordsScreen(ctx: Ctx) {
                 val n = people.count { it.property == p.id && it.isActive }
                 RowCard("Stand ${p.standNumber} · ${p.areaName.ifBlank { p.location }}",
                     "${p.accountName} · ${p.accountNumber}\n${p.landUseLabel}${p.businessName.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}",
-                    "$n beneficiar${if (n == 1) "y" else "ies"}", null, null) { ctx.go(Screen.StandRecord(p.id)) }
+                    "$n beneficiar${if (n == 1) "y" else "ies"}", null, null, actions = rowActions(ctx, Screen.StandRecord(p.id))) { ctx.go(Screen.StandRecord(p.id)) }
             }
         }
     }

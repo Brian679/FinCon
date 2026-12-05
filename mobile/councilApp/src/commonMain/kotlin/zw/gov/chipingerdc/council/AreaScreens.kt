@@ -259,7 +259,7 @@ fun ClaimsScreen(ctx: Ctx) {
             items(list.sortedByDescending { it.status == "PENDING" }.matching(listQuery), key = { it.id }) { c ->
                 RowCard("Stand ${c.standNumber} · ${c.areaName.ifBlank { c.location }}", "${c.reference} · ${c.userName} · ${c.businessName}\n" +
                     (if (c.matched.isNotBlank()) "Matches register: ${c.matched}" else "Not found in register"),
-                    null, c.statusLabel, c.status, c.localNote) { ctx.go(Screen.ClaimDetail(c.id)) }
+                    null, c.statusLabel, c.status, c.localNote, actions = rowActions(ctx, Screen.ClaimDetail(c.id))) { ctx.go(Screen.ClaimDetail(c.id)) }
             }
         }
     }

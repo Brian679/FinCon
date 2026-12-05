@@ -167,7 +167,7 @@ fun InTrayScreen(ctx: Ctx) {
             items(mine.matching(listQuery), key = { it.id }) { c ->
                 RowCard(c.subject, "${c.reference} · from ${c.sender} · received ${prettyDate(c.dateReceived)}" +
                     (if (c.receivedByName.isNotBlank()) " by ${c.receivedByName}" else "") + (if (c.attachments.isNotEmpty()) " · scan attached" else "") +
-                    (c.routingNote.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: ""), null, c.statusLabel, c.status, c.localNote) {
+                    (c.routingNote.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: ""), null, c.statusLabel, c.status, c.localNote, actions = rowActions(ctx, Screen.CorrespondenceDetail(c.id))) {
                     ctx.go(Screen.CorrespondenceDetail(c.id))
                 }
             }
@@ -266,6 +266,7 @@ fun IncomingLetterScreen(ctx: Ctx) {
 // =========================================================== phone messages
 @Composable
 fun PhoneMessagesScreen(ctx: Ctx) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.PHONE_MESSAGES, PhoneMessage.serializer()).collectAsState(initial = emptyList())
     var show by remember { mutableStateOf("NEW") }
@@ -277,22 +278,30 @@ fun PhoneMessagesScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (shown.isEmpty()) item { Empty("No messages.") }
             items(shown.matching(listQuery), key = { it.id }) { m ->
-                SectionCard(m.callerName + (if (m.callerPhone.isNotBlank()) " – ${m.callerPhone}" else "")) {
-                    Text(m.message, fontSize = 14.sp)
-                    if (m.callBack) Text("Please call back", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("For ${m.forUserName?.takeIf { it.isNotBlank() } ?: m.forDepartmentLabel} · taken by ${m.takenByName ?: ""} · ${prettyDate(m.createdAt)}",
-                        fontSize = 12.sp, color = CrdcColors.Muted)
-                    Row { StatusChip(m.statusLabel.ifBlank { "New" }, m.status) }
-                    if (m.status == "NEW" && dueWithin(m.createdAt, -2)) StatusChip("Over 24 hours", "URGENT")
-                    if (m.doneNote.isNotBlank()) KeyValue("Note", m.doneNote)
-                    m.localNote?.let { InfoBox(it) }
-                    if (m.status == "NEW" && m.localNote == null && (m.forUser == ctx.me.id || !ctx.me.can("calls.log")))
-                        SecondaryButton("Done – called back", {
-                            ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Processing")
-                            ctx.sdk.enqueue("phone_message.done", "Phone message ${m.callerName}", Entities.PHONE_MESSAGES, m.id) { put("id", m.id); put("note", "Called back") }
-                        })
-                    if (m.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("message from ${m.callerName}") {
+                val canDone = m.status == "NEW" && m.localNote == null && (m.forUser == ctx.me.id || !ctx.me.can("calls.log"))
+                val done = {
+                    ctx.sdk.markPending(Entities.PHONE_MESSAGES, m.id, "Processing")
+                    ctx.sdk.enqueue("phone_message.done", "Phone message ${m.callerName}", Entities.PHONE_MESSAGES, m.id) { put("id", m.id); put("note", "Called back") }
+                    Unit
+                }
+                val actions = buildList {
+                    if (canDone) add(zw.gov.chipingerdc.shared.ui.ItemAction("Done – called back") { done() })
+                    if (m.callerPhone.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("Call ${m.callerPhone}") { uri.openUri("tel:" + m.callerPhone.filter { it.isDigit() || it == '+' }) })
+                    if (m.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("message from ${m.callerName}") {
                         ctx.sdk.deleteRecord(Entities.PHONE_MESSAGES, m.id, "Delete phone message ${m.callerName}")
+                    })
+                }
+                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ ->
+                    SectionCard(m.callerName + (if (m.callerPhone.isNotBlank()) " – ${m.callerPhone}" else "")) {
+                        Text(m.message, fontSize = 14.sp)
+                        if (m.callBack) Text("Please call back", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("For ${m.forUserName?.takeIf { it.isNotBlank() } ?: m.forDepartmentLabel} · taken by ${m.takenByName ?: ""} · ${prettyDate(m.createdAt)}",
+                            fontSize = 12.sp, color = CrdcColors.Muted)
+                        Row { StatusChip(m.statusLabel.ifBlank { "New" }, m.status) }
+                        if (m.status == "NEW" && dueWithin(m.createdAt, -2)) StatusChip("Over 24 hours", "URGENT")
+                        if (m.doneNote.isNotBlank()) KeyValue("Note", m.doneNote)
+                        m.localNote?.let { InfoBox(it) }
+                        if (canDone) SecondaryButton("Done – called back", done)
                     }
                 }
             }

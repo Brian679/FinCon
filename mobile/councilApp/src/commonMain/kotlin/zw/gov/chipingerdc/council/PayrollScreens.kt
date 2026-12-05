@@ -97,7 +97,7 @@ fun MyProfileScreen(ctx: Ctx) {
                 myLeave.sortedByDescending { it.startDate }.take(5).forEach {
                     RowCard(it.leaveTypeLabel, "${prettyDate(it.startDate)} – ${prettyDate(it.endDate)} · ${it.days} day(s)" +
                         (if (it.status == "PENDING" && it.stageLabel.isNotBlank()) "\nPending approval – ${it.stageLabel}" else ""), null, it.statusLabel,
-                        it.status, it.localNote) { ctx.go(Screen.LeaveDetail(it.id)) }
+                        it.status, it.localNote, actions = rowActions(ctx, Screen.LeaveDetail(it.id))) { ctx.go(Screen.LeaveDetail(it.id)) }
                 }
                 PrimaryButton("Apply for leave", onClick = { ctx.go(Screen.NewLeave) })
             }
@@ -121,7 +121,7 @@ fun MyProfileScreen(ctx: Ctx) {
                 if (mySlips.isEmpty()) Empty("No payslips.")
                 mySlips.take(12).forEach { s ->
                     RowCard(s.period, "Net ${money(s.net)} · paid ${money(s.amountPaid)}" + if (d(s.balance) > 0) " · owed ${money(s.balance)}" else "",
-                        null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status) { ctx.go(Screen.PayslipDetail(s.id)) }
+                        null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status, actions = rowActions(ctx, Screen.PayslipDetail(s.id))) { ctx.go(Screen.PayslipDetail(s.id)) }
                 }
             }
         }
@@ -162,7 +162,7 @@ fun PayrollScreen(ctx: Ctx) {
             if (list.isEmpty()) item { Empty("No payslips for this month.") }
             items(list.matching(listQuery), key = { it.id }) { s ->
                 RowCard(s.employeeName, "${Choices.departments.firstOrNull { it.first == s.department }?.second ?: s.department} · net ${money(s.net)} · paid ${money(s.amountPaid)}",
-                    if (d(s.balance) > 0) "owes ${money(s.balance)}" else null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status, s.localNote) { ctx.go(Screen.PayslipDetail(s.id)) }
+                    if (d(s.balance) > 0) "owes ${money(s.balance)}" else null, s.statusLabel, if (s.status == "APPROVED") "UNPAID" else s.status, s.localNote, actions = rowActions(ctx, Screen.PayslipDetail(s.id))) { ctx.go(Screen.PayslipDetail(s.id)) }
             }
         }
     }

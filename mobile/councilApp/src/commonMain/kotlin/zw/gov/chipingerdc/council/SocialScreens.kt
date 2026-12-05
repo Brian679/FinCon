@@ -347,8 +347,16 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
             items(list, key = { it.s("id") }) { o ->
                 val (t, sub) = spec.line(o)
                 val status = o.s("status_label").ifBlank { if (key == "beneficiaries") (if (o.s("is_active") == "true") "Active" else "Closed") else "" }
-                RowCard(t, sub, spec.amount(o), status.ifBlank { null }, spec.tone(o), o.s("local_note").ifBlank { null }) {
-                    ctx.go(Screen.RegisterItem(key, o.s("id")))
+                val rid = o.s("id")
+                val actions = buildList {
+                    if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o))
+                        add(zw.gov.chipingerdc.shared.ui.ItemAction("Edit") { ctx.go(Screen.RegisterForm(key, rid)) })
+                    if (o.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
+                        ctx.sdk.deleteRecord(spec.entity, rid, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}")
+                    })
+                }.let { if (it.isEmpty()) it else listOf(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(Screen.RegisterItem(key, rid)) }) + it }
+                RowCard(t, sub, spec.amount(o), status.ifBlank { null }, spec.tone(o), o.s("local_note").ifBlank { null }, actions) {
+                    ctx.go(Screen.RegisterItem(key, rid))
                 }
             }
         }
@@ -360,6 +368,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
     val spec = REGISTERS.getValue(key)
     val item by ctx.sdk.observeOne(spec.entity, id, JsonObject.serializer()).collectAsState(initial = null)
     AppScreen(spec.title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        DeleteRow(ctx, spec.entity, id)
         val o = item ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             val (t, _) = spec.line(o)
@@ -391,10 +400,6 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                 }
             }
             if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o)) SecondaryButton("Edit", { ctx.go(Screen.RegisterForm(key, id)) })
-            if (o.s("can_delete") == "true") zw.gov.chipingerdc.shared.ui.DeleteButton(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
-                ctx.sdk.deleteRecord(spec.entity, id, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}")
-                ctx.back()
-            }
         }
     }
 }
@@ -593,17 +598,66 @@ fun CampfireSummary(ctx: Ctx) {
     }
 }
 
-/** A Delete button for any record the council's rules let this officer delete (the server sends ``can_delete``). */
+/** The ⋮ menu on a record's own screen: Delete, for any record the council's rules let this officer delete (the server sends ``can_delete``). */
 @Composable
 fun DeleteRow(ctx: Ctx, entity: String, id: String) {
     val raw by ctx.sdk.observeOne(entity, id, JsonObject.serializer()).collectAsState(initial = null)
     val o = raw ?: return
     if (o.s("can_delete") != "true") return
-    val what = listOf(o.s("reference"), o.s("number"), o.s("title"), o.s("name"), o.s("subject")).firstOrNull { it.isNotBlank() } ?: "this record"
-    zw.gov.chipingerdc.shared.ui.TopAction {
-        zw.gov.chipingerdc.shared.ui.DeleteButton(what) {
-            ctx.sdk.deleteRecord(entity, id, "Delete $what")
-            ctx.back()
+    val what = recordName(o)
+    zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.deleteAction(what) {
+        ctx.sdk.deleteRecord(entity, id, "Delete $what")
+        ctx.back()
+    }))
+}
+
+private fun recordName(o: JsonObject) =
+    listOf(o.s("reference"), o.s("number"), o.s("title"), o.s("name"), o.s("subject")).firstOrNull { it.isNotBlank() } ?: "this record"
+
+/** The record a detail screen shows, for the long-press menu of the list row that opens it. */
+private fun recordOf(s: Screen): Pair<String, String>? = when (s) {
+    is Screen.AccountDetail -> Entities.ACCOUNTS to s.id
+    is Screen.LicenceDetail -> Entities.LICENCES to s.id
+    is Screen.RequisitionDetail -> Entities.REQUISITIONS to s.id
+    is Screen.TaskDetail -> Entities.TASKS to s.id
+    is Screen.ComplaintDetail -> Entities.COMPLAINTS to s.id
+    is Screen.RequestDetail -> Entities.SERVICE_REQUESTS to s.id
+    is Screen.StandRecord -> Entities.PROPERTIES to s.id
+    is Screen.CertificateDetail -> Entities.CERTIFICATES to s.id
+    is Screen.AreaBoard -> Entities.TRADING_AREAS to s.id
+    is Screen.ClaimDetail -> Entities.CLAIMS to s.id
+    is Screen.StandDetail -> Entities.STANDS to s.id
+    is Screen.ProjectDetail -> Entities.PROJECTS to s.id
+    is Screen.FindingDetail -> Entities.AUDIT_FINDINGS to s.id
+    is Screen.IncidentDetail -> Entities.INCIDENTS to s.id
+    is Screen.ActivityDetail -> Entities.ACTIVITIES to s.id
+    is Screen.PlanDetail -> Entities.BUILDING_PLANS to s.id
+    is Screen.AssetDetail -> Entities.ASSETS to s.id
+    is Screen.MeetingDetail -> Entities.MEETINGS to s.id
+    is Screen.ResolutionDetail -> Entities.RESOLUTIONS to s.id
+    is Screen.TicketDetail -> Entities.ICT_TICKETS to s.id
+    is Screen.FundsDetail -> Entities.FUNDS_REQUESTS to s.id
+    is Screen.MemoDetail -> Entities.MEMOS to s.id
+    is Screen.CorrespondenceDetail -> Entities.CORRESPONDENCE to s.id
+    is Screen.PayslipDetail -> Entities.PAYSLIPS to s.id
+    is Screen.LeaveDetail -> Entities.LEAVE to s.id
+    else -> null
+}
+
+/**
+ * Long-press menu for a list row that opens [open]: "Open", "Edit" when [edit] is given, and "Delete" when the council's
+ * rules let this officer delete the record. Nothing (a plain tap row) when only "Open" would be offered.
+ */
+fun rowActions(ctx: Ctx, open: Screen, edit: Screen? = null): List<zw.gov.chipingerdc.shared.ui.ItemAction> {
+    val (entity, id) = recordOf(open) ?: return emptyList()
+    val o = ctx.sdk.raw(entity, id)
+    val list = buildList {
+        add(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(open) })
+        edit?.let { e -> add(zw.gov.chipingerdc.shared.ui.ItemAction("Edit") { ctx.go(e) }) }
+        if (o?.s("can_delete") == "true") {
+            val what = recordName(o)
+            add(zw.gov.chipingerdc.shared.ui.deleteAction(what) { ctx.sdk.deleteRecord(entity, id, "Delete $what") })
         }
     }
+    return if (list.size > 1) list else emptyList()
 }
