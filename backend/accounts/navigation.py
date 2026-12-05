@@ -103,41 +103,36 @@ def build_nav(user):
 
     # ---- The person's own department: its day-to-day work and its registers in one place.
     # (Personal things – profile, leave, payslips, notifications – are under the profile icon.)
-    general = [_item("Dashboard", "core:dashboard")]
+    # Grouped by function, the same groups and names as the council app's menu (no drop-downs).
     from core.geo import available_layers
 
-    if available_layers(user):
-        general.append(_item("Map", "core:map"))
-    if user.is_ceo or c("reports.executive"):
-        general.append(_item("Executive overview", "core:executive"))
-    if c("ceo.followup"):
-        general.append(_item("Awaiting the CEO", "core:ceo_awaiting"))
-    if c("diary.view", "diary.manage"):
-        general.append(_item("CEO's Diary – Appointments", "registers:diary_list"))
-    if c("dept.overview", "dept.overview_all"):
-        general.append(_item("Department overview", "departments:overview"))
     full = user.role != "CONTRACTOR"      # contracted personnel see only the features they were given
-    general += [
-        _item("Incoming Correspondence", "workflow:in_tray") if full or c("correspondence.manage") else None,
-        _item("Telephone Messages", "workflow:phone_messages") if full or c("calls.log") else None,
-        _item("Tasks", "workflow:tasks"),
-        _item("Internal Memoranda", "workflow:memos") if full or c("memos.send") else None,
-        _item("Requests for Funds", "workflow:funds") if c("funds.request") else None,
-        _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None,
-        _item("Service Requests & Faults", "workflow:requests") if full or c("requests.department") else None,
-        _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") and (full or c("ict.raise")) else None,
-    ]
-    if c("leave.approve", "leave.hr_approve", "leave.ceo_approve"):
-        general.append(_item("Leave Approvals", "departments:leave"))
-    if c("contracts.issue"):
-        general.append(_item("Contracted Personnel", "accounts:contracts"))
-    if c("certificates.issue"):
-        general.append(_item("Letters & Certificates – Issuance", "finance:certificates"))
-    if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue", "receipt.create"):
-        general.append(_item("Stands, houses & farms (owners & beneficiaries)", "finance:stands"))
-    if c("resolutions.update") and not c("meetings.view"):
-        general.append(_item("Council resolutions for the department", "departments:resolutions"))
-    sections.append({"title": user.get_department_display() or "My department", "items": general, "own": True})
+    overview = [_item("Dashboard", "core:dashboard"), _item("Map", "core:map") if available_layers(user) else None,
+                _item("Executive Overview", "core:executive") if user.is_ceo or c("reports.executive") else None,
+                _item("Department Overview", "departments:overview") if c("dept.overview", "dept.overview_all") else None]
+    office = [_item("Pending CEO Action", "core:ceo_awaiting") if c("ceo.followup") else None,
+              _item("CEO's Diary – Appointments", "registers:diary_list") if c("diary.view", "diary.manage") else None]
+    communication = [_item("Incoming Correspondence", "workflow:in_tray") if full or c("correspondence.manage") else None,
+                     _item("Internal Memoranda", "workflow:memos") if full or c("memos.send") else None,
+                     _item("Telephone Messages", "workflow:phone_messages") if full or c("calls.log") else None]
+    staff_matters = [_item("Tasks", "workflow:tasks"),
+                     _item("Leave Approvals", "departments:leave") if c("leave.approve", "leave.hr_approve", "leave.ceo_approve") else None,
+                     _item("Contracted Personnel", "accounts:contracts") if c("contracts.issue") else None]
+    expenditure = [_item("Requests for Funds", "workflow:funds") if c("funds.request") else None,
+                   _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None]
+    support = [_item("Service Requests & Faults", "workflow:requests") if full or c("requests.department") else None,
+               _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") and (full or c("ict.raise")) else None]
+    records = [_item("Letters & Certificates", "finance:certificates") if c("certificates.issue") else None,
+               _item("Property Beneficiaries Register", "finance:stands")
+               if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue",
+                    "receipt.create") else None]
+    business = [_item("Council Resolutions – Department", "departments:resolutions") if c("resolutions.update") and not c("meetings.view") else None]
+    for title, items in (("Overview", overview), ("Office of the CEO", office), ("Correspondence & Communication", communication),
+                         ("Tasks & Staff Matters", staff_matters), ("Expenditure Requests", expenditure),
+                         ("Service Delivery & Support", support), ("Records & Certification", records), ("Council Business", business)):
+        items = [i for i in items if i]
+        if items:
+            sections.append({"title": title, "items": items})
 
     # ---- Complaints are confidential: customer care, the CEO, heads (their department) and officers given one.
     if c("complaints.view_all", "complaints.manage", "complaints.department"):
@@ -309,7 +304,7 @@ def build_nav(user):
     if show(D.GROWTH_POINTS) or c("growth.manage"):
         gp = []
         if c("areas.view"):
-            gp += [_item("Growth points – shops, houses & stands", "finance:areas"), _item("Growth point list", "finance:area_list")]
+            gp += [_item("Business Centres – Revenue Compliance", "finance:areas"), _item("Business Centre List", "finance:area_list")]
         if c("stands.manage"):
             gp.append(_item("Housing & stand allocation", "departments:stands"))
             gp.append(_item("Stands Available – by Business Centre", "registers:available_list"))
@@ -367,19 +362,6 @@ def build_nav(user):
 
     for sec in sections:
         sec["items"] = [i for i in sec["items"] if i]
-    # Everyone except the CEO / Internal Audit: fold their own department's registers into their department section.
-    if not sees_all:
-        own_titles = {D.FINANCE: ("Finance", "Procurement", "Assets"), D.ADMINISTRATION: ("Administration", "Procurement", "Assets", "Staff development"),
-                      D.SOCIAL_SERVICES: ("Social services", "Assets"), D.TECHNICAL_SERVICES: ("Technical services", "Assets"),
-                      D.INTERNAL_AUDIT: ("Internal audit",), D.GROWTH_POINTS: ("Growth Points", "Assets")}.get(dept, ())
-        head = sections[0]
-        rest = []
-        for sec in sections[1:]:
-            if sec["title"] in own_titles or sec["title"].startswith("Audit & risks"):
-                head["items"] += [i for i in sec["items"] if i["url"] != head["items"][0]["url"]]
-            else:
-                rest.append(sec)
-        sections = [head] + rest
     seen = set()
     for sec in sections:
         kept = []

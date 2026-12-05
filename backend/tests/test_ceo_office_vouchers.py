@@ -31,7 +31,7 @@ class CeoOfficeTests(CouncilTestCase):
         page = w.get("/staff/")
         self.assertEqual(page.status_code, 200)
         labels = [i["label"] for s in pa.nav_items() for i in s["items"]]
-        for want in ("CEO's Diary – Appointments", "Awaiting the CEO", "Incoming Correspondence", "Telephone Messages", "Council Meetings"):
+        for want in ("CEO's Diary – Appointments", "Pending CEO Action", "Incoming Correspondence", "Telephone Messages", "Council Meetings"):
             self.assertIn(want, labels)
         self.assertEqual(w.get("/staff/ceo/diary/").status_code, 200)
         self.assertEqual(w.get("/staff/awaiting-ceo/").status_code, 200)

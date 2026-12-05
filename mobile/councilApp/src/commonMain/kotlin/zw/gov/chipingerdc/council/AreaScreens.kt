@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -190,6 +191,9 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
                 }
             }
             area?.gps?.takeIf { it.isNotBlank() }?.let { g -> item { LocationRow(g) } }
+            if (ctx.me.can("accounts.manage")) item {
+                OutlinedButton(onClick = { ctx.go(Screen.RegisterBusiness(areaId)) }, Modifier.fillMaxWidth()) { Text("Register a Business Here") }
+            }
             item {
                 val active = listOf(kind != "ALL", section != "ALL", show != "ALL").count { it }
                 zw.gov.chipingerdc.shared.ui.SearchWithFilter("Search stand, shop, owner or phone", find, { find = it }, active, filtersOpen,

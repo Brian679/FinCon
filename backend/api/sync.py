@@ -94,6 +94,7 @@ def staff_entities(user):
         "revenue_heads": (RevenueHead.objects.all(), s.RevenueHeadSerializer),
         "accounts": (ClientAccount.objects.all(), s.ClientAccountSerializer) if fin_accounts else None,
         "properties": (Property.objects.all(), s.PropertySerializer) if fin_accounts else None,
+        "business_types": (s.BusinessType.objects.all(), s.BusinessTypeSerializer) if fin_accounts else None,
         "bills": (Bill.objects.filter(Q(status__in=["UNPAID", "PART"]) | Q(updated_at__gte=timezone.now() - timedelta(days=120))), s.BillSerializer) if fin_accounts else None,
         "receipts": (_receipt_scope(user), s.ReceiptSerializer) if _receipt_scope(user) is not None else None,
         "licences": (Licence.objects.select_related("account"), s.LicenceSerializer) if c("licence.view", "growth.manage")
@@ -535,6 +536,14 @@ def op_task_create(user, p):
             "due_date": parse_date(p["due_date"]) if p.get("due_date") else None}
     t = wf.create_task(user, **data)
     return "tasks", s.TaskSerializer(t).data
+
+
+def op_business_register(user, p):
+    prop = fin.register_business(user, owner_name=p.get("owner_name", ""), phone=p.get("phone", ""), id_number=p.get("id_number", ""),
+                                 account_type=p.get("account_type") or "BUS", area=p.get("area"), stand_number=p.get("stand_number", ""),
+                                 business_name=p.get("business_name", ""), business_type=p.get("business_type") or None,
+                                 land_use=p.get("land_use") or "COM", gps=p.get("gps", ""), size_sqm=p.get("size_sqm") or None)
+    return "properties", s.PropertySerializer(prop).data
 
 
 def op_stand_action(user, p):
@@ -1052,6 +1061,7 @@ STAFF_OPS = {
     "requisition.create": op_requisition_create,
     "task.create": op_task_create,
     "stand.action": op_stand_action,
+    "business.register": op_business_register,
     "project.update": op_project_update,
     "finding.respond": op_finding_respond,
     "incident.create": op_incident_create,

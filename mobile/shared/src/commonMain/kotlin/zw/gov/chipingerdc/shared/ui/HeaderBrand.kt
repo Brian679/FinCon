@@ -35,6 +35,8 @@ import zw.gov.chipingerdc.shared.resources.council_logo
 fun HeaderBrand(modifier: Modifier = Modifier, logoSize: Dp = 36.dp) {
     val name = LocalSiteName.current
     val suffix = LocalSiteSuffix.current
+    // desktops: the menu panel on the left already shows the logo and name – the page beside it shows no second copy
+    if (name.isBlank()) { Spacer(modifier); return }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(Res.drawable.council_logo), contentDescription = "Council logo",
             modifier = Modifier.height(logoSize).clip(RoundedCornerShape(4.dp)).background(Color.White).padding(2.dp))

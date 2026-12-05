@@ -8,6 +8,7 @@ object Entities {
     const val REVENUE_HEADS = "revenue_heads"
     const val ACCOUNTS = "accounts"
     const val PROPERTIES = "properties"
+    const val BUSINESS_TYPES = "business_types"
     const val BILLS = "bills"
     const val RECEIPTS = "receipts"
     const val LICENCES = "licences"

@@ -2040,3 +2040,56 @@ def requisition_route(req):
         else:
             rows.append({"label": label, "state": "waiting", "who": "", "when": None, "note": ""})
     return rows
+
+
+
+# ------------------------------------------------------------ registering a business (office or field)
+@transaction.atomic
+def register_business(user, *, owner_name, phone="", id_number="", account_type="BUS", area, stand_number, business_name="", business_type=None,
+                      land_use="COM", gps="", size_sqm=None):
+    """A shop or business found at a business centre is put on the council's books in one step: the owner's account (found by
+    National ID / registration number, or opened), the stand with its business type (which sets the licence fee and rates),
+    and an SMS to the owner with the account number and property code to link it in the residents' app."""
+    from core.messaging import notify_client
+
+    from .models import BusinessType, TradingArea
+
+    _require(user, "accounts.manage")
+    owner_name, stand_number = (owner_name or "").strip(), (stand_number or "").strip().upper()
+    if not owner_name or not stand_number:
+        raise ValidationError("Enter the owner's name and the stand number.")
+    if not isinstance(area, TradingArea):
+        area = TradingArea.objects.alive().filter(pk=area).first()
+    if area is None:
+        raise ValidationError("Choose the business centre.")
+    bt = None
+    if business_type:
+        bt = business_type if isinstance(business_type, BusinessType) else BusinessType.objects.alive().filter(pk=business_type, is_active=True).first()
+        if bt is None:
+            raise ValidationError("Choose a valid type of business.")
+    taken = Property.objects.alive().filter(location=area.name, stand_number__iexact=stand_number).select_related("account").first()
+    if taken:
+        raise ValidationError(f"Stand {stand_number} at {area.name} is already registered to {taken.account.name} ({taken.account.account_number}).")
+    id_number = (id_number or "").strip().upper()
+    acc = ClientAccount.objects.alive().filter(id_number__iexact=id_number).first() if id_number else None
+    opened = acc is None
+    if acc is None:
+        acc = ClientAccount.objects.create(name=owner_name, account_type=account_type or "BUS", phone=(phone or "").strip(), id_number=id_number,
+                                           ward=area.ward, created_by=user)
+    prop = Property(account=acc, area=area, stand_number=stand_number, location=area.name, ward=area.ward, land_use=land_use or "COM",
+                    business_name=(business_name or "").strip(), business_type=bt, gps=(gps or "").strip(), size_sqm=size_sqm or None,
+                    created_by=user)
+    prop.full_clean(exclude=["account", "link_code"])
+    prop.save()
+    audit.log(AuditLog.Action.CREATE, prop, user=user, message=f"Business registered: {prop} on {acc.account_number}"
+              + (" (new account)" if opened else ""))
+    if bt and not user.has_cap("licence.approve", "billing.run"):
+        notify(users_with_cap("licence.approve", "FINANCE"), f"Business type set: {prop}",
+               f"{user.get_full_name()} registered stand {stand_number} ({prop.business_name or 'no trading name'}) as '{bt.name}' – "
+               f"licence fee USD {bt.licence_fee}. Check it is correct.", f"/staff/finance/accounts/{acc.pk}/")
+    if acc.phone:
+        notify_client(users=list(acc.portal_users.all()), phone=acc.phone, sent_by=user, campaign="Business registration",
+                      subject=f"Registered with Chipinge RDC – {prop.business_name or 'stand ' + stand_number}",
+                      body=f"Stand {stand_number}, {area.name} is registered on council account {acc.account_number}. "
+                           f"Property code {prop.link_code_display} – use it to see your bills and pay in the Chipinge RDC app.")
+    return prop

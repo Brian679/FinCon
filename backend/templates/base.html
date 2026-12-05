@@ -64,7 +64,7 @@
   </nav>{% endblock %}
   <div class="main{% if user.is_authenticated and nav_items %} shifted{% endif %}" id="main">
     {% if user.is_authenticated and nav_items %}
-    <button class="sticky toggle-nav-sidebar no-print" id="toggle-nav-sidebar" aria-label="Toggle navigation"></button>
+    {# the menu is always shown beside the page on computers – no button to hide it; phones open it with the menu icon #}
     <nav class="sticky no-print" id="nav-sidebar" aria-label="Sidebar">
       {# phones: the menu panel has the same header as the page, so the green bar, gold rule and menu bar line up #}
       <div class="nav-drawer-head" aria-hidden="true">
@@ -105,7 +105,6 @@
 <script src="{% static 'vendor/bootstrap.bundle.min.js' %}?v={{ ASSET_VERSION }}"></script>
 <script src="{% static 'js/offline.js' %}?v={{ ASSET_VERSION }}"></script>
 <script src="{% static 'js/table_search.js' %}?v={{ ASSET_VERSION }}"></script>
-<script src="{% static 'js/nav_accordion.js' %}?v={{ ASSET_VERSION }}"></script>
 <script src="{% static 'js/gps_input.js' %}?v={{ ASSET_VERSION }}"></script>
 {% block scripts %}{% endblock %}
 <script>

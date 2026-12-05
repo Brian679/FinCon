@@ -82,6 +82,7 @@ sealed interface Screen {
     data object NewRequisition : Screen
     data object Areas : Screen
     data class AreaBoard(val id: String) : Screen
+    data class RegisterBusiness(val areaId: String? = null) : Screen
     data object Claims : Screen
     data class ClaimDetail(val id: String) : Screen
     data object Leases : Screen
@@ -302,6 +303,7 @@ private fun CouncilScreens(ctx: Ctx) {
         Screen.NewRequisition -> NewRequisitionScreen(ctx)
         Screen.Areas -> AreasScreen(ctx)
         is Screen.AreaBoard -> AreaBoardScreen(ctx, s.id)
+        is Screen.RegisterBusiness -> RegisterBusinessScreen(ctx, s.areaId)
         Screen.Claims -> ClaimsScreen(ctx)
         is Screen.ClaimDetail -> ClaimDetailScreen(ctx, s.id)
         Screen.Leases -> LeasesScreen(ctx)

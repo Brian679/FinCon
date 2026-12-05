@@ -369,3 +369,55 @@ internal fun screenForLink(link: String): Screen? {
         else -> null
     }
 }
+
+
+/** A shop or business found at a business centre: owner's account (found by ID or opened), the stand and its type of business –
+ *  the type sets the licence fee and rates. The owner gets an SMS with the account number and property code. */
+@Composable
+fun RegisterBusinessScreen(ctx: Ctx, areaId: String?) {
+    val areas by ctx.sdk.observe(Entities.TRADING_AREAS, zw.gov.chipingerdc.shared.model.TradingArea.serializer()).collectAsState(initial = emptyList())
+    val types by ctx.sdk.observe(Entities.BUSINESS_TYPES, kotlinx.serialization.json.JsonObject.serializer()).collectAsState(initial = emptyList())
+    var area by remember { mutableStateOf(areaId ?: "") }
+    var stand by remember { mutableStateOf("") }
+    var business by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf("") }
+    var use by remember { mutableStateOf("COM") }
+    var owner by remember { mutableStateOf("") }
+    var ownerKind by remember { mutableStateOf("BUS") }
+    var idNo by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var gps by remember { mutableStateOf("") }
+    AppScreen("Register a Business", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        ScrollColumn {
+            SectionCard("Business") {
+                ChoicePicker("Business centre", areas.filter { it.isActive }.sortedBy { it.name }.map { it.id to it.name }, area) { area = it }
+                Field("Stand number", stand, { stand = it })
+                Field("Trading name", business, { business = it })
+                ChoicePicker("Type of business", listOf("" to "Not set") + types.filter { it.s("is_active") != "false" }.sortedBy { it.s("name") }
+                    .map { it.s("id") to "${it.s("name")} – licence USD ${money(it.s("licence_fee"))}" }, type) { type = it }
+                ChoicePicker("Use of the stand", listOf("COM" to "Commercial", "IND" to "Industrial", "INST" to "Institutional", "RES" to "Residential"), use) { use = it }
+                Field("GPS position (latitude, longitude)", gps, { gps = it })
+            }
+            SectionCard("Owner") {
+                Field("Owner / company name", owner, { owner = it })
+                ChoicePicker("Owner is", listOf("BUS" to "A business / company", "IND" to "An individual", "INST" to "An institution / church"), ownerKind) { ownerKind = it }
+                Field("National ID or company registration number", idNo, { idNo = it })
+                Field("Phone", phone, { phone = it })
+                Text("An existing council account with this ID is used; otherwise a new account is opened.", fontSize = 12.sp, color = CrdcColors.Muted)
+            }
+            PrimaryButton("Register", enabled = area.isNotBlank() && stand.isNotBlank() && owner.isNotBlank(), onClick = {
+                val id = ctx.sdk.newId()
+                val optimistic = buildJsonObject {
+                    put("id", id); put("stand_number", stand.trim().uppercase()); put("area", area); put("business_name", business)
+                    put("account_name", owner); put("land_use", use); put("is_active", true); put("updated_at", ctx.sdk.nowIso())
+                }
+                ctx.sdk.enqueue("business.register", "Register business: ${business.ifBlank { stand }}", Entities.PROPERTIES, id, optimistic) {
+                    put("area", area); put("stand_number", stand); put("business_name", business); put("land_use", use)
+                    put("owner_name", owner); put("account_type", ownerKind); put("id_number", idNo); put("phone", phone); put("gps", gps)
+                    if (type.isNotBlank()) put("business_type", type)
+                }
+                ctx.back()
+            })
+        }
+    }
+}

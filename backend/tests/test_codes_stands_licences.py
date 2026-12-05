@@ -298,3 +298,32 @@ class StandApplicationTests(_Base):
         self.assertEqual(st.status, "ALLOCATED")
         self.assertTrue(Property.objects.filter(account=st.account, stand_number=st.allocated_stand).exists())
 
+
+
+class RegisterBusinessTests(_Base):
+    def test_a_business_found_at_a_centre_is_put_on_the_books_from_the_app(self):
+        from finance.models import BusinessType, ClientAccount, TradingArea
+
+        area = TradingArea.objects.alive().first()
+        bt = BusinessType.objects.alive().filter(is_active=True).first()
+        from django.core.exceptions import PermissionDenied
+        with self.assertRaises(PermissionDenied):
+            fin.register_business(self.user("growthpoint"), owner_name="X", area=area, stand_number="B-1")
+        op = {"op_id": str(uuid.uuid4()), "type": "business.register", "payload": {
+            "owner_name": "Rudo Sibanda", "phone": "0772000999", "id_number": "63-777777-R-63", "area": str(area.pk),
+            "stand_number": "b-901", "business_name": "Rudo's Tuckshop", "business_type": str(bt.pk) if bt else ""}}
+        r = self.api("treasurer").post("/api/v1/sync/push/", {"device_id": "t1", "operations": [op]}, format="json").data["results"][0]
+        self.assertEqual(r["status"], "applied", r)
+        prop = Property.objects.get(location=area.name, stand_number="B-901")
+        self.assertEqual(prop.account.name, "Rudo Sibanda")
+        self.assertEqual(prop.area, area)
+        # the same stand cannot be registered twice; a second shop for the same owner reuses the account
+        with self.assertRaises(ValidationError):
+            fin.register_business(self.user("treasurer"), owner_name="Someone Else", area=area, stand_number="B-901")
+        again = fin.register_business(self.user("treasurer"), owner_name="Rudo Sibanda", id_number="63-777777-r-63", area=area, stand_number="B-902")
+        self.assertEqual(again.account, prop.account)
+        self.assertEqual(ClientAccount.objects.filter(id_number="63-777777-R-63").count(), 1)
+        self.assertIn("business_types", self.api_pull_as("treasurer"))
+
+    def api_pull_as(self, name):
+        return self.api(name).post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]

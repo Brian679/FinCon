@@ -140,6 +140,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("cashup.submit", "cashup.verify")) add(Tile("Cash-ups", Screen.CashUps))
         if (me.can("accounts.manage", "finance.view_all", "receipt.create")) add(Tile("Client accounts", Screen.Accounts))
         if (me.can("areas.view", "accounts.manage")) add(Tile("Business Centres – Revenue Compliance", Screen.Areas))
+        if (me.can("accounts.manage")) add(Tile("Register a Business", Screen.RegisterBusiness()))
         if (me.can("claims.review")) add(Tile("Stand registrations", Screen.Claims))
         if (me.can("leases.view", "leases.manage")) add(Tile("Leases", Screen.Leases))
         if (me.can("licence.view")) add(Tile("Licences", Screen.Licences, add = if (me.can("licence.manage")) Screen.NewLicence else null))
@@ -225,6 +226,7 @@ fun CouncilMenu(ctx: Ctx) {
     }
     val growth = buildList {
         if (me.can("areas.view")) add(Tile("Business Centres – Revenue Compliance", Screen.Areas))
+        if (me.can("accounts.manage") && me.can("stands.manage")) add(Tile("Register a Business", Screen.RegisterBusiness()))
         if (me.can("stands.manage")) add(Tile("Housing & stand allocation", Screen.Stands, add = Screen.NewStand))
         if (me.can("stands.view", "stands.manage")) add(reg("Stands Available – by Business Centre", "available_stands", "stands.manage"))
         if (me.can("stands.view", "stands.manage")) {

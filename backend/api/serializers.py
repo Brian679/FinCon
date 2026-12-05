@@ -994,6 +994,15 @@ class ResidentAvailableStandSerializer(AvailableStandSerializer):
         return data
 
 
+from finance.models import BusinessType  # noqa: E402
+
+
+class BusinessTypeSerializer(SyncSerializer):
+    class Meta:
+        model = BusinessType
+        fields = _sync_fields(BusinessType, ["name", "licence_fee", "monthly_rates", "description", "is_active"])
+
+
 from departments.models import DevelopmentInspection, StandLayout  # noqa: E402
 
 
