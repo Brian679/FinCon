@@ -31,7 +31,8 @@ class DepartmentIsolationTests(CouncilTestCase):
     def test_technical_staff_see_only_technical_and_shared_work(self):
         for name in ("engineer", "tech.officer"):
             titles = nav_titles(self.user(name))
-            self.assertEqual(titles[0], "Technical Services")
+            self.assertEqual(titles[0], "Overview")
+            self.assertIn("Technical Services", titles)
             for other in ("Finance", "Social services", "Social Services", "Administration", "Procurement"):
                 self.assertNotIn(other, titles, f"{name} sees {other}")
 
@@ -46,7 +47,8 @@ class DepartmentIsolationTests(CouncilTestCase):
     def test_social_staff_do_not_see_finance_or_technical(self):
         for name in ("social.director", "social.officer", "eho"):
             titles = nav_titles(self.user(name))
-            self.assertEqual(titles[0], "Social Services")
+            self.assertEqual(titles[0], "Overview")
+            self.assertIn("Social Services", titles)
             self.assertNotIn("Finance", titles)
             self.assertNotIn("Technical services", titles)
             self.assertNotIn("Administration", titles)

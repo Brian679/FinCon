@@ -104,7 +104,7 @@ class SocialRolesTests(CouncilTestCase):
         self.assertEqual(c.get("/staff/social/inspections/").status_code, 200)
         self.assertEqual(c.get("/staff/social/wildlife/").status_code, 403)
         self.assertIsNone(sync.staff_entities(self.user("social.officer"))["health_inspections"])
-        self.assertIn("Social Services", nav_titles(self.user("social.intern"))[0])
+        self.assertIn("Social Services", nav_titles(self.user("social.intern")))
 
 
 class GrowthPointTests(CouncilTestCase):
