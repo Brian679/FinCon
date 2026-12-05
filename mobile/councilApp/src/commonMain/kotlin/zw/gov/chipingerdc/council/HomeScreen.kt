@@ -281,18 +281,15 @@ fun CouncilMenu(ctx: Ctx) {
         val shown = sections.map { (title, tiles) -> title to tiles.filter { find.isBlank() || it.label.contains(find.trim(), ignoreCase = true) } }
             .filter { it.second.isNotEmpty() }
         if (shown.isEmpty()) Text("No menu items match \"$find\".", color = CrdcColors.Muted, fontSize = 13.sp)
-        // headings are departments (a department's units are sub-headings); one department open at a time; searching opens every match
+        // headings are departments (a department's units are sub-headings); every group is listed open, like the Django admin index
         val groupOf = { t: String -> if (t.startsWith("Administration – ") || t == "Assets") "Administration" else t }
         val groups = shown.groupBy { groupOf(it.first) }.toList()
-        var openTitle by remember { mutableStateOf(sections.firstOrNull()?.first?.let(groupOf)) }
         groups.forEach { (title, parts) ->
-            val accordion = groups.size > 1 && find.isBlank()
             val rows = parts.flatMap { (sub, tiles) ->
                 (if (parts.size > 1) listOf(IndexRow(menuCase(sub.substringAfter(" – ")), onOpen = {}, heading = true)) else emptyList()) +
                     tiles.map { t -> IndexRow(menuCase(t.label), t.badge, { ctx.go(t.screen) }, t.add?.let { a -> { ctx.go(a) } }) }
             }
-            IndexModule(title, rows, expanded = !accordion || title == openTitle,
-                onToggle = if (accordion) ({ openTitle = if (openTitle == title) null else title }) else null)
+            IndexModule(title, rows)
         }
     }
 }
