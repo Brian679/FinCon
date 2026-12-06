@@ -431,10 +431,11 @@ class Command(BaseCommand):
                                      (7, "Simba Nyamande", "CCHAIR", "Roads & Works; Natural Resources"), (11, "Moses Mlambo", "MEMBER", "Finance")):
             dm.Councillor.objects.create(name=name, ward=ward, position=pos, committees=com, phone=f"07730{ward:05d}",
                                          term_start=today.replace(year=2023, month=9, day=1), term_end=today.replace(year=2028, month=8, day=31))
-        acc = ClientAccount.objects.filter(name="Johannes Mhlanga").first()
-        dm.Burial.objects.create(cemetery="Chipinge Town Cemetery", ward=1, grave_number="B-114", deceased_name="Elias Mhlanga",
-                                 date_of_death=today - timedelta(days=9), date_of_burial=today - timedelta(days=6), next_of_kin="Johannes Mhlanga",
-                                 next_of_kin_phone="0771234567", account=acc, fee=Decimal("10"), created_by=u["eho"])
+        # a separate family account, so the demo fees do not change the balances of the other demo accounts
+        acc = ClientAccount.objects.create(name="Elias Moyo (family)", account_type="IND", phone="0773000444", id_number="63-444444-E-63", ward=1)
+        dm.Burial.objects.create(cemetery="Chipinge Town Cemetery", ward=1, grave_number="B-114", deceased_name="Elias Moyo",
+                                 date_of_death=today - timedelta(days=9), date_of_burial=today - timedelta(days=6), next_of_kin="Farai Moyo",
+                                 next_of_kin_phone="0773000444", account=acc, fee=Decimal("10"), created_by=u["eho"])
         dm.Burial.objects.create(cemetery="Checheche Cemetery", ward=20, grave_number="A-031", deceased_name="Maria Sibanda",
                                  date_of_death=today - timedelta(days=40), date_of_burial=today - timedelta(days=36), next_of_kin="Rudo Sibanda",
                                  created_by=u["eho"])
@@ -443,7 +444,7 @@ class Command(BaseCommand):
         dm.ImpoundedAnimal.objects.create(date_impounded=today - timedelta(days=18), kind="GOATS", number=6, where_found="Checheche market", ward=20,
                                           created_by=u["social.director"])
         dm.ImpoundedAnimal.objects.create(date_impounded=today - timedelta(days=5), released_on=today - timedelta(days=2), kind="DONKEYS", number=2,
-                                          where_found="Chipinge Township", ward=1, owner_name="Johannes Mhlanga", owner_phone="0771234567",
+                                          where_found="Chipinge Township", ward=1, owner_name="Farai Moyo", owner_phone="0773000444",
                                           account=acc, status="RELEASED", created_by=u["social.director"])
         for name, ward, status, cattle, dipped, last in (("Mutema", 12, "WORKING", 820, 760, 3), ("Chibuwe", 26, "NOCHEM", 1150, 0, 21),
                                                          ("Rimbi", 18, "REPAIR", 640, 310, 12), ("Mahenye", 30, "WORKING", 930, 870, 5)):

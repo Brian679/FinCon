@@ -353,7 +353,6 @@ for _role, _caps in {
     "AUDITOR": {"burials.view", "pound.view", "diptanks.view", "stores.view"},
     "SOCIAL_HEAD": {"councillors.view", "burials.manage", "burials.view", "pound.manage", "pound.view", "diptanks.manage", "diptanks.view"},
     "HEALTH_OFFICER": {"burials.manage", "burials.view"},
-    "SOCIAL_OFFICER": {"burials.view"},
     "SAFETY_OFFICER": {"pound.manage", "pound.view"},
     "NATURAL_RESOURCES_OFFICER": {"diptanks.manage", "diptanks.view", "pound.view"},
     "ENGINEER": {"councillors.view", "stores.view"},

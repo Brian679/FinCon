@@ -314,7 +314,7 @@ def build_nav(user):
         if c("pound.view", "pound.manage"):
             agri.append(_item("Pound Register – Impounded Livestock", "registers:pound_list"))
         if agri:
-            sections.append({"title": "Agriculture & Livestock", "items": agri})
+            sections.append({"title": "Agriculture", "items": agri})
 
     # ---- Growth Points: the Growth Point Manager oversees every growth point
     if show(D.GROWTH_POINTS) or c("growth.manage"):
@@ -413,7 +413,7 @@ def build_nav(user):
     return sections
 
 
-SOCIAL_UNITS = ("Community services", "Public health & WASH", "Environment & natural resources", "Agriculture", "Agriculture & Livestock")
+SOCIAL_UNITS = ("Community services", "Public health & WASH", "Environment & natural resources", "Agriculture")
 
 
 def grouped(sections):
