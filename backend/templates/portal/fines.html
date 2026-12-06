@@ -2,9 +2,10 @@
 {% block content %}
 <h1>{{ title }}</h1>
 <ul class="object-tools no-print"><li><a href="{% url 'portal:fine_find' %}">Find a fine</a></li></ul>
-<div class="list-group shadow-sm">
-{% for f in items %}<div class="list-group-item"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ f.reference }} – {{ f.offence }}</strong><span class="badge {% if f.status == 'ISSUED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ f.get_status_display }}</span></div>
-<div class="small text-muted">{{ f.location }} · {{ f.date|date:"d M Y" }} · USD {{ f.amount|floatformat:2 }}</div>
-{% if f.bill and f.bill.outstanding > 0 %}<div class="small">Outstanding USD {{ f.bill.outstanding|floatformat:2 }}</div>{% endif %}</div>
-{% empty %}<div class="list-group-item text-muted">No fines.</div>{% endfor %}</div>
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<thead><tr><th>Fine</th><th>Offence</th><th>Place</th><th>Date</th><th class="text-end">Amount (USD)</th><th>Status</th></tr></thead>
+{% for f in items %}<tr><th class="field-first">{{ f.reference }}</th><td>{{ f.offence }}</td><td>{{ f.location }}</td><td>{{ f.date|date:"d M Y" }}</td><td class="text-end">{{ f.amount|floatformat:2 }}</td>
+<td>{{ f.get_status_display }}{% if f.bill and f.bill.outstanding > 0 %}<div class="small"><a href="{% url 'portal:pay_bills' %}?ids={{ f.bill_id }}">Pay USD {{ f.bill.outstanding|floatformat:2 }}</a></div>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="quiet">No fines.</td></tr>{% endfor %}</table></div>
+<p class="paginator">{{ items|length }} fine{{ items|length|pluralize }}</p></div>
 {% endblock %}

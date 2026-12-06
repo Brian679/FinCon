@@ -16,7 +16,6 @@
 <tr class="fw-bold"><td colspan="3">Total ({{ object.currency }})</td><td class="text-end">{{ object.total }}</td></tr></table>
 {% if object.attachment %}<p class="module-note"><a href="{{ object.attachment.url }}">Supporting document</a></p>{% endif %}</div>
 {% include "workflow/_files.html" %}
-<div class="module"><h2>History</h2><table class="w-100">{% for a in log %}<tr><td><strong>{{ a.stage }}</strong> – {{ a.decision_label }}<br><span class="quiet">{{ a.user }} · {{ a.timestamp }}</span>{% if a.comment %}<br><em>{{ a.comment }}</em>{% endif %}</td></tr>{% empty %}<tr><td class="quiet">Not submitted yet.</td></tr>{% endfor %}</table></div>
 {% endblock %}
 {% block below_details %}{% if can_cancel %}<form method="post" action="{% url 'workflow:fund_action' object.pk %}" class="no-print" onsubmit="return confirm('Withdraw this request?')">{% csrf_token %}<div class="submit-row"><button class="deletebutton" name="action" value="cancel">Withdraw request</button></div></form>{% endif %}{% endblock %}
 {% block actions %}

@@ -98,8 +98,6 @@ input[type=submit].default, .submit-row input.default { background: var(--defaul
 ul.object-tools { margin-top: -50px; }
 ul.object-tools li a { background: var(--close-button-bg); }
 ul.object-tools li a:hover { background: var(--close-button-hover-bg); }
-ul.object-tools li a.addlink { background-color: var(--crdc-green); }
-ul.object-tools li a.addlink:hover { background-color: var(--crdc-green-dark); }
 
 /* -------------------------------------------- statuses (no pill badges) */
 .badge { background: none !important; border-radius: 0; padding: 0 0 0 18px; font-weight: 600; font-size: 0.75rem; color: var(--body-medium-color) !important;
@@ -499,7 +497,7 @@ ul.object-tools button { display: block; float: left; padding: 3px 12px; border:
   color: var(--object-tools-fg); font-weight: 400; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; line-height: inherit; }
 ul.object-tools button:hover { background: var(--object-tools-hover-bg); }
 ul.object-tools a.dropdown-item, ul.object-tools button.dropdown-item { width: auto; }
-.submit-row a.deletelink { margin-left: auto; }
+.submit-row a.deletelink { margin-left: auto; height: auto; line-height: 1.2; padding: 10px 15px; display: inline-block; }
 .more-toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: .5rem 1rem; border-radius: .35rem; z-index: 2000; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 
@@ -530,3 +528,5 @@ input[type=submit].deletebutton:hover, button.deletebutton:hover { background: v
 #changelist .actions select { max-width: 100%; }
 /* the page column may shrink: wide tables scroll inside their module instead of pushing the page sideways */
 main.content, #content { min-width: 0; }
+.delete-confirmation a.cancel-link, .submit-row a.button { height: auto; line-height: 1.2; padding: 10px 15px; display: inline-block; vertical-align: middle; }
+.delete-confirmation input[type=submit] { vertical-align: middle; }
