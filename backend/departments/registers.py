@@ -19,7 +19,7 @@ from core.crud import BootstrapFormMixin, GenericCreateView, GenericListView, Ge
 from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
-from .models import (Burial, Councillor, DipTank, ImpoundedAnimal, StoreItem, StoreMovement, Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
+from .models import (BankReconciliation, LivestockPermit, ValuationEntry, Burial, Councillor, DipTank, ImpoundedAnimal, StoreItem, StoreMovement, Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
                      Appointment, RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
@@ -202,6 +202,26 @@ SPECS.update({
                       ("Balance", "balance_after"), ("Department", "department"), ("Issued to", "issued_to")],
                      ["item", "date", "kind", "quantity", "unit_cost", "department", "issued_to", "purchase_order", "funds_request", "document_number",
                       "notes"], ("date",), "kind", ["reference", "item__name", "item__code", "document_number"]),
+    "bankrec": (BankReconciliation, "finance/bank-reconciliations", "Bank Reconciliations", ("bankrec.view", "bankrec.prepare", "bankrec.approve"),
+                ("bankrec.prepare",),
+                [("Ref.", "reference"), ("Bank account", "bank_account"), ("Statement date", "period_end"), ("Statement (USD)", "statement_balance"),
+                 ("Cash book (USD)", "cashbook_balance"), ("Difference", "difference"), ("Status", "status")],
+                ["bank_account", "period_end", "statement_balance", "uncredited_deposits", "unpresented_payments", "bank_charges", "bank_interest",
+                 "other_items", "explanation"], ("period_end",), "status", ["reference", "bank_account__name", "explanation"]),
+    "valuations": (ValuationEntry, "finance/valuation-roll", "Valuation Roll – Rates", ("valuation.view", "valuation.manage", "valuation.approve"),
+                   ("valuation.manage", "valuation.approve"),
+                   [("Ref.", "reference"), ("Year", "roll_year"), ("Property", "property"), ("Land (USD)", "land_value"),
+                    ("Improvements (USD)", "improvements_value"), ("Total (USD)", "total_value"), ("Rates / month", "monthly_rates"), ("Status", "status")],
+                   ["property", "roll_year", "land_value", "improvements_value", "rate_in_dollar", "valuer", "effective_from", "notes"], ("effective_from",),
+                   "status", ["reference", "property__stand_number", "property__location", "property__account__name", "valuer"]),
+    "livestock": (LivestockPermit, "social/livestock-permits", "Livestock Movement Permits", ("livestock.view", "livestock.manage", "permits.monitor"),
+                  ("livestock.manage",),
+                  [("Ref.", "reference"), ("Travel", "travel_date"), ("Owner", "account"), ("Animals", lambda p: f"{p.number} {p.get_kind_display().lower()}"),
+                   ("From ward", "from_ward"), ("To", "destination"), ("Purpose", "purpose"), ("Levy", lambda p: "Paid" if p.levy_paid else f"USD {p.levy:,.2f} due"),
+                   ("Status", "status")],
+                  ["account", "kind", "number", "marks", "from_ward", "dip_tank", "destination", "purpose", "buyer", "vet_permit_number", "travel_date",
+                   "valid_until", "levy_per_head", "notes"], ("travel_date", "valid_until"), "status",
+                  ["reference", "account__name", "destination", "buyer", "vet_permit_number", "marks"]),
 })
 FORMS = {k: _form(v[0], v[6], v[7]) for k, v in SPECS.items()}
 
@@ -373,7 +393,61 @@ def _views(key):
     if key in ("works", "records"):
         Detail.action_url_name = f"registers:{key}_action"
         Detail.actions = _works_actions if key == "works" else _record_actions
+    if key in STAGES:
+        Detail.action_url_name = f"registers:{key}_stage"
+        Detail.actions = lambda self, obj, _k=key: STAGES[_k][0](self.request.user, obj)
+        Detail.fields = Detail.fields + STAGES[key][2]
     return slug, List, New, Edit, Detail
+
+
+def _bankrec_actions(u, r):
+    acts = []
+    if r.status in ("DRAFT", "RETURNED") and u.has_cap("bankrec.prepare"):
+        acts.append({"title": f"Submit for review (difference USD {r.difference:,.2f})", "fields": [],
+                     "buttons": [("submit", "Submit to the Treasurer", "primary")]})
+    if r.status == "SUBMITTED" and u.has_cap("bankrec.approve") and r.created_by_id != u.pk:
+        acts.append({"title": "Review", "fields": [("note", "Comment (required to return)", "textarea", None)],
+                     "buttons": [("approve", "Approve", "success"), ("return", "Return for correction", "outline-danger")]})
+    return acts
+
+
+def _valuation_actions(u, v):
+    acts = []
+    if v.status != "APPROVED" and u.has_cap("valuation.approve") and (v.created_by_id != u.pk or u.is_ceo):
+        acts.append({"title": f"Approve – rates become USD {v.monthly_rates:,.2f} a month (now USD {v.property.monthly_rates:,.2f})", "fields": [],
+                     "buttons": [("approve", "Approve and update the rates", "success")]})
+    if v.status != "APPROVED" and u.has_cap("valuation.manage", "valuation.approve"):
+        acts.append({"title": "Owner's objection", "fields": [("objection", "Objection", "textarea", None)], "buttons": [("object", "Record objection", "secondary")]})
+    return acts
+
+
+def _livestock_actions(u, p):
+    if p.status != "ISSUED" or not u.has_cap("livestock.manage", "permits.monitor"):
+        return []
+    buttons = [("complete", "Movement completed", "success")] + ([("cancel", "Cancel permit", "outline-danger")] if u.has_cap("livestock.manage") else [])
+    return [{"title": "Valid on the road now" if p.valid_now else ("Levy not yet paid" if not p.levy_paid else "Not valid today"),
+             "fields": [("note", "Note", "text", None)], "buttons": buttons}]
+
+
+def _stage_fn(name):
+    def run(*a, **k):
+        from . import services
+
+        return getattr(services, name)(*a, **k)
+    return run
+
+
+# key: (actions for the detail page, service function, extra detail fields)
+STAGES = {
+    "bankrec": (_bankrec_actions, _stage_fn("reconciliation_action"),
+                [("Cash book balance", "cashbook_balance"), ("Adjusted bank balance", "adjusted_bank"), ("Adjusted cash book", "adjusted_cashbook"),
+                 ("Unexplained difference", "difference"), ("Prepared by", "created_by"), ("Reviewed by", "reviewed_by"), ("Review comment", "review_note")]),
+    "valuations": (_valuation_actions, _stage_fn("valuation_action"),
+                   [("Total value", "total_value"), ("Annual rates", "annual_rates"), ("Monthly rates", "monthly_rates"), ("Owner's objection", "objection"),
+                    ("Approved by", "approved_by"), ("Previous monthly rates", "previous_rates")]),
+    "livestock": (_livestock_actions, _stage_fn("livestock_permit_action"),
+                  [("Levy (USD)", "levy"), ("Levy paid", "levy_paid"), ("Bill", "bill"), ("Valid on the road today", "valid_now")]),
+}
 
 
 def _staff_choices(dept=None):
@@ -436,6 +510,23 @@ urlpatterns = []
 for _k, (_slug, _L, _N, _E, _D) in VIEWS.items():
     urlpatterns += [path(f"{_slug}/", _L.as_view(), name=f"{_k}_list"), path(f"{_slug}/new/", _N.as_view(), name=f"{_k}_new"),
                     path(f"{_slug}/<uuid:pk>/", _D.as_view(), name=_k), path(f"{_slug}/<uuid:pk>/edit/", _E.as_view(), name=f"{_k}_edit")]
+
+
+def _stage_view(key):
+    model, view_caps = SPECS[key][0], SPECS[key][3]
+
+    @cap_required(*view_caps)
+    @require_POST
+    def view(request, pk):
+        obj = get_object_or_404(model.objects.alive(), pk=pk)
+        data = {k: v for k, v in request.POST.items() if k not in ("csrfmiddlewaretoken", "action")}
+        run_action(request, STAGES[key][1], request.user, obj, request.POST.get("action"), success="Updated.", **data)
+        return redirect(f"registers:{key}", pk=pk)
+    return view
+
+
+for _k in STAGES:
+    urlpatterns.append(path(f"{SPECS[_k][1]}/<uuid:pk>/stage/", _stage_view(_k), name=f"{_k}_stage"))
 from .data import data_hub  # noqa: E402
 
 urlpatterns += [path("admin/data/", data_hub, name="data_hub"),

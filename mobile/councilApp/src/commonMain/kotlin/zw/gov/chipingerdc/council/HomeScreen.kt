@@ -153,6 +153,10 @@ fun CouncilMenu(ctx: Ctx) {
             add(Tile("PAYE tax tables", Screen.TaxTables))
         }
         if (me.can("budget.view")) add(Tile("Budget vs actual", Screen.Budget))
+        if (me.can("bankrec.view", "bankrec.prepare", "bankrec.approve")) add(reg("Bank Reconciliations", "bank_reconciliations", "bankrec.prepare"))
+        if (me.can("valuation.view", "valuation.manage", "valuation.approve"))
+            add(Tile("Valuation Roll – Rates", Screen.Register("valuations"),
+                add = if (me.can("valuation.manage", "valuation.approve")) Screen.RegisterForm("valuations", null) else null))
         if (me.can("finance.reports", "reports.executive")) add(Tile("Financial reports", Screen.FinanceReport))
         if (me.can("fines.view")) add(Tile("Fines & penalties", Screen.Register("fines"), add = if (me.can("fines.issue")) Screen.NewFine else null))
         if (me.department != "SOCIAL") {
@@ -230,6 +234,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("farms.view", "farms.manage")) { add(Tile("Farms", Screen.Farms)); add(reg("Farmers & plots", "farms", "farms.manage")) }
         if (me.can("diptanks.view", "diptanks.manage", "farms.view")) add(reg("Dip Tanks – Livestock Dipping", "dip_tanks", "diptanks.manage"))
         if (me.can("pound.view", "pound.manage")) add(reg("Pound Register – Impounded Livestock", "impounded_animals", "pound.manage"))
+        if (me.can("livestock.view", "livestock.manage")) add(reg("Livestock Movement Permits", "livestock_permits", "livestock.manage"))
         if (me.can("stands.view") && !me.can("stands.manage")) add(Tile("Housing & stands (Growth Points)", Screen.Stands))
     }
     val growth = buildList {
@@ -291,6 +296,9 @@ fun CouncilMenu(ctx: Ctx) {
             if (me.can("burials.view", "burials.manage")) add(reg("Cemeteries – Burial Register", "burials", "burials.manage"))
             if (me.can("pound.view", "pound.manage")) add(reg("Pound Register – Impounded Livestock", "impounded_animals", "pound.manage"))
             if (me.can("diptanks.view", "diptanks.manage")) add(reg("Dip Tanks – Livestock Dipping", "dip_tanks", "diptanks.manage"))
+            if (me.can("livestock.view", "livestock.manage", "permits.monitor")) add(reg("Livestock Movement Permits", "livestock_permits", "livestock.manage"))
+            if (me.can("valuation.view", "valuation.manage", "valuation.approve")) add(Tile("Valuation Roll – Rates", Screen.Register("valuations")))
+            if (me.can("bankrec.view", "bankrec.prepare", "bankrec.approve")) add(reg("Bank Reconciliations", "bank_reconciliations", "bankrec.prepare"))
         })
     }.filter { it.second.isNotEmpty() }.let { secs ->
         val seen = mutableSetOf<Screen>()

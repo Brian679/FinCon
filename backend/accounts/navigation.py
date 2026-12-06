@@ -11,6 +11,9 @@ ADD_LINKS = {
     "registers:councillors_list": ("registers:councillors_new", "councillors.manage"), "registers:burials_list": ("registers:burials_new", "burials.manage"),
     "registers:pound_list": ("registers:pound_new", "pound.manage"), "registers:diptanks_list": ("registers:diptanks_new", "diptanks.manage"),
     "registers:stores_items_list": ("registers:stores_items_new", "stores.manage"),
+    "registers:bankrec_list": ("registers:bankrec_new", "bankrec.prepare"),
+    "registers:valuations_list": ("registers:valuations_new", ("valuation.manage", "valuation.approve")),
+    "registers:livestock_list": ("registers:livestock_new", "livestock.manage"),
     "registers:stores_moves_list": ("registers:stores_moves_new", "stores.manage"),
     "finance:business_types": ("finance:business_type_new", ("licence.approve", "billing.run")),
     "finance:receipts": ("finance:receipt_new", "receipt.create"), "finance:accounts": ("finance:account_new", "accounts.manage"),
@@ -179,6 +182,10 @@ def build_nav(user):
             fin.append(_item("Budget vs actual", "finance:budget"))
         if c("bank.manage", "finance.view_all"):
             fin += [_item("Bank accounts & cashbook", "finance:banks"), _item("Exchange rates", "finance:rates")]
+        if c("bankrec.view", "bankrec.prepare", "bankrec.approve"):
+            fin.append(_item("Bank Reconciliations", "registers:bankrec_list"))
+        if c("valuation.view", "valuation.manage", "valuation.approve"):
+            fin.append(_item("Valuation Roll – Rates", "registers:valuations_list"))
         if c("payments.online_view"):
             fin.append(_item("Online payments", "finance:online_payments"))
         if c("finance.reports"):
@@ -313,6 +320,8 @@ def build_nav(user):
             agri.append(_item("Dip Tanks – Livestock Dipping", "registers:diptanks_list"))
         if c("pound.view", "pound.manage"):
             agri.append(_item("Pound Register – Impounded Livestock", "registers:pound_list"))
+        if c("livestock.view", "livestock.manage"):
+            agri.append(_item("Livestock Movement Permits", "registers:livestock_list"))
         if agri:
             sections.append({"title": "Agriculture", "items": agri})
 
@@ -385,6 +394,9 @@ def build_nav(user):
         ("Cemeteries – Burial Register", "registers:burials_list", ("burials.view", "burials.manage")),
         ("Pound Register – Impounded Livestock", "registers:pound_list", ("pound.view", "pound.manage")),
         ("Dip Tanks – Livestock Dipping", "registers:diptanks_list", ("diptanks.view", "diptanks.manage")),
+        ("Livestock Movement Permits", "registers:livestock_list", ("livestock.view", "livestock.manage", "permits.monitor")),
+        ("Valuation Roll – Rates", "registers:valuations_list", ("valuation.view", "valuation.manage", "valuation.approve")),
+        ("Bank Reconciliations", "registers:bankrec_list", ("bankrec.view", "bankrec.prepare", "bankrec.approve")),
     ) if c(*caps)]
     extra = [i for i in extra if i and i["url"] not in shown]
     if extra:

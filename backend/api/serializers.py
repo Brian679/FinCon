@@ -1095,3 +1095,21 @@ StoreItemSerializer = _with(_reg_serializer(dm.StoreItem, ["code", "name", "unit
                             below_reorder=serializers.BooleanField(read_only=True))
 StoreMovementSerializer = _reg_serializer(dm.StoreMovement, ["reference", "item", "date", "kind", "quantity", "unit_cost", "department", "issued_to",
                                                              "purchase_order", "funds_request", "document_number", "balance_after", "notes"])
+BankReconciliationSerializer = _with(_reg_serializer(dm.BankReconciliation, ["reference", "bank_account", "period_end", "statement_balance", "cashbook_balance",
+                                                                             "uncredited_deposits", "unpresented_payments", "bank_charges", "bank_interest",
+                                                                             "other_items", "explanation", "status", "reviewed_by", "reviewed_at",
+                                                                             "review_note", "created_by"]),
+                                     adjusted_bank=serializers.DecimalField(14, 2, read_only=True),
+                                     adjusted_cashbook=serializers.DecimalField(14, 2, read_only=True),
+                                     difference=serializers.DecimalField(14, 2, read_only=True))
+ValuationSerializer = _with(_reg_serializer(dm.ValuationEntry, ["reference", "property", "roll_year", "land_value", "improvements_value", "rate_in_dollar",
+                                                                "valuer", "effective_from", "status", "objection", "approved_by", "approved_at",
+                                                                "previous_rates", "notes", "created_by"]),
+                            total_value=serializers.DecimalField(14, 2, read_only=True), annual_rates=serializers.DecimalField(14, 2, read_only=True),
+                            monthly_rates=serializers.DecimalField(14, 2, read_only=True),
+                            current_rates=serializers.DecimalField(14, 2, read_only=True, source="property.monthly_rates"))
+LivestockPermitSerializer = _with(_reg_serializer(dm.LivestockPermit, ["reference", "account", "kind", "number", "marks", "from_ward", "dip_tank",
+                                                                       "destination", "purpose", "buyer", "vet_permit_number", "travel_date", "valid_until",
+                                                                       "levy_per_head", "bill", "status", "notes"]),
+                                  levy=serializers.DecimalField(14, 2, read_only=True), levy_paid=serializers.BooleanField(read_only=True),
+                                  valid_now=serializers.BooleanField(read_only=True))

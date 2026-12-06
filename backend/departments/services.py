@@ -854,3 +854,115 @@ def statutory_alerts():
                "/staff/admin/stores-items/")
         sent += 1
     return sent
+
+
+# ------------------------------------------------------------------ bank reconciliation, valuation roll, livestock permits
+@transaction.atomic
+def reconciliation_action(user, rec, action, note=""):
+    """Prepared by an accountant (submit), reviewed by the Treasurer – never the same person (approve / return)."""
+    from finance.services import notify, users_with_cap
+
+    from .models import BankReconciliation as BR
+
+    rec = BR.objects.select_for_update().get(pk=rec.pk)
+    if action == "submit":
+        _need(user, "bankrec.prepare")
+        if rec.status not in (BR.Status.DRAFT, BR.Status.RETURNED):
+            raise ValidationError("This reconciliation has already been submitted.")
+        rec.save()                                               # refresh the cash book balance to the latest postings
+        if rec.difference != 0:
+            raise ValidationError(f"The reconciliation does not balance: unexplained difference of USD {rec.difference:,.2f}. "
+                                  "Find and enter the missing reconciling items first.")
+        if (rec.uncredited_deposits or rec.unpresented_payments or rec.bank_charges or rec.bank_interest or rec.other_items) and not rec.explanation.strip():
+            raise ValidationError("Explain the reconciling items (dates and references) before submitting.")
+        rec.status = BR.Status.SUBMITTED
+        notify([u for u in users_with_cap("bankrec.approve") if u.pk != user.pk], f"Bank reconciliation to review: {rec.reference}",
+               f"{rec.bank_account.name} at {rec.period_end:%d %b %Y}, prepared by {user.get_full_name()}.", f"/staff/finance/bank-reconciliations/{rec.pk}/")
+    elif action in ("approve", "return"):
+        _need(user, "bankrec.approve")
+        if rec.status != BR.Status.SUBMITTED:
+            raise ValidationError("Only a submitted reconciliation can be reviewed.")
+        if rec.created_by_id == user.pk:
+            raise PermissionDenied("The reconciliation must be reviewed by someone other than the person who prepared it.")
+        if action == "return" and not note.strip():
+            raise ValidationError("Say what needs correcting.")
+        rec.status = BR.Status.APPROVED if action == "approve" else BR.Status.RETURNED
+        rec.reviewed_by, rec.reviewed_at, rec.review_note = user, timezone.now(), note
+        if rec.created_by_id:
+            msg = (f"Approved by {user.get_full_name()}." + (f" Post the bank charges (USD {rec.bank_charges:,.2f}) and interest (USD {rec.bank_interest:,.2f}) "
+                   "to the cash book." if rec.bank_charges or rec.bank_interest else "")) if action == "approve" else f"Returned: {note}"
+            notify([rec.created_by], f"Bank reconciliation {rec.reference} {'approved' if action == 'approve' else 'returned'}", msg,
+                   f"/staff/finance/bank-reconciliations/{rec.pk}/")
+    else:
+        raise ValidationError("Unknown action.")
+    BR.objects.filter(pk=rec.pk).update(status=rec.status, reviewed_by=rec.reviewed_by, reviewed_at=rec.reviewed_at, review_note=rec.review_note,
+                                        updated_at=timezone.now())
+    rec.refresh_from_db()
+    _record(rec, "Bank reconciliation", action.upper(), user, note)
+    return rec
+
+
+@transaction.atomic
+def valuation_action(user, v, action, objection="", note=""):
+    """Approve a valuation (sets the property's value and monthly rates, and tells the owner) or record an owner's objection."""
+    from core.messaging import notify_client
+    from finance.models import Property
+
+    from .models import ValuationEntry as VE
+
+    v = VE.objects.select_for_update().select_related("property__account").get(pk=v.pk)
+    if action == "object":
+        _need(user, "valuation.manage", "valuation.approve")
+        if v.status == VE.Status.APPROVED:
+            raise ValidationError("The valuation is already approved. Record the objection against next year's roll.")
+        if not objection.strip():
+            raise ValidationError("Enter the owner's objection.")
+        v.status, v.objection = VE.Status.OBJECTION, objection.strip()
+    elif action == "approve":
+        _need(user, "valuation.approve")
+        if v.status == VE.Status.APPROVED:
+            raise ValidationError("Already approved.")
+        if v.created_by_id == user.pk and not user.is_ceo:
+            raise PermissionDenied("The valuation must be approved by someone other than the officer who entered it.")
+        prop = Property.objects.select_for_update().get(pk=v.property_id)
+        v.previous_rates = prop.monthly_rates
+        prop.valuation, prop.monthly_rates = v.total_value, v.monthly_rates
+        prop.save(update_fields=["valuation", "monthly_rates", "updated_at"])
+        v.status, v.approved_by, v.approved_at = VE.Status.APPROVED, user, timezone.now()
+        v.effective_from = v.effective_from or timezone.localdate()
+        acc = prop.account
+        if acc.phone or acc.portal_users.exists():
+            notify_client(users=list(acc.portal_users.all()), phone=acc.phone, sent_by=user, campaign="Valuation roll",
+                          account_number=acc.account_number, subject=f"Valuation {v.roll_year} – stand {prop.stand_number}, {prop.location}",
+                          body=f"Stand {prop.stand_number}, {prop.location} is valued at USD {v.total_value:,.2f} for {v.roll_year}. Rates from "
+                               f"{v.effective_from:%d %b %Y}: USD {v.monthly_rates:,.2f} a month (was USD {v.previous_rates:,.2f}). "
+                               "You may object in writing to the Treasurer within 30 days.")
+    else:
+        raise ValidationError("Unknown action.")
+    VE.objects.filter(pk=v.pk).update(status=v.status, objection=v.objection, approved_by=v.approved_by, approved_at=v.approved_at,
+                                      effective_from=v.effective_from, previous_rates=v.previous_rates, updated_at=timezone.now())
+    v.refresh_from_db()
+    _record(v, "Valuation roll", action.upper(), user, note or objection)
+    return v
+
+
+@transaction.atomic
+def livestock_permit_action(user, permit, action, note=""):
+    from .models import LivestockPermit as LP
+
+    _need(user, "livestock.manage", "permits.monitor")
+    permit = LP.objects.select_for_update().get(pk=permit.pk)
+    if permit.status != LP.Status.ISSUED:
+        raise ValidationError("This permit is already closed.")
+    if action == "complete":
+        permit.status = LP.Status.USED
+    elif action == "cancel":
+        _need(user, "livestock.manage")
+        if permit.bill_id and permit.bill.amount_paid > 0:
+            raise ValidationError("The levy has been paid. Ask Finance to refund or credit it before cancelling.")
+        permit.status = LP.Status.CANCELLED
+    else:
+        raise ValidationError("Unknown action.")
+    permit.save()
+    _record(permit, "Livestock movement permit", action.upper(), user, note)
+    return permit

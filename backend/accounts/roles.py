@@ -360,3 +360,21 @@ for _role, _caps in {
 }.items():
     if _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps
+
+# Bank reconciliation (prepared by the Accountant, reviewed by the Treasurer), the valuation roll (rates) and livestock
+# movement permits (Environmental Management & Agricultural Officer; checked on the road by natural resources monitors).
+for _role, _caps in {
+    "ACCOUNTANT": {"bankrec.prepare", "bankrec.view", "valuation.manage", "valuation.view", "livestock.view"},
+    "TREASURER": {"bankrec.approve", "bankrec.view", "valuation.approve", "valuation.view", "livestock.view"},
+    "REVENUE_CLERK": {"valuation.view", "livestock.view"},
+    "CEO": {"bankrec.view", "valuation.view", "livestock.view"},
+    "CHIEF_AUDITOR": {"bankrec.view", "valuation.view", "livestock.view"},
+    "AUDITOR": {"bankrec.view", "valuation.view", "livestock.view"},
+    "LAND_OFFICER": {"valuation.manage", "valuation.view"},
+    "GROWTH_POINT_MANAGER": {"valuation.manage", "valuation.view"},
+    "NATURAL_RESOURCES_OFFICER": {"livestock.manage", "livestock.view"},
+    "SOCIAL_HEAD": {"livestock.manage", "livestock.view"},
+    "NR_MONITOR": {"livestock.view"},
+}.items():
+    if _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps

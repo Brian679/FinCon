@@ -3,6 +3,7 @@ package zw.gov.chipingerdc.council
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import zw.gov.chipingerdc.shared.ui.FieldSpec
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
 /** Statutory council functions: ward councillors, cemeteries, the pound, dip tanks and council stores (same registers as the website). */
@@ -83,4 +84,67 @@ val STATUTORY_REGISTERS: List<RegisterSpec> = listOf(
         line = { "${it.v("item_name")} – ${it.v("kind_label")}" to "${it.v("reference")} · ${prettyDate(it.v("date"))} · ${it.v("quantity")}" +
             " · balance ${it.v("balance_after")}" + (if (it.v("issued_to_name").isNotBlank()) "\n${it.v("department_label")} – ${it.v("issued_to_name")}" else "") },
         editable = { false }, tone = { if (it.v("kind") == "OUT") "IN_PROGRESS" else "ACTIVE" }),
+    RegisterSpec("bank_reconciliations", "bank_reconciliations", "Bank Reconciliations", "bank reconciliation",
+        listOf("bankrec.view", "bankrec.prepare", "bankrec.approve"), listOf("bankrec.prepare"),
+        listOf(RField("bank_account", "Bank account", "pick", required = true, ref = "bank_accounts|name"),
+            RField("period_end", "Statement date – month end (YYYY-MM-DD)", "date", required = true),
+            RField("statement_balance", "Balance on the bank statement (USD)", "number", required = true),
+            RField("uncredited_deposits", "Deposits not yet on the statement (+)", "number"),
+            RField("unpresented_payments", "Payments not yet through the bank (−)", "number"),
+            RField("bank_charges", "Bank charges not in the cash book", "number"), RField("bank_interest", "Interest not in the cash book", "number"),
+            RField("other_items", "Other reconciling items (+/−)", "number"), RField("explanation", "Reconciling items explained", "multiline")),
+        line = { "${it.v("bank_account_name")} – ${prettyDate(it.v("period_end"))}" to
+            "${it.v("reference")} · statement USD ${it.v("statement_balance")} · cash book USD ${it.v("cashbook_balance")}\nDifference USD ${it.v("difference")}" },
+        extra = { listOf("Adjusted bank balance" to it.v("adjusted_bank"), "Adjusted cash book" to it.v("adjusted_cashbook"),
+            "Unexplained difference" to it.v("difference"), "Reviewed by" to it.v("reviewed_by_name"), "Review comment" to it.v("review_note")) },
+        actions = listOf(
+            RAction("Submit to the Treasurer", "bankrec.action", "reconciliation", listOf("submit" to "Submit for review"), emptyList(),
+                listOf("bankrec.prepare")) { o, _ -> o.v("status") in listOf("DRAFT", "RETURNED") },
+            RAction("Review", "bankrec.action", "reconciliation", listOf("approve" to "Approve", "return" to "Return for correction"),
+                listOf(FieldSpec("note", "Comment (required to return)", "multiline")), listOf("bankrec.approve")) { o, c ->
+                o.v("status") == "SUBMITTED" && o.v("created_by") != c.me.id.toString() }),
+        editable = { it.v("status") in listOf("DRAFT", "RETURNED") },
+        tone = { when (it.v("status")) { "APPROVED" -> "CLOSED"; "RETURNED" -> "URGENT"; "SUBMITTED" -> "WAITING"; else -> "IN_PROGRESS" } }),
+    RegisterSpec("valuations", "valuations", "Valuation Roll – Rates", "valuation", listOf("valuation.view", "valuation.manage", "valuation.approve"),
+        listOf("valuation.manage", "valuation.approve"),
+        listOf(RField("property", "Property (stand)", "pick", required = true, ref = "properties|stand_number"), RField("roll_year", "Roll year", "int"),
+            RField("land_value", "Land value (USD)", "number"), RField("improvements_value", "Improvements value (USD)", "number"),
+            RField("rate_in_dollar", "Rate in the dollar per year (e.g. 0.01)", "number", required = true), RField("valuer", "Valuer"),
+            RField("effective_from", "Rates effective from (YYYY-MM-DD)", "date"), RField("notes", "Notes", "multiline")),
+        line = { "${it.v("property_name")} (${it.v("roll_year")})" to
+            "${it.v("reference")} · value USD ${it.v("total_value")}\nRates USD ${it.v("monthly_rates")} a month (now USD ${it.v("current_rates")})" },
+        amount = { it.v("total_value") },
+        extra = { listOf("Annual rates" to it.v("annual_rates"), "Owner's objection" to it.v("objection"), "Approved by" to it.v("approved_by_name")) },
+        actions = listOf(
+            RAction("Approve – updates the rates and tells the owner", "valuation.action", "valuation", listOf("approve" to "Approve"), emptyList(),
+                listOf("valuation.approve")) { o, c -> o.v("status") != "APPROVED" && (o.v("created_by") != c.me.id.toString() || c.me.isCeo) },
+            RAction("Owner's objection", "valuation.action", "valuation", listOf("object" to "Record objection"),
+                listOf(FieldSpec("objection", "Objection", "multiline")), listOf("valuation.manage", "valuation.approve")) { o, _ -> o.v("status") != "APPROVED" }),
+        editable = { it.v("status") != "APPROVED" },
+        tone = { when (it.v("status")) { "APPROVED" -> "CLOSED"; "OBJECTION" -> "URGENT"; else -> "WAITING" } }),
+    RegisterSpec("livestock_permits", "livestock_permits", "Livestock Movement Permits", "livestock permit",
+        listOf("livestock.view", "livestock.manage", "permits.monitor"), listOf("livestock.manage"),
+        listOf(RField("account", "Owner (council account)", "account", required = true),
+            RField("kind", "Animals", "choice", listOf("CATTLE" to "Cattle", "GOATS" to "Goats", "SHEEP" to "Sheep", "DONKEYS" to "Donkeys", "PIGS" to "Pigs",
+                "OTHER" to "Other")),
+            RField("number", "Number of animals", "int", required = true), RField("marks", "Brand / ear marks"),
+            RField("from_ward", "From ward", "int", required = true), RField("dip_tank", "Dip tank", "pick", ref = "dip_tanks|name"),
+            RField("destination", "Destination", required = true),
+            RField("purpose", "Purpose", "choice", listOf("SALE" to "Sale", "SLAUGHTER" to "Slaughter", "GRAZING" to "Grazing",
+                "TRANSFER" to "Transfer to a new owner", "OTHER" to "Other"), required = true),
+            RField("buyer", "Buyer / receiver"), RField("vet_permit_number", "Veterinary movement permit no. (sale / slaughter)"),
+            RField("travel_date", "Travel date (YYYY-MM-DD)", "date"), RField("valid_until", "Valid until (YYYY-MM-DD)", "date"),
+            RField("levy_per_head", "Council levy per animal (USD)", "number"), RField("notes", "Notes", "multiline")),
+        line = { "${it.v("number")} ${it.v("kind_label").lowercase()} → ${it.v("destination")}" to
+            "${it.v("reference")} · ${it.v("account_name")} · ${it.v("purpose_label")}\nTravel ${prettyDate(it.v("travel_date"))}" +
+            (if (it.v("levy_paid") == "true") " · levy paid" else " · levy USD ${it.v("levy")} not paid") },
+        amount = { it.v("levy") },
+        extra = { listOf("Valid on the road today" to if (it.v("valid_now") == "true") "Yes" else "No") },
+        actions = listOf(
+            RAction("Movement", "livestock.action", "permit", listOf("complete" to "Movement completed", "cancel" to "Cancel permit"),
+                listOf(FieldSpec("note", "Note")), listOf("livestock.manage")) { o, _ -> o.v("status") == "ISSUED" },
+            RAction("Checkpoint", "livestock.action", "permit", listOf("complete" to "Movement completed"), emptyList(),
+                listOf("permits.monitor")) { o, c -> o.v("status") == "ISSUED" && !c.me.can("livestock.manage") }),
+        editable = { it.v("status") == "ISSUED" && it.v("bill").isBlank() },
+        tone = { when { it.v("status") != "ISSUED" -> "CLOSED"; it.v("valid_now") == "true" -> "ACTIVE"; else -> "WAITING" } }),
 )

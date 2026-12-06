@@ -103,6 +103,7 @@ REVENUE_HEADS = [
     ("CESSION", "Cession (transfer) fee", "LAND", 50, "ONCE", "I-150"),
     ("BURIAL", "Burial order / cemetery fee", "FEES", 10, "ONCE", "I-130"),
     ("POUND", "Pound fees (impounded livestock)", "FINES", 5, "ONCE", "I-130"),
+    ("LIVESTOCK", "Livestock movement levy", "LEVY", 2, "ONCE", "I-130"),
     ("FINES", "By-law fines & penalties", "FINES", 0, "ONCE", "I-130"),
     ("PENALTY", "Late payment penalties", "FINES", 0, "ONCE", "I-130"),
     ("TROPHY", "CAMPFIRE trophy fees", "FEES", 0, "ONCE", "I-130"),
@@ -462,6 +463,32 @@ class Command(BaseCommand):
                                         date=today - timedelta(days=4), document_number="IV-0012", created_by=u["procurement"])
         dm.StoreMovement.objects.create(item=items["DIP-010"], kind="OUT", quantity=80, department="SOCIAL", issued_to=u["social.director"],
                                         date=today - timedelta(days=2), document_number="IV-0013", created_by=u["procurement"])
+        # livestock movement permits (the levy is billed to the owner's account)
+        mutema = dm.DipTank.objects.filter(name="Mutema").first()
+        dm.LivestockPermit.objects.create(account=acc, kind="CATTLE", number=5, marks="FM brand, left ear notch", from_ward=12, dip_tank=mutema,
+                                          destination="Mutare cattle sale pens", purpose="SALE", buyer="Manica Livestock Traders",
+                                          vet_permit_number="DVS-MUT-2026-0412", travel_date=today, created_by=u["natres.officer"])
+        dm.LivestockPermit.objects.create(account=acc, kind="GOATS", number=8, from_ward=12, destination="Ward 14 grazing (Chief's consent)",
+                                          purpose="GRAZING", levy_per_head=Decimal("0"), travel_date=today - timedelta(days=10), status="USED", created_by=u["natres.officer"])
+        # valuation roll: proposed values for business centre stands, waiting for the Treasurer
+        from finance.models import BankAccount, Property
+
+        for prop in Property.objects.alive().filter(land_use="COM", area__isnull=False).order_by("stand_number")[:4]:
+            dm.ValuationEntry.objects.create(property=prop, land_value=Decimal("6000"), improvements_value=Decimal("18000"), rate_in_dollar=Decimal("0.0200"),
+                                             valuer="District valuer (demo)", created_by=u["accountant"])
+        # last month's bank reconciliation, prepared and waiting for the Treasurer's review
+        bank = BankAccount.objects.filter(currency="USD", is_active=True).first()
+        if bank:
+            end = today.replace(day=1) - timedelta(days=1)
+            rec = dm.BankReconciliation(bank_account=bank, period_end=end, statement_balance=Decimal("0"), unpresented_payments=Decimal("250"),
+                                        bank_charges=Decimal("12.50"), explanation="Cheque 001245 (ZESA, 28th) not yet presented – USD 250.00.\n"
+                                        "Bank charges for the month – USD 12.50 (to be posted).", created_by=u["accountant"])
+            rec.save()
+            rec.statement_balance = rec.cashbook_balance - Decimal("12.50") + Decimal("250")
+            rec.save()
+            from departments.services import reconciliation_action
+
+            reconciliation_action(u["accountant"], rec, "submit")
 
     def _demo_vouchers(self, u):
         """Itemised payment vouchers at each approval stage (illustrative)."""

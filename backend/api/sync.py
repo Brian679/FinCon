@@ -88,7 +88,7 @@ def _finding_scope(user):
 
 def staff_entities(user):
     c = user.has_cap
-    fin_accounts = c("accounts.manage", "finance.view_all", "receipt.create", "growth.manage")   # Growth Point Manager: shops / houses / stands
+    fin_accounts = c("accounts.manage", "finance.view_all", "receipt.create", "growth.manage", "valuation.manage", "valuation.approve", "livestock.manage")   # Growth Point Manager: shops / houses / stands
     return {
         "service_standards": (ServiceStandard.objects.all(), s.ServiceStandardSerializer),
         "revenue_heads": (RevenueHead.objects.all(), s.RevenueHeadSerializer),
@@ -155,7 +155,7 @@ def staff_entities(user):
         "suppliers": (s.Supplier.objects.all(), s.SupplierSerializer) if c("supplier.manage", "procurement.order", "voucher.prepare") else None,
         "purchase_orders": (s.PurchaseOrder.objects.select_related("supplier", "requisition"), s.PurchaseOrderSerializer)
         if c("procurement.order", "finance.view_all", "voucher.prepare") else None,
-        "bank_accounts": (s.BankAccount.objects.filter(is_active=True), s.BankAccountSerializer) if c("voucher.pay", "bank.manage", "finance.view_all") else None,
+        "bank_accounts": (s.BankAccount.objects.filter(is_active=True), s.BankAccountSerializer) if c("voucher.pay", "bank.manage", "finance.view_all", "bankrec.prepare", "bankrec.view", "bankrec.approve") else None,
         "correspondence": (wf.letter_scope(user, s.Correspondence.objects.select_related("assigned_to", "addressed_to", "task", "created_by")),
                            s.CorrespondenceSerializer),
         "phone_messages": (wf.phone_message_scope(user, s.PhoneMessage.objects.select_related("for_user", "taken_by")), s.PhoneMessageSerializer),
@@ -193,6 +193,12 @@ def staff_entities(user):
         "store_items": (s.dm.StoreItem.objects.all(), s.StoreItemSerializer) if c("stores.view", "stores.manage") else None,
         "store_movements": (s.dm.StoreMovement.objects.select_related("item", "issued_to"), s.StoreMovementSerializer)
         if c("stores.view", "stores.manage") else None,
+        "bank_reconciliations": (s.dm.BankReconciliation.objects.select_related("bank_account", "reviewed_by", "created_by"), s.BankReconciliationSerializer)
+        if c("bankrec.view", "bankrec.prepare", "bankrec.approve") else None,
+        "valuations": (s.dm.ValuationEntry.objects.select_related("property", "approved_by", "created_by"), s.ValuationSerializer)
+        if c("valuation.view", "valuation.manage", "valuation.approve") else None,
+        "livestock_permits": (s.dm.LivestockPermit.objects.select_related("account", "dip_tank", "bill"), s.LivestockPermitSerializer)
+        if c("livestock.view", "livestock.manage", "permits.monitor") else None,
         "quotations": (s.dm.SupplierQuotation.objects.select_related("supplier", "requisition", "funds_request"), s.QuotationSerializer)
         if c("quotations.view", "quotations.manage", "procurement.order") else None,
         "vacancies": (s.dm.Vacancy.objects.all(), s.VacancySerializer) if c("recruitment.manage", "hr.view") else None,
@@ -553,6 +559,21 @@ def op_business_register(user, p):
     return "properties", s.PropertySerializer(prop).data
 
 
+def op_bankrec_action(user, p):
+    r = dept.reconciliation_action(user, _get(s.dm.BankReconciliation, p["reconciliation"]), p.get("action"), note=p.get("note", ""))
+    return "bank_reconciliations", s.BankReconciliationSerializer(r).data
+
+
+def op_valuation_action(user, p):
+    v = dept.valuation_action(user, _get(s.dm.ValuationEntry, p["valuation"]), p.get("action"), objection=p.get("objection", ""), note=p.get("note", ""))
+    return "valuations", s.ValuationSerializer(v).data
+
+
+def op_livestock_action(user, p):
+    lp = dept.livestock_permit_action(user, _get(s.dm.LivestockPermit, p["permit"]), p.get("action"), note=p.get("note", ""))
+    return "livestock_permits", s.LivestockPermitSerializer(lp).data
+
+
 def op_stand_action(user, p):
     st = dept.stand_action(user, _get(StandApplication, p["stand"]), p["action"], stand=p.get("allocated_stand", ""), note=p.get("note", ""),
                            deposit=p.get("deposit") or None, price=p.get("price") or None, percent=p.get("percent") or None,
@@ -873,8 +894,9 @@ def op_payslip_pay(user, p):
 # ------------------------------------------------- fines & Social Services
 def _form_save(user, p, form_cls, model, cap, entity, serializer, prepare=None):
     """Create or edit a register record from the app with the same form (and rules) as the website."""
-    if not user.has_cap(cap):
-        raise PermissionDenied(f"You need: {cap}")
+    caps = cap if isinstance(cap, tuple) else (cap,)
+    if not user.has_cap(*caps):
+        raise PermissionDenied(f"You need: {', '.join(caps)}")
     instance = model.objects.alive().filter(pk=p.get("id")).first() if p.get("id") else None
     data = {k: v for k, v in p.items() if k not in ("id",)}
     if instance is not None:   # an edit only sends what changed – keep the rest
@@ -942,6 +964,9 @@ def op_register_save(user, p):
         "dip_tanks": (_regs.form_for("diptanks"), s.dm.DipTank, "diptanks.manage", s.DipTankSerializer, None),
         "store_items": (_regs.form_for("stores_items"), s.dm.StoreItem, "stores.manage", s.StoreItemSerializer, None),
         "store_movements": (_regs.form_for("stores_moves"), s.dm.StoreMovement, "stores.manage", s.StoreMovementSerializer, None),
+        "bank_reconciliations": (_regs.form_for("bankrec"), s.dm.BankReconciliation, "bankrec.prepare", s.BankReconciliationSerializer, None),
+        "valuations": (_regs.form_for("valuations"), s.dm.ValuationEntry, ("valuation.manage", "valuation.approve"), s.ValuationSerializer, None),
+        "livestock_permits": (_regs.form_for("livestock"), s.dm.LivestockPermit, "livestock.manage", s.LivestockPermitSerializer, None),
     }
     if reg not in kinds:
         raise ValidationError("Unknown register.")
@@ -1075,6 +1100,9 @@ STAFF_OPS = {
     "task.create": op_task_create,
     "stand.action": op_stand_action,
     "business.register": op_business_register,
+    "bankrec.action": op_bankrec_action,
+    "valuation.action": op_valuation_action,
+    "livestock.action": op_livestock_action,
     "project.update": op_project_update,
     "finding.respond": op_finding_respond,
     "incident.create": op_incident_create,

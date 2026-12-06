@@ -1,5 +1,7 @@
 """Department-specific registers for Administration (HR), Social Services,
 Technical Services and Internal Audit."""
+import builtins
+
 from django.conf import settings
 from django.db import models
 
@@ -1858,3 +1860,251 @@ class StoreMovement(SyncModel):
     @property
     def value(self):
         return abs(self.quantity) * self.unit_cost
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Finance controls and revenue: monthly bank reconciliation, the valuation roll (rates), livestock movement permits.
+# ---------------------------------------------------------------------------------------------------------------------
+
+def cashbook_balance(bank_account, as_at):
+    """The council's own record of a bank account at the end of a day: opening balance + receipts banked to it − vouchers
+    and salaries paid from it, up to that date."""
+    from django.db.models import Sum
+
+    from finance.models import PaymentVoucher, Receipt
+
+    if as_at < bank_account.opening_date:
+        return bank_account.opening_balance
+    rec = bank_account.receipts.alive().filter(status__in=Receipt.COUNTABLE, created_at__date__lte=as_at).aggregate(t=Sum("base_amount"))["t"] or 0
+    vou = bank_account.vouchers.alive().filter(status=PaymentVoucher.Status.PAID, paid_at__date__lte=as_at).aggregate(t=Sum("amount"))["t"] or 0
+    sal = bank_account.salary_payments.filter(is_deleted=False, paid_on__lte=as_at).aggregate(t=Sum("amount"))["t"] or 0
+    return bank_account.opening_balance + rec - vou - sal
+
+
+class BankReconciliation(SyncModel):
+    """Monthly bank reconciliation: the bank statement balance agreed to the cash book, with every reconciling item
+    explained. Prepared by an accountant, reviewed by the Treasurer (a different person)."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Being prepared"
+        SUBMITTED = "SUBMITTED", "Submitted for review"
+        APPROVED = "APPROVED", "Reviewed and approved"
+        RETURNED = "RETURNED", "Returned for correction"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    bank_account = models.ForeignKey("finance.BankAccount", on_delete=models.PROTECT, related_name="reconciliations")
+    period_end = models.DateField("Statement date (month end)")
+    statement_balance = models.DecimalField("Balance on the bank statement", max_digits=14, decimal_places=2)
+    cashbook_balance = models.DecimalField("Cash book balance", max_digits=14, decimal_places=2, default=0, editable=False)
+    uncredited_deposits = models.DecimalField("Deposits not yet on the statement (+)", max_digits=14, decimal_places=2, default=0)
+    unpresented_payments = models.DecimalField("Payments not yet through the bank (−)", max_digits=14, decimal_places=2, default=0)
+    bank_charges = models.DecimalField("Bank charges not in the cash book", max_digits=14, decimal_places=2, default=0)
+    bank_interest = models.DecimalField("Interest not in the cash book", max_digits=14, decimal_places=2, default=0)
+    other_items = models.DecimalField("Other reconciling items (+/−)", max_digits=14, decimal_places=2, default=0)
+    explanation = models.TextField("Reconciling items explained", blank=True,
+                                   help_text="List the deposits, cheques / transfers and other items with their dates and references")
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+", editable=False)
+    reviewed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    review_note = models.TextField(blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-period_end", "-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} {self.bank_account.name} {self.period_end:%b %Y}"
+
+    @property
+    def adjusted_bank(self):
+        return self.statement_balance + self.uncredited_deposits - self.unpresented_payments
+
+    @property
+    def adjusted_cashbook(self):
+        return self.cashbook_balance - self.bank_charges + self.bank_interest + self.other_items
+
+    @property
+    def difference(self):
+        return self.adjusted_bank - self.adjusted_cashbook
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.pk and BankReconciliation.objects.filter(pk=self.pk).exclude(status__in=[self.Status.DRAFT, self.Status.RETURNED]).exists():
+            raise ValidationError("A submitted or approved reconciliation cannot be changed.")
+        if self.period_end and self.period_end > timezone.localdate():
+            raise ValidationError({"period_end": "The statement date cannot be in the future."})
+        if self.bank_account_id and self.period_end and BankReconciliation.objects.alive().filter(
+                bank_account_id=self.bank_account_id, period_end=self.period_end).exclude(pk=self.pk).exists():
+            raise ValidationError({"period_end": "This bank account is already reconciled for that date."})
+        for f in ("uncredited_deposits", "unpresented_payments", "bank_charges", "bank_interest"):
+            if (getattr(self, f) or 0) < 0:
+                raise ValidationError({f: "Enter a positive amount."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("BREC", 4)
+        if self.status in (self.Status.DRAFT, self.Status.RETURNED) and self.bank_account_id and self.period_end:
+            self.cashbook_balance = cashbook_balance(self.bank_account, self.period_end)
+        super().save(*args, **kwargs)
+
+
+def _this_year():
+    return timezone.localdate().year
+
+
+class ValuationEntry(SyncModel):
+    """The valuation roll: each property's land and improvements value for a roll year and the rate in the dollar, which
+    sets the rates charged. Approved by the Treasurer; the owner is told and may lodge an objection."""
+
+    class Status(models.TextChoices):
+        PROPOSED = "PROPOSED", "Proposed"
+        OBJECTION = "OBJECTION", "Objection lodged"
+        APPROVED = "APPROVED", "Approved – rates updated"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    property = models.ForeignKey("finance.Property", on_delete=models.PROTECT, related_name="valuations")
+    roll_year = models.PositiveSmallIntegerField(default=_this_year)
+    land_value = models.DecimalField("Land value (USD)", max_digits=14, decimal_places=2, default=0)
+    improvements_value = models.DecimalField("Improvements value (USD)", max_digits=14, decimal_places=2, default=0)
+    rate_in_dollar = models.DecimalField("Rate in the dollar (per year)", max_digits=7, decimal_places=5, default=0,
+                                         help_text="e.g. 0.01 = 1 cent per dollar of value per year")
+    valuer = models.CharField(max_length=150, blank=True)
+    effective_from = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.PROPOSED, db_index=True)
+    objection = models.TextField("Owner's objection", blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+", editable=False)
+    approved_at = models.DateTimeField(null=True, blank=True, editable=False)
+    previous_rates = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-roll_year", "property__location", "property__stand_number"]
+
+    def __str__(self):
+        return f"{self.reference} {self.property} ({self.roll_year})"
+
+    @builtins.property
+    def total_value(self):
+        return (self.land_value or 0) + (self.improvements_value or 0)
+
+    @builtins.property
+    def annual_rates(self):
+        from decimal import ROUND_HALF_UP, Decimal
+
+        return (self.total_value * (self.rate_in_dollar or 0)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+    @builtins.property
+    def monthly_rates(self):
+        from decimal import ROUND_HALF_UP, Decimal
+
+        return (self.annual_rates / 12).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.pk and ValuationEntry.objects.filter(pk=self.pk, status=self.Status.APPROVED).exists():
+            raise ValidationError("An approved valuation cannot be changed. Enter a new valuation instead.")
+        if self.total_value <= 0:
+            raise ValidationError({"land_value": "Enter the land and / or improvements value."})
+        if self.rate_in_dollar is not None and not (0 <= self.rate_in_dollar < 1):
+            raise ValidationError({"rate_in_dollar": "The rate in the dollar is a fraction, e.g. 0.01."})
+        if self.property_id and ValuationEntry.objects.alive().filter(property_id=self.property_id, roll_year=self.roll_year).exclude(pk=self.pk).exists():
+            raise ValidationError({"roll_year": "This property is already on that year's valuation roll."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("VAL", 5)
+        super().save(*args, **kwargs)
+
+
+class LivestockPermit(SyncModel):
+    """Livestock movement permit: animals moved out of a ward for sale, slaughter, grazing or transfer. The council levy
+    per head is billed to the owner's account; checkpoint monitors verify the permit on the road."""
+
+    class Purpose(models.TextChoices):
+        SALE = "SALE", "Sale"
+        SLAUGHTER = "SLAUGHTER", "Slaughter"
+        GRAZING = "GRAZING", "Grazing"
+        TRANSFER = "TRANSFER", "Transfer to a new owner"
+        OTHER = "OTHER", "Other"
+
+    class Status(models.TextChoices):
+        ISSUED = "ISSUED", "Issued"
+        USED = "USED", "Movement completed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    account = models.ForeignKey("finance.ClientAccount", on_delete=models.PROTECT, related_name="livestock_permits",
+                                help_text="Owner's council account – the movement levy is charged to it")
+    kind = models.CharField("Animals", max_length=8, choices=ImpoundedAnimal.Kind.choices, default=ImpoundedAnimal.Kind.CATTLE)
+    number = models.PositiveSmallIntegerField("Number of animals")
+    marks = models.CharField("Brand / ear marks", max_length=150, blank=True)
+    from_ward = models.PositiveSmallIntegerField("From ward")
+    dip_tank = models.ForeignKey(DipTank, null=True, blank=True, on_delete=models.PROTECT, related_name="permits",
+                                 help_text="Dip tank the animals are registered at")
+    destination = models.CharField(max_length=150)
+    purpose = models.CharField(max_length=9, choices=Purpose.choices)
+    buyer = models.CharField("Buyer / receiver", max_length=150, blank=True)
+    vet_permit_number = models.CharField("Veterinary movement permit no.", max_length=40, blank=True,
+                                         help_text="Issued by the Department of Veterinary Services – needed for sale and slaughter")
+    travel_date = models.DateField(default=timezone.localdate)
+    valid_until = models.DateField(null=True, blank=True)
+    levy_per_head = models.DecimalField("Council levy per animal (USD)", max_digits=8, decimal_places=2, default=2)
+    bill = models.ForeignKey("finance.Bill", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.ISSUED, db_index=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-travel_date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} {self.number} {self.get_kind_display().lower()} to {self.destination}"
+
+    @property
+    def levy(self):
+        from decimal import Decimal
+
+        return (self.levy_per_head or 0) * Decimal(self.number or 0)
+
+    @property
+    def levy_paid(self):
+        return not self.levy or (self.bill_id is not None and self.bill.status == "PAID")
+
+    @property
+    def valid_now(self):
+        """What a checkpoint monitor needs to know: issued, levy paid and in date."""
+        today = timezone.localdate()
+        return self.status == self.Status.ISSUED and self.levy_paid and self.travel_date <= today <= (self.valid_until or self.travel_date)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.number is not None and self.number < 1:
+            raise ValidationError({"number": "Enter the number of animals."})
+        if self.purpose in (self.Purpose.SALE, self.Purpose.SLAUGHTER) and not self.vet_permit_number:
+            raise ValidationError({"vet_permit_number": "Animals moved for sale or slaughter need a veterinary movement permit."})
+        if self.valid_until and self.travel_date and self.valid_until < self.travel_date:
+            raise ValidationError({"valid_until": "The permit cannot expire before the travel date."})
+        if self.valid_until and self.travel_date and (self.valid_until - self.travel_date).days > 14:
+            raise ValidationError({"valid_until": "A movement permit is valid for at most 14 days."})
+        if self.dip_tank_id and self.from_ward and self.dip_tank.ward != self.from_ward:
+            raise ValidationError({"dip_tank": f"{self.dip_tank.name} dip tank is in ward {self.dip_tank.ward}, not ward {self.from_ward}."})
+        if self.pk and LivestockPermit.objects.filter(pk=self.pk).exclude(status=self.Status.ISSUED).exists():
+            raise ValidationError("A completed or cancelled permit cannot be changed.")
+        if self.pk and self.bill_id and self.levy != self.bill.amount:
+            raise ValidationError({"number": "The levy has been billed. Cancel this permit and issue a new one to change the number of animals."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("LMP", 5)
+        if not self.valid_until:
+            self.valid_until = self.travel_date + timezone.timedelta(days=3)
+        if self.levy > 0 and not self.bill_id and self.status == self.Status.ISSUED:
+            self.bill = _charge(self.account, "LIVESTOCK", "Livestock movement levy", "LEVY", self.levy,
+                                f"Livestock movement levy – {self.number} {self.get_kind_display().lower()} to {self.destination} ({self.reference})")
+        if self.status == self.Status.CANCELLED and self.bill_id and self.bill.status == "UNPAID":
+            from finance.models import Bill
+
+            Bill.objects.filter(pk=self.bill_id).update(status=Bill.Status.CANCELLED, cancel_reason=f"Permit {self.reference} cancelled",
+                                                        updated_at=timezone.now())
+        super().save(*args, **kwargs)

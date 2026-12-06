@@ -296,6 +296,24 @@ def _store_item_rule(user, obj):
 RULES["departments.StoreItem"] = _store_item_rule
 
 
+def _draft_rule(cap, open_statuses, why):
+    def rule(user, obj):
+        if not user.has_cap(cap):
+            return "You cannot delete this."
+        if obj.status not in open_statuses:
+            return why
+        if getattr(obj, "bill_id", None) and obj.bill.status != "CANCELLED":
+            return f"A levy has been billed ({obj.bill.number}). Cancel the permit instead."
+        return ""
+    return rule
+
+
+RULES["departments.BankReconciliation"] = _draft_rule("bankrec.prepare", ("DRAFT", "RETURNED"),
+                                                      "A submitted or approved reconciliation is kept for the auditors.")
+RULES["departments.ValuationEntry"] = _draft_rule("valuation.manage", ("PROPOSED",), "This valuation is approved or under objection, so it stays on the roll.")
+RULES["departments.LivestockPermit"] = _draft_rule("livestock.manage", ("ISSUED",), "A completed or cancelled permit is kept on record.")
+
+
 def why_not(user, obj):
     """Why ``user`` may not delete ``obj`` – "" when they may."""
     if not getattr(user, "is_authenticated", False):
