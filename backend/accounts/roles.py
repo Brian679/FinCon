@@ -337,3 +337,27 @@ for _role, (_l, _d, _lvl) in ROLES.items():
 # Office of the CEO: the Personal Assistant keeps the CEO's diary, screens correspondence and calls, and follows up what awaits the CEO.
 ROLE_CAPS["EXEC_ASSISTANT"] = set(ROLE_CAPS["EXEC_ASSISTANT"]) | {"diary.manage", "diary.view", "ceo.followup", "resolutions.update", "notices.view"}
 ROLE_CAPS["CEO"] = set(ROLE_CAPS["CEO"]) | {"diary.view", "ceo.followup"}
+
+
+# Statutory council functions: councillors, cemeteries, the pound, dip tanks and council stores.
+for _role, _caps in {
+    "CEO": {"councillors.view", "burials.view", "pound.view", "diptanks.view", "stores.view"},
+    "EXEC_ASSISTANT": {"councillors.manage", "councillors.view"},
+    "ADMIN_OFFICER": {"councillors.manage", "councillors.view", "stores.manage", "stores.view"},
+    "LIAISON_OFFICER": {"councillors.view"},
+    "PROCUREMENT_OFFICER": {"stores.manage", "stores.view"},
+    "TREASURER": {"councillors.view", "stores.view", "pound.view", "burials.view"},
+    "ACCOUNTANT": {"stores.view", "pound.view", "burials.view"},
+    "REVENUE_CLERK": {"pound.view", "burials.view"},
+    "CHIEF_AUDITOR": {"councillors.view", "burials.view", "pound.view", "diptanks.view", "stores.view"},
+    "AUDITOR": {"burials.view", "pound.view", "diptanks.view", "stores.view"},
+    "SOCIAL_HEAD": {"councillors.view", "burials.manage", "burials.view", "pound.manage", "pound.view", "diptanks.manage", "diptanks.view"},
+    "HEALTH_OFFICER": {"burials.manage", "burials.view"},
+    "SOCIAL_OFFICER": {"burials.view"},
+    "SAFETY_OFFICER": {"pound.manage", "pound.view"},
+    "NATURAL_RESOURCES_OFFICER": {"diptanks.manage", "diptanks.view", "pound.view"},
+    "ENGINEER": {"councillors.view", "stores.view"},
+    "GROWTH_POINT_MANAGER": {"councillors.view"},
+}.items():
+    if _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps

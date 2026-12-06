@@ -102,6 +102,7 @@ REVENUE_HEADS = [
     ("CERT-OWN", "Stand ownership confirmation letter", "FEES", 10, "ONCE", "I-130"),
     ("CESSION", "Cession (transfer) fee", "LAND", 50, "ONCE", "I-150"),
     ("BURIAL", "Burial order / cemetery fee", "FEES", 10, "ONCE", "I-130"),
+    ("POUND", "Pound fees (impounded livestock)", "FINES", 5, "ONCE", "I-130"),
     ("FINES", "By-law fines & penalties", "FINES", 0, "ONCE", "I-130"),
     ("PENALTY", "Late payment penalties", "FINES", 0, "ONCE", "I-130"),
     ("TROPHY", "CAMPFIRE trophy fees", "FEES", 0, "ONCE", "I-130"),
@@ -356,6 +357,7 @@ class Command(BaseCommand):
         self._demo_business_types()
         self._demo_ceo_diary(u)
         self._demo_vouchers(u)
+        self._demo_statutory(u)
         self._demo_gps()
 
     # Approximate positions of the demo places (illustrative – replace with readings taken on site).
@@ -412,6 +414,53 @@ class Command(BaseCommand):
                 model.objects.filter(pk=obj.pk).update(gps=near(base, obj.pk, spread))
         for a in Asset.objects.filter(gps="", category__in=["BUILDING", "LAND", "BOREHOLE", "WATER", "ABLUTION", "LIGHT", "ROAD", "BRIDGE"]):
             Asset.objects.filter(pk=a.pk).update(gps=near(by_ward.get(a.ward) or town, a.pk, 0.03))
+
+    def _demo_statutory(self, u):
+        """Demo councillors, burials, the pound, dip tanks and stores (illustrative names only)."""
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from departments import models as dm
+        from finance.models import ClientAccount
+
+        if dm.Councillor.objects.exists():
+            return
+        today = timezone.localdate()
+        for ward, name, pos, com in ((1, "Tendai Moyo", "MEMBER", "Finance"), (2, "Ruth Sithole", "CCHAIR", "Social Services"),
+                                     (3, "Peter Dube", "MEMBER", "Roads & Works"), (5, "Agnes Chauke", "CCHAIR", "Audit"),
+                                     (7, "Simba Nyamande", "CCHAIR", "Roads & Works; Natural Resources"), (11, "Moses Mlambo", "MEMBER", "Finance")):
+            dm.Councillor.objects.create(name=name, ward=ward, position=pos, committees=com, phone=f"07730{ward:05d}",
+                                         term_start=today.replace(year=2023, month=9, day=1), term_end=today.replace(year=2028, month=8, day=31))
+        acc = ClientAccount.objects.filter(name="Johannes Mhlanga").first()
+        dm.Burial.objects.create(cemetery="Chipinge Town Cemetery", ward=1, grave_number="B-114", deceased_name="Elias Mhlanga",
+                                 date_of_death=today - timedelta(days=9), date_of_burial=today - timedelta(days=6), next_of_kin="Johannes Mhlanga",
+                                 next_of_kin_phone="0771234567", account=acc, fee=Decimal("10"), created_by=u["eho"])
+        dm.Burial.objects.create(cemetery="Checheche Cemetery", ward=20, grave_number="A-031", deceased_name="Maria Sibanda",
+                                 date_of_death=today - timedelta(days=40), date_of_burial=today - timedelta(days=36), next_of_kin="Rudo Sibanda",
+                                 created_by=u["eho"])
+        dm.ImpoundedAnimal.objects.create(date_impounded=today - timedelta(days=3), kind="CATTLE", number=4, marks="Brown, ear notch left",
+                                          where_found="Chipinge–Mutare road, near the depot", ward=1, created_by=u["social.director"])
+        dm.ImpoundedAnimal.objects.create(date_impounded=today - timedelta(days=18), kind="GOATS", number=6, where_found="Checheche market", ward=20,
+                                          created_by=u["social.director"])
+        dm.ImpoundedAnimal.objects.create(date_impounded=today - timedelta(days=5), released_on=today - timedelta(days=2), kind="DONKEYS", number=2,
+                                          where_found="Chipinge Township", ward=1, owner_name="Johannes Mhlanga", owner_phone="0771234567",
+                                          account=acc, status="RELEASED", created_by=u["social.director"])
+        for name, ward, status, cattle, dipped, last in (("Mutema", 12, "WORKING", 820, 760, 3), ("Chibuwe", 26, "NOCHEM", 1150, 0, 21),
+                                                         ("Rimbi", 18, "REPAIR", 640, 310, 12), ("Mahenye", 30, "WORKING", 930, 870, 5)):
+            dm.DipTank.objects.create(name=name, ward=ward, status=status, cattle_registered=cattle, cattle_last_dipped=dipped,
+                                      last_dipped=today - timedelta(days=last), committee_chair=f"{name} dip committee", created_by=u["social.director"])
+        items = {}
+        for code, name, unit, cat, reorder in (("STA-001", "A4 copy paper (ream)", "ream", "Stationery", 20), ("CLN-004", "Floor polish 5 l", "tin", "Cleaning", 4),
+                                               ("DIP-010", "Dipping chemical (amitraz) 1 l", "litre", "Dipping chemicals", 50),
+                                               ("RD-002", "Cement 50 kg", "bag", "Road materials", 30)):
+            items[code] = dm.StoreItem.objects.create(code=code, name=name, unit=unit, category=cat, reorder_level=reorder, created_by=u["procurement"])
+        for code, qty, cost in (("STA-001", 60, "4.50"), ("CLN-004", 10, "12.00"), ("DIP-010", 120, "9.80"), ("RD-002", 80, "11.50")):
+            dm.StoreMovement.objects.create(item=items[code], kind="IN", quantity=qty, unit_cost=Decimal(cost), date=today - timedelta(days=20),
+                                            document_number=f"DN-{code}", created_by=u["procurement"])
+        dm.StoreMovement.objects.create(item=items["STA-001"], kind="OUT", quantity=15, department="FINANCE", issued_to=u["treasurer"],
+                                        date=today - timedelta(days=4), document_number="IV-0012", created_by=u["procurement"])
+        dm.StoreMovement.objects.create(item=items["DIP-010"], kind="OUT", quantity=80, department="SOCIAL", issued_to=u["social.director"],
+                                        date=today - timedelta(days=2), document_number="IV-0013", created_by=u["procurement"])
 
     def _demo_vouchers(self, u):
         """Itemised payment vouchers at each approval stage (illustrative)."""

@@ -186,6 +186,13 @@ def staff_entities(user):
         "appointments": (s.dm.Appointment.objects.all(), s.AppointmentSerializer) if c("diary.view", "diary.manage") else None,
         "vehicle_trips": (s.dm.VehicleTrip.objects.select_related("vehicle", "driver"), s.TripSerializer) if c("fleet.view", "fleet.manage") else None,
         "fuel_issues": (s.dm.FuelIssue.objects.select_related("vehicle", "issued_to"), s.FuelSerializer) if c("fleet.view", "fleet.manage") else None,
+        "councillors": (s.dm.Councillor.objects.all(), s.CouncillorSerializer) if c("councillors.view", "councillors.manage", "meetings.view") else None,
+        "burials": (s.dm.Burial.objects.select_related("account", "bill"), s.BurialSerializer) if c("burials.view", "burials.manage") else None,
+        "impounded_animals": (s.dm.ImpoundedAnimal.objects.select_related("account", "bill"), s.PoundSerializer) if c("pound.view", "pound.manage") else None,
+        "dip_tanks": (s.dm.DipTank.objects.all(), s.DipTankSerializer) if c("diptanks.view", "diptanks.manage", "farms.view") else None,
+        "store_items": (s.dm.StoreItem.objects.all(), s.StoreItemSerializer) if c("stores.view", "stores.manage") else None,
+        "store_movements": (s.dm.StoreMovement.objects.select_related("item", "issued_to"), s.StoreMovementSerializer)
+        if c("stores.view", "stores.manage") else None,
         "quotations": (s.dm.SupplierQuotation.objects.select_related("supplier", "requisition", "funds_request"), s.QuotationSerializer)
         if c("quotations.view", "quotations.manage", "procurement.order") else None,
         "vacancies": (s.dm.Vacancy.objects.all(), s.VacancySerializer) if c("recruitment.manage", "hr.view") else None,
@@ -929,6 +936,12 @@ def op_register_save(user, p):
         "applicants": (_regs.form_for("applicants"), s.dm.Applicant, "recruitment.manage", s.ApplicantSerializer, None),
         "trainings": (_regs.form_for("trainings"), s.dm.StaffTraining, "training.manage", s.TrainingSerializer, None),
         "disciplinary_cases": (_regs.form_for("discipline"), s.dm.DisciplinaryCase, "discipline.manage", s.DisciplineSerializer, None),
+        "councillors": (_regs.form_for("councillors"), s.dm.Councillor, "councillors.manage", s.CouncillorSerializer, None),
+        "burials": (_regs.form_for("burials"), s.dm.Burial, "burials.manage", s.BurialSerializer, None),
+        "impounded_animals": (_regs.form_for("pound"), s.dm.ImpoundedAnimal, "pound.manage", s.PoundSerializer, None),
+        "dip_tanks": (_regs.form_for("diptanks"), s.dm.DipTank, "diptanks.manage", s.DipTankSerializer, None),
+        "store_items": (_regs.form_for("stores_items"), s.dm.StoreItem, "stores.manage", s.StoreItemSerializer, None),
+        "store_movements": (_regs.form_for("stores_moves"), s.dm.StoreMovement, "stores.manage", s.StoreMovementSerializer, None),
     }
     if reg not in kinds:
         raise ValidationError("Unknown register.")

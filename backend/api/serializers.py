@@ -1066,3 +1066,32 @@ TrainingSerializer = _reg_serializer(dm.StaffTraining, ["employee", "course", "p
                                                         "notes"])
 DisciplineSerializer = _reg_serializer(dm.DisciplinaryCase, ["reference", "employee", "kind", "opened_on", "description", "hearing_date", "status",
                                                              "outcome", "closed_on"])
+
+
+def _with(ser, **fields):
+    """Add read-only computed values (fees due, coverage, stock level…) to a register serializer."""
+    for k, f in fields.items():
+        ser._declared_fields[k] = f
+    ser.Meta.fields = list(ser.Meta.fields) + list(fields)
+    return ser
+
+
+CouncillorSerializer = _reg_serializer(dm.Councillor, ["name", "ward", "position", "phone", "email", "committees", "term_start", "term_end", "is_active",
+                                                       "notes"])
+BurialSerializer = _with(_reg_serializer(dm.Burial, ["reference", "cemetery", "ward", "grave_number", "deceased_name", "deceased_id", "date_of_death",
+                                                     "date_of_burial", "death_certificate", "next_of_kin", "next_of_kin_phone", "account", "fee", "bill",
+                                                     "gps", "notes"]),
+                         fee_status=serializers.CharField(read_only=True))
+PoundSerializer = _with(_reg_serializer(dm.ImpoundedAnimal, ["reference", "date_impounded", "kind", "number", "marks", "where_found", "ward", "pound",
+                                                             "owner_name", "owner_phone", "account", "impounding_fee", "daily_fee", "status",
+                                                             "released_on", "bill", "notes"]),
+                        days=serializers.IntegerField(read_only=True), fees_due=serializers.DecimalField(14, 2, read_only=True),
+                        overdue=serializers.BooleanField(read_only=True))
+DipTankSerializer = _with(_reg_serializer(dm.DipTank, ["reference", "name", "ward", "village", "gps", "status", "cattle_registered", "cattle_last_dipped",
+                                                       "last_dipped", "dipping_interval_days", "committee_chair", "chair_phone", "notes"]),
+                          coverage=serializers.IntegerField(read_only=True, allow_null=True), dipping_overdue=serializers.BooleanField(read_only=True))
+StoreItemSerializer = _with(_reg_serializer(dm.StoreItem, ["code", "name", "unit", "category", "reorder_level", "location", "quantity_on_hand", "is_active",
+                                                           "notes"]),
+                            below_reorder=serializers.BooleanField(read_only=True))
+StoreMovementSerializer = _reg_serializer(dm.StoreMovement, ["reference", "item", "date", "kind", "quantity", "unit_cost", "department", "issued_to",
+                                                             "purchase_order", "funds_request", "document_number", "balance_after", "notes"])

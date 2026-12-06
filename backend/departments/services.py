@@ -819,3 +819,38 @@ def admin_alerts(user):
         out.append(("Phone messages over 24 hours", PhoneMessage.objects.alive().filter(status="NEW", created_at__lt=timezone.now() - timedelta(hours=24)).count(),
                     "workflow:phone_messages"))
     return out
+
+
+def statutory_alerts():
+    """Daily: tell the responsible officers about animals held in the pound over 14 days, dip tanks that are not working
+    or overdue for dipping, and stock at or below its reorder level. Each alert is sent once a day at most."""
+    from finance.services import notify, users_with_cap
+
+    from .models import DipTank, ImpoundedAnimal, StoreItem
+
+    sent = 0
+    held = [a for a in ImpoundedAnimal.objects.alive().filter(status=ImpoundedAnimal.Status.IMPOUNDED) if a.overdue]
+    if held:
+        notify(users_with_cap("pound.manage"), f"Pound: {len(held)} impoundment(s) over 14 days",
+               "; ".join(f"{a.reference} {a.number} {a.get_kind_display().lower()} ({a.days} days, USD {a.fees_due})" for a in held[:8])
+               + ". Trace the owners or advertise the animals for public auction under the Pound By-laws.", "/staff/social/pound/")
+        sent += 1
+    tanks = list(DipTank.objects.alive())
+    down = [t for t in tanks if t.status != DipTank.Status.WORKING]
+    late = [t for t in tanks if t.dipping_overdue]
+    if down or late:
+        body = []
+        if down:
+            body.append("Not working: " + ", ".join(f"{t.name} (Ward {t.ward}) – {t.get_status_display().lower()}" for t in down[:8]))
+        if late:
+            body.append("Dipping overdue: " + ", ".join(f"{t.name} (Ward {t.ward})" for t in late[:8]))
+        notify(users_with_cap("diptanks.manage"), f"Dip tanks: {len(down)} not working, {len(late)} overdue", ". ".join(body) + ".",
+               "/staff/social/dip-tanks/")
+        sent += 1
+    low = [i for i in StoreItem.objects.alive().filter(is_active=True) if i.below_reorder]
+    if low:
+        notify(users_with_cap("stores.manage"), f"Stores: {len(low)} item(s) at or below the reorder level",
+               "; ".join(f"{i.name} – {i.quantity_on_hand} {i.unit}" for i in low[:10]) + ". Raise a requisition to restock.",
+               "/staff/admin/stores-items/")
+        sent += 1
+    return sent

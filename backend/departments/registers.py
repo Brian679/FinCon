@@ -19,7 +19,7 @@ from core.crud import BootstrapFormMixin, GenericCreateView, GenericListView, Ge
 from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
-from .models import (Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
+from .models import (Burial, Councillor, DipTank, ImpoundedAnimal, StoreItem, StoreMovement, Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
                      Appointment, RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
@@ -167,6 +167,42 @@ SPECS["diary"] = (Appointment, "ceo/diary", "CEO's Diary – Appointments", ("di
                    ("Venue", "venue"), ("Status", "status")],
                   ["date", "start_time", "end_time", "with_whom", "organisation", "contact_phone", "purpose", "venue", "status", "notes"], ("date",),
                   "status", ["with_whom", "organisation", "purpose", "venue"])
+SPECS.update({
+    "councillors": (Councillor, "council/councillors", "Ward Councillors & Committees", ("councillors.view", "councillors.manage", "meetings.view"),
+                    ("councillors.manage",),
+                    [("Ward", "ward"), ("Councillor", "name"), ("Position", "position"), ("Committees", "committees"), ("Phone", "phone"),
+                     ("Term ends", "term_end"), ("Serving", "is_active")],
+                    ["name", "ward", "position", "phone", "email", "committees", "term_start", "term_end", "is_active", "notes"],
+                    ("term_start", "term_end"), "position", ["name", "committees", "phone"]),
+    "burials": (Burial, "social/burials", "Cemeteries – Burial Register", ("burials.view", "burials.manage"), ("burials.manage",),
+                [("Ref.", "reference"), ("Buried", "date_of_burial"), ("Deceased", "deceased_name"), ("Cemetery", "cemetery"), ("Grave", "grave_number"),
+                 ("Next of kin", "next_of_kin"), ("Fee (USD)", "fee"), ("Fee", lambda b: b.fee_status)],
+                ["cemetery", "ward", "grave_number", "deceased_name", "deceased_id", "date_of_death", "date_of_burial", "death_certificate",
+                 "next_of_kin", "next_of_kin_phone", "account", "fee", "gps", "notes"], ("date_of_death", "date_of_burial"), None,
+                ["reference", "deceased_name", "deceased_id", "cemetery", "grave_number", "next_of_kin"]),
+    "pound": (ImpoundedAnimal, "social/pound", "Pound Register – Impounded Livestock", ("pound.view", "pound.manage"), ("pound.manage",),
+              [("Ref.", "reference"), ("Impounded", "date_impounded"), ("Animals", lambda a: f"{a.number} {a.get_kind_display().lower()}"),
+               ("Found at", "where_found"), ("Owner", "owner_name"), ("Days", "days"), ("Fees (USD)", "fees_due"), ("Status", "status")],
+              ["date_impounded", "kind", "number", "marks", "where_found", "ward", "pound", "owner_name", "owner_phone", "account", "impounding_fee",
+               "daily_fee", "status", "released_on", "notes"], ("date_impounded", "released_on"), "status",
+              ["reference", "where_found", "owner_name", "owner_phone", "marks"]),
+    "diptanks": (DipTank, "social/dip-tanks", "Dip Tanks – Livestock Dipping", ("diptanks.view", "diptanks.manage", "farms.view"), ("diptanks.manage",),
+                 [("Ref.", "reference"), ("Dip tank", "name"), ("Ward", "ward"), ("Cattle", "cattle_registered"), ("Last dipped", "last_dipped"),
+                  ("Dipped", lambda d: f"{d.coverage}%" if d.coverage is not None else "—"),
+                  ("Dipping", lambda d: "Overdue" if d.dipping_overdue else "Up to date"), ("Status", "status")],
+                 ["name", "ward", "village", "gps", "status", "cattle_registered", "cattle_last_dipped", "last_dipped", "dipping_interval_days",
+                  "committee_chair", "chair_phone", "notes"], ("last_dipped",), "status", ["reference", "name", "village", "committee_chair"]),
+    "stores_items": (StoreItem, "admin/stores-items", "Stores – Stock Items", ("stores.view", "stores.manage"), ("stores.manage",),
+                     [("Code", "code"), ("Item", "name"), ("Category", "category"), ("On hand", "quantity_on_hand"), ("Unit", "unit"),
+                      ("Reorder at", "reorder_level"), ("Stock", lambda i: "Reorder" if i.below_reorder else "OK")],
+                     ["code", "name", "unit", "category", "reorder_level", "location", "is_active", "notes"], (), "category",
+                     ["code", "name", "category"]),
+    "stores_moves": (StoreMovement, "admin/stores-ledger", "Stores Ledger – Receipts & Issues", ("stores.view", "stores.manage"), ("stores.manage",),
+                     [("Ref.", "reference"), ("Date", "date"), ("Item", "item"), ("Entry", "kind"), ("Quantity", "quantity"),
+                      ("Balance", "balance_after"), ("Department", "department"), ("Issued to", "issued_to")],
+                     ["item", "date", "kind", "quantity", "unit_cost", "department", "issued_to", "purchase_order", "funds_request", "document_number",
+                      "notes"], ("date",), "kind", ["reference", "item__name", "item__code", "document_number"]),
+})
 FORMS = {k: _form(v[0], v[6], v[7]) for k, v in SPECS.items()}
 
 

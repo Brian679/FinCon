@@ -110,6 +110,8 @@ fun CouncilMenu(ctx: Ctx) {
     }
     val councilBusiness = buildList {
         if (me.can("resolutions.update") && !me.can("meetings.view")) add(Tile("Council Resolutions – Department", Screen.Resolutions))
+        if (me.can("councillors.view", "councillors.manage")) add(Tile("Ward Councillors & Committees", Screen.Register("councillors"),
+            add = if (me.can("councillors.manage")) Screen.RegisterForm("councillors", null) else null))
     }
     val communication = buildList {
         if (full || me.can("correspondence.manage")) add(Tile("Incoming Correspondence", Screen.InTray, mail, if (me.can("correspondence.manage")) Screen.NewCorrespondence else null))
@@ -178,6 +180,9 @@ fun CouncilMenu(ctx: Ctx) {
         "Procurement" to buildList {
             if (me.can("procurement.order", "finance.view_all")) add(Tile("Purchase Orders", Screen.Orders))
             if (me.can("quotations.view", "quotations.manage")) add(reg("Quotations Register", "quotations", "quotations.manage"))
+            if (me.can("stores.view", "stores.manage")) {
+                add(reg("Stores – Stock Items", "store_items", "stores.manage")); add(reg("Stores Ledger – Receipts & Issues", "store_movements", "stores.manage"))
+            }
         },
         "Fleet Management" to buildList {
             if (me.can("fleet.view", "fleet.manage")) {
@@ -212,6 +217,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("licence.inspect")) add(Tile("Health certificate inspections", Screen.Licences))
         if (me.can("water.view", "water.manage")) add(reg("Water points & boreholes", "water_points", "water.manage"))
         if (me.can("sanitation.view", "sanitation.manage")) add(reg("Public ablutions & waste", "sanitation", "sanitation.manage"))
+        if (me.can("burials.view", "burials.manage")) add(reg("Cemeteries – Burial Register", "burials", "burials.manage"))
         // Environmental Management & Agricultural Officer
         if (me.can("wildlife.view", "wildlife.manage")) add(reg("CAMPFIRE – wildlife database", "wildlife", "wildlife.manage"))
         if (me.can("hunts.view", "hunts.manage")) {
@@ -222,6 +228,8 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("permits.view", "permits.manage")) add(reg("Sand, mining & forestry permits", "resource_permits", "permits.manage"))
         if (me.can("incidents.view") && !communityStaff && me.can("wildlife.manage")) add(Tile("Human-wildlife conflict & fires", Screen.Incidents, add = Screen.NewIncident))
         if (me.can("farms.view", "farms.manage")) { add(Tile("Farms", Screen.Farms)); add(reg("Farmers & plots", "farms", "farms.manage")) }
+        if (me.can("diptanks.view", "diptanks.manage", "farms.view")) add(reg("Dip Tanks – Livestock Dipping", "dip_tanks", "diptanks.manage"))
+        if (me.can("pound.view", "pound.manage")) add(reg("Pound Register – Impounded Livestock", "impounded_animals", "pound.manage"))
         if (me.can("stands.view") && !me.can("stands.manage")) add(Tile("Housing & stands (Growth Points)", Screen.Stands))
     }
     val growth = buildList {
@@ -277,6 +285,13 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("fines.issue") && me.department != "FINANCE" && !seesAll)
             add("By-law Enforcement" to listOf(Tile("Fines Issued", Screen.Register("fines"), add = Screen.NewFine)))
         if (me.can("audit.view_trail")) add("Governance" to listOf(Tile("Audit trail", Screen.AuditTrail)))
+        // registers an officer may see outside their own department (e.g. the Treasurer checking pound and burial fees)
+        add("Other Council Registers" to buildList {
+            if (me.can("stores.view", "stores.manage")) { add(reg("Stores – Stock Items", "store_items", "stores.manage")); add(reg("Stores Ledger – Receipts & Issues", "store_movements", "stores.manage")) }
+            if (me.can("burials.view", "burials.manage")) add(reg("Cemeteries – Burial Register", "burials", "burials.manage"))
+            if (me.can("pound.view", "pound.manage")) add(reg("Pound Register – Impounded Livestock", "impounded_animals", "pound.manage"))
+            if (me.can("diptanks.view", "diptanks.manage")) add(reg("Dip Tanks – Livestock Dipping", "dip_tanks", "diptanks.manage"))
+        })
     }.filter { it.second.isNotEmpty() }.let { secs ->
         val seen = mutableSetOf<Screen>()
         secs.map { (t, tiles) -> t to tiles.filter { seen.add(it.screen) } }.filter { it.second.isNotEmpty() }

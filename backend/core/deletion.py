@@ -27,6 +27,7 @@ NEVER = {
     "finance.OnlinePayment": "Payments cannot be deleted.",
     "finance.Fine": "Fines cannot be deleted. A supervisor can waive the fine instead.",
     "payroll.SalaryPayment": "Salary payments cannot be deleted.",
+    "departments.StoreMovement": "Stores entries cannot be deleted. Record a stock-take adjustment instead.",
     "social.Extraction": "The collection register cannot be changed once recorded.",
     "finance.RevenueHead": "Revenue heads are part of the books. Switch the head off (not active) instead.",
     "finance.BankAccount": "Bank accounts are part of the books. Switch the account off (not active) instead.",
@@ -44,7 +45,9 @@ MANAGE = {
     "departments.AuditEngagement": ("auditplan.manage",), "departments.StaffRecord": ("hr.manage",), "departments.Vehicle": ("fleet.manage",),
     "departments.VehicleTrip": ("fleet.manage",), "departments.FuelIssue": ("fleet.manage",), "departments.SupplierQuotation": ("quotations.manage",),
     "departments.Vacancy": ("recruitment.manage",), "departments.Applicant": ("recruitment.manage",), "departments.StaffTraining": ("training.manage",),
-    "departments.DisciplinaryCase": ("discipline.manage",), "departments.Appointment": ("diary.manage",),
+    "departments.DisciplinaryCase": ("discipline.manage",), "departments.Councillor": ("councillors.manage",),
+    "departments.Burial": ("burials.manage",), "departments.ImpoundedAnimal": ("pound.manage",), "departments.DipTank": ("diptanks.manage",),
+    "departments.StoreItem": ("stores.manage",), "departments.Appointment": ("diary.manage",),
     "departments.Asset": ("assets.manage",), "departments.AssetMaintenance": ("assets.manage",), "departments.Risk": ("risks.manage",),
     "departments.CouncilMeeting": ("meetings.manage",), "social.WildlifeRecord": ("wildlife.manage",), "social.HuntingQuota": ("hunts.manage",),
     "social.Farm": ("farms.manage",), "social.WaterPoint": ("water.manage",), "finance.Supplier": ("supplier.manage",),
@@ -266,6 +269,31 @@ def _available_stand_rule(user, obj):
 
 
 RULES["departments.AvailableStand"] = _available_stand_rule
+
+
+def _billed_rule(cap):
+    def rule(user, obj):
+        if not user.has_cap(cap):
+            return "You cannot delete this."
+        if obj.bill_id and obj.bill.status != "CANCELLED":
+            return f"A fee has been billed ({obj.bill.number}). Cancel the bill in Finance first."
+        return ""
+    return rule
+
+
+RULES["departments.Burial"] = _billed_rule("burials.manage")
+RULES["departments.ImpoundedAnimal"] = _billed_rule("pound.manage")
+
+
+def _store_item_rule(user, obj):
+    if not user.has_cap("stores.manage"):
+        return "You cannot delete this."
+    if obj.movements.filter(is_deleted=False).exists():
+        return "This item has stores entries. Mark it as no longer active instead."
+    return ""
+
+
+RULES["departments.StoreItem"] = _store_item_rule
 
 
 def why_not(user, obj):

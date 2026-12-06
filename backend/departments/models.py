@@ -1497,3 +1497,364 @@ class Appointment(SyncModel):
                 mine_end = self.end_time or self.start_time
                 if a.start_time <= mine_end and self.start_time <= a_end:
                     raise ValidationError({"start_time": f"The CEO already has an appointment at that time: {a.with_whom} ({a.start_time:%H:%M})."})
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Council business, cemeteries, the pound, dip tanks and stores – statutory functions of a rural district council
+# (Rural District Councils Act [Chapter 29:13], First Schedule; Cemeteries Act; Animal Health Act).
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _charge(account, head_code, head_name, category, amount, description, user=None):
+    """Raise a bill on a council account, so the charge shows on the client's statement, in the apps and at the cash office."""
+    from datetime import timedelta
+
+    from finance.models import Bill, RevenueHead
+
+    head, _ = RevenueHead.objects.get_or_create(code=head_code, defaults=dict(name=head_name, category=category, default_amount=amount))
+    return Bill.objects.create(account=account, revenue_head=head, amount=amount, description=description,
+                               due_date=timezone.localdate() + timedelta(days=14))
+
+
+class Councillor(SyncModel):
+    """Elected ward councillors and the committees they sit on."""
+
+    class Position(models.TextChoices):
+        CHAIR = "CHAIR", "Council Chairperson"
+        VICE = "VICE", "Vice Chairperson"
+        COMMITTEE_CHAIR = "CCHAIR", "Committee Chairperson"
+        MEMBER = "MEMBER", "Councillor"
+        PROPORTIONAL = "PR", "Proportional representation (women's quota)"
+
+    name = models.CharField(max_length=150)
+    ward = models.PositiveSmallIntegerField()
+    position = models.CharField(max_length=6, choices=Position.choices, default=Position.MEMBER)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    committees = models.CharField(max_length=255, blank=True, help_text="Committees the councillor sits on, e.g. Finance; Roads & Works")
+    term_start = models.DateField(null=True, blank=True)
+    term_end = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField("Serving", default=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["ward", "name"]
+
+    def __str__(self):
+        return f"Cllr {self.name} (Ward {self.ward})"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.term_start and self.term_end and self.term_end < self.term_start:
+            raise ValidationError({"term_end": "The term cannot end before it starts."})
+        if self.is_active and self.position != self.Position.PROPORTIONAL and Councillor.objects.alive().filter(
+                ward=self.ward, is_active=True).exclude(position=self.Position.PROPORTIONAL).exclude(pk=self.pk).exists():
+            raise ValidationError({"ward": f"Ward {self.ward} already has a serving councillor. Mark the previous councillor as no longer serving."})
+
+
+class Burial(SyncModel):
+    """Cemetery register: every grave, who is buried there and the burial fee."""
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    cemetery = models.CharField(max_length=120)
+    ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    grave_number = models.CharField(max_length=30)
+    deceased_name = models.CharField(max_length=150)
+    deceased_id = models.CharField("Deceased's National ID", max_length=30, blank=True)
+    date_of_death = models.DateField()
+    date_of_burial = models.DateField()
+    death_certificate = models.CharField("Death certificate / burial order no.", max_length=40, blank=True)
+    next_of_kin = models.CharField(max_length=150)
+    next_of_kin_phone = models.CharField(max_length=20, blank=True)
+    account = models.ForeignKey("finance.ClientAccount", null=True, blank=True, on_delete=models.PROTECT, related_name="burials",
+                                help_text="Council account the burial fee is charged to (the family / next of kin)")
+    fee = models.DecimalField("Burial fee (USD)", max_digits=10, decimal_places=2, default=0)
+    bill = models.ForeignKey("finance.Bill", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    gps = models.CharField(max_length=60, blank=True, validators=[validate_gps])
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date_of_burial", "-created_at"]
+
+    def __str__(self):
+        return f"{self.cemetery} grave {self.grave_number} – {self.deceased_name}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.date_of_death and self.date_of_burial and self.date_of_burial < self.date_of_death:
+            raise ValidationError({"date_of_burial": "The burial cannot be before the date of death."})
+        if self.date_of_burial and self.date_of_burial > timezone.localdate() + timezone.timedelta(days=30):
+            raise ValidationError({"date_of_burial": "Enter the date of burial."})
+        if self.cemetery and self.grave_number and Burial.objects.alive().filter(
+                cemetery__iexact=self.cemetery.strip(), grave_number__iexact=self.grave_number.strip()).exclude(pk=self.pk).exists():
+            raise ValidationError({"grave_number": f"Grave {self.grave_number} at {self.cemetery} is already in use."})
+        if self.fee and self.fee > 0 and not self.account_id and not self.bill_id:
+            raise ValidationError({"account": "Choose the council account the burial fee is charged to."})
+
+    @property
+    def fee_status(self):
+        if not self.bill_id:
+            return "No fee" if not self.fee else "Not billed"
+        return self.bill.get_status_display()
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("BUR", 5)
+        self.cemetery, self.grave_number = self.cemetery.strip(), self.grave_number.strip().upper()
+        if self.fee and self.fee > 0 and self.account_id and not self.bill_id:
+            self.bill = _charge(self.account, "BURIAL", "Burial order / cemetery fee", "FEES", self.fee,
+                                f"Burial fee – {self.deceased_name}, {self.cemetery} grave {self.grave_number}")
+        super().save(*args, **kwargs)
+
+
+class ImpoundedAnimal(SyncModel):
+    """Pound register: stray livestock impounded under the Pound By-laws, fees charged on release."""
+
+    class Status(models.TextChoices):
+        IMPOUNDED = "IMPOUNDED", "In the pound"
+        RELEASED = "RELEASED", "Released to the owner"
+        SOLD = "SOLD", "Sold at public auction"
+        DIED = "DIED", "Died"
+
+    class Kind(models.TextChoices):
+        CATTLE = "CATTLE", "Cattle"
+        GOATS = "GOATS", "Goats"
+        SHEEP = "SHEEP", "Sheep"
+        DONKEYS = "DONKEYS", "Donkeys"
+        PIGS = "PIGS", "Pigs"
+        OTHER = "OTHER", "Other"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    date_impounded = models.DateField(default=timezone.localdate)
+    kind = models.CharField("Animal", max_length=8, choices=Kind.choices)
+    number = models.PositiveSmallIntegerField("Number of animals", default=1)
+    marks = models.CharField("Brand / ear marks, colour", max_length=150, blank=True)
+    where_found = models.CharField(max_length=150)
+    ward = models.PositiveSmallIntegerField(null=True, blank=True)
+    pound = models.CharField("Pound", max_length=100, default="Council pound")
+    owner_name = models.CharField(max_length=150, blank=True)
+    owner_phone = models.CharField(max_length=20, blank=True)
+    account = models.ForeignKey("finance.ClientAccount", null=True, blank=True, on_delete=models.PROTECT, related_name="impounded_animals",
+                                help_text="Owner's council account – the pound fees are charged to it on release")
+    impounding_fee = models.DecimalField("Impounding fee per animal (USD)", max_digits=8, decimal_places=2, default=5)
+    daily_fee = models.DecimalField("Keep per animal per day (USD)", max_digits=8, decimal_places=2, default=1)
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.IMPOUNDED, db_index=True)
+    released_on = models.DateField(null=True, blank=True)
+    bill = models.ForeignKey("finance.Bill", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date_impounded", "-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} {self.number} {self.get_kind_display().lower()}"
+
+    @property
+    def days(self):
+        end = self.released_on or timezone.localdate()
+        return max((end - self.date_impounded).days, 1) if self.date_impounded else 0
+
+    @property
+    def fees_due(self):
+        from decimal import Decimal
+
+        return (self.impounding_fee + self.daily_fee * self.days) * Decimal(self.number or 0)
+
+    @property
+    def overdue(self):
+        """By-laws: unclaimed animals may be sold at public auction after 14 days, once advertised."""
+        return self.status == self.Status.IMPOUNDED and self.days > 14
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.status == self.Status.RELEASED:
+            if not (self.owner_name and self.account_id):
+                raise ValidationError({"account": "Enter the owner and their council account before releasing the animals – the pound fees are charged to it."})
+        if self.released_on and self.date_impounded and self.released_on < self.date_impounded:
+            raise ValidationError({"released_on": "The release date cannot be before the animals were impounded."})
+        if self.status == self.Status.IMPOUNDED and self.released_on:
+            raise ValidationError({"released_on": "Clear the release date while the animals are still in the pound."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("PND", 5)
+        if self.status != self.Status.IMPOUNDED and not self.released_on:
+            self.released_on = timezone.localdate()
+        billed = False
+        if self.status == self.Status.RELEASED and self.account_id and not self.bill_id and self.fees_due > 0:
+            self.bill = _charge(self.account, "POUND", "Pound fees (impounded livestock)", "FINES", self.fees_due,
+                                f"Pound fees – {self.number} {self.get_kind_display().lower()}, {self.days} day(s) ({self.reference})")
+            billed = True
+        super().save(*args, **kwargs)
+        if billed and (self.owner_phone or self.account.phone):
+            from core.messaging import notify_client
+
+            notify_client(users=list(self.account.portal_users.all()), phone=self.owner_phone or self.account.phone, sent_by=None,
+                          campaign="Pound", subject=f"Pound fees – {self.reference}",
+                          body=f"{self.number} {self.get_kind_display().lower()} released from the {self.pound}. Pound fees USD {self.fees_due:.2f} "
+                               f"(bill {self.bill.number}) are on council account {self.account.account_number}.")
+
+
+class DipTank(SyncModel):
+    """Dip tanks: livestock dipping against ticks (tick-borne diseases), one register per ward."""
+
+    class Status(models.TextChoices):
+        WORKING = "WORKING", "Working"
+        REPAIR = "REPAIR", "Needs repair"
+        NO_WATER = "NOWATER", "No water"
+        NO_CHEMICAL = "NOCHEM", "No dipping chemical"
+        CLOSED = "CLOSED", "Closed"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    name = models.CharField(max_length=120)
+    ward = models.PositiveSmallIntegerField()
+    village = models.CharField(max_length=120, blank=True)
+    gps = models.CharField(max_length=60, blank=True, validators=[validate_gps])
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.WORKING, db_index=True)
+    cattle_registered = models.PositiveIntegerField(default=0)
+    cattle_last_dipped = models.PositiveIntegerField("Cattle at the last dipping", default=0)
+    last_dipped = models.DateField(null=True, blank=True)
+    dipping_interval_days = models.PositiveSmallIntegerField("Days between dippings", default=7)
+    committee_chair = models.CharField("Dip tank committee chairperson", max_length=150, blank=True)
+    chair_phone = models.CharField(max_length=20, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["ward", "name"]
+
+    def __str__(self):
+        return f"{self.name} dip tank (Ward {self.ward})"
+
+    @property
+    def coverage(self):
+        return round(100 * self.cattle_last_dipped / self.cattle_registered) if self.cattle_registered else None
+
+    @property
+    def dipping_overdue(self):
+        return self.status == self.Status.WORKING and (self.last_dipped is None or
+                                                       (timezone.localdate() - self.last_dipped).days > self.dipping_interval_days)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.cattle_last_dipped and self.cattle_registered and self.cattle_last_dipped > self.cattle_registered * 2:
+            raise ValidationError({"cattle_last_dipped": "Check the number dipped – it is far above the cattle registered at this tank."})
+        if self.last_dipped and self.last_dipped > timezone.localdate():
+            raise ValidationError({"last_dipped": "The last dipping cannot be in the future."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("DIP", 4)
+        super().save(*args, **kwargs)
+
+
+class StoreItem(SyncModel):
+    """Council stores: stationery, cleaning materials, spares, chemicals, road materials – the quantity on hand is kept
+    from every receipt and issue."""
+
+    code = models.CharField(max_length=30, unique=True)
+    name = models.CharField(max_length=150)
+    unit = models.CharField(max_length=20, default="each")
+    category = models.CharField(max_length=60, blank=True, help_text="e.g. Stationery, Cleaning, Spares, Dipping chemicals, Road materials")
+    reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    location = models.CharField("Store", max_length=100, default="Main stores")
+    quantity_on_hand = models.DecimalField(max_digits=12, decimal_places=2, default=0, editable=False)
+    is_active = models.BooleanField(default=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.code} {self.name}"
+
+    @property
+    def below_reorder(self):
+        return self.is_active and self.quantity_on_hand <= self.reorder_level
+
+    def save(self, *args, **kwargs):
+        self.code = (self.code or "").strip().upper()
+        super().save(*args, **kwargs)
+
+
+def _low_stock(item):
+    from finance.services import notify, users_with_cap
+
+    notify(users_with_cap("stores.manage"), f"Stores: {item.name} is low",
+           f"{item.quantity_on_hand} {item.unit} left (reorder level {item.reorder_level}). Raise a requisition to restock.",
+           "/staff/admin/stores-items/")
+
+
+class StoreMovement(SyncModel):
+    """Goods received into stores (from a purchase order) and issued out (to a department / officer)."""
+
+    class Kind(models.TextChoices):
+        RECEIVED = "IN", "Received into stores"
+        ISSUED = "OUT", "Issued from stores"
+        ADJUST = "ADJ", "Stock-take adjustment (+/-)"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    item = models.ForeignKey(StoreItem, on_delete=models.PROTECT, related_name="movements")
+    date = models.DateField(default=timezone.localdate)
+    kind = models.CharField(max_length=3, choices=Kind.choices)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2, help_text="For a stock-take adjustment, a negative number reduces the stock")
+    unit_cost = models.DecimalField("Unit cost (USD)", max_digits=12, decimal_places=2, default=0)
+    department = models.CharField(max_length=10, choices=Department.choices, blank=True, help_text="Department the goods were issued to")
+    issued_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="store_issues")
+    purchase_order = models.ForeignKey("finance.PurchaseOrder", null=True, blank=True, on_delete=models.SET_NULL, related_name="store_receipts")
+    funds_request = models.ForeignKey("workflow.FundsRequest", null=True, blank=True, on_delete=models.SET_NULL, related_name="store_issues")
+    document_number = models.CharField("Delivery note / issue voucher no.", max_length=40, blank=True)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2, default=0, editable=False)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} {self.get_kind_display()} {self.quantity} {self.item.unit} {self.item.name}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.quantity is None:
+            return
+        if self.kind in (self.Kind.RECEIVED, self.Kind.ISSUED) and self.quantity <= 0:
+            raise ValidationError({"quantity": "Enter the quantity."})
+        if self.kind == self.Kind.ADJUST and self.quantity == 0:
+            raise ValidationError({"quantity": "Enter the adjustment."})
+        if self.kind == self.Kind.ISSUED and not (self.department and self.issued_to_id):
+            raise ValidationError({"issued_to": "Enter the department and the officer the goods were issued to."})
+        if not self._state.adding:
+            raise ValidationError("A stores entry cannot be changed. Record a stock-take adjustment instead.")
+        if self.item_id:
+            change = -self.quantity if self.kind == self.Kind.ISSUED else self.quantity
+            if self.item.quantity_on_hand + change < 0:
+                raise ValidationError({"quantity": f"Only {self.item.quantity_on_hand} {self.item.unit} of {self.item.name} in stores."})
+
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+
+        with transaction.atomic():
+            if self._state.adding:
+                if not self.reference:
+                    self.reference = SequenceCounter.next("STR", 6)
+                item = StoreItem.objects.select_for_update().get(pk=self.item_id)
+                change = -self.quantity if self.kind == self.Kind.ISSUED else self.quantity
+                if item.quantity_on_hand + change < 0:
+                    from django.core.exceptions import ValidationError
+
+                    raise ValidationError(f"Only {item.quantity_on_hand} {item.unit} of {item.name} in stores.")
+                item.quantity_on_hand += change
+                item.save(update_fields=["quantity_on_hand", "updated_at"])
+                self.balance_after = item.quantity_on_hand
+                self.item = item
+            super().save(*args, **kwargs)
+            if self.kind == self.Kind.ISSUED and self.item.below_reorder:
+                item_ = self.item
+                transaction.on_commit(lambda: _low_stock(item_))
+
+    @property
+    def value(self):
+        return abs(self.quantity) * self.unit_cost

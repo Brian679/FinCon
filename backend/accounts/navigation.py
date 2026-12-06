@@ -8,6 +8,10 @@ from core.models import Department
 ADD_LINKS = {
     "accounts:contracts": ("accounts:contract_new", "contracts.issue"),
     "registers:diary_list": ("registers:diary_new", "diary.manage"),
+    "registers:councillors_list": ("registers:councillors_new", "councillors.manage"), "registers:burials_list": ("registers:burials_new", "burials.manage"),
+    "registers:pound_list": ("registers:pound_new", "pound.manage"), "registers:diptanks_list": ("registers:diptanks_new", "diptanks.manage"),
+    "registers:stores_items_list": ("registers:stores_items_new", "stores.manage"),
+    "registers:stores_moves_list": ("registers:stores_moves_new", "stores.manage"),
     "finance:business_types": ("finance:business_type_new", ("licence.approve", "billing.run")),
     "finance:receipts": ("finance:receipt_new", "receipt.create"), "finance:accounts": ("finance:account_new", "accounts.manage"),
     "finance:licences": ("finance:licence_new", "licence.manage"), "finance:vouchers": ("finance:voucher_new", "voucher.prepare"),
@@ -126,7 +130,8 @@ def build_nav(user):
                _item("Property Beneficiaries Register", "finance:stands")
                if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue",
                     "receipt.create") else None]
-    business = [_item("Council Resolutions – Department", "departments:resolutions") if c("resolutions.update") and not c("meetings.view") else None]
+    business = [_item("Council Resolutions – Department", "departments:resolutions") if c("resolutions.update") and not c("meetings.view") else None,
+                _item("Ward Councillors & Committees", "registers:councillors_list") if c("councillors.view", "councillors.manage") else None]
     for title, items in (("Overview", overview), ("Office of the CEO", office), ("Correspondence & Communication", communication),
                          ("Tasks & Staff Matters", staff_matters), ("Expenditure Requests", expenditure),
                          ("Service Delivery & Support", support), ("Records & Certification", records), ("Council Business", business)):
@@ -230,6 +235,8 @@ def build_nav(user):
         if c("fleet.view", "fleet.manage"):
             fleet += [_item("Fleet Register", "registers:vehicles_list"), _item("Vehicle Logbook", "registers:trips_list"),
                       _item("Fuel Register", "registers:fuel_list")]
+        if c("stores.view", "stores.manage"):
+            proc += [_item("Stores – Stock Items", "registers:stores_items_list"), _item("Stores Ledger – Receipts & Issues", "registers:stores_moves_list")]
         units.append(("Administration – Fleet Management", fleet))
         est = []
         if c("land.view", "land.manage"):
@@ -279,6 +286,8 @@ def build_nav(user):
             health.append(_item("Public ablutions & waste management", "registers:sanitation_list"))
         if c("health.manage") and not community_staff:
             health.append(_item("Hygiene promotion campaigns", "departments:activities"))
+        if c("burials.view", "burials.manage"):
+            health.append(_item("Cemeteries – Burial Register", "registers:burials_list"))
         if health:
             sections.append({"title": "Public health & WASH", "items": health})
         natres = []
@@ -297,8 +306,15 @@ def build_nav(user):
             natres.append(_item("Environmental campaigns, fireguards & land reclamation", "departments:activities"))
         if natres:
             sections.append({"title": "Environment & natural resources", "items": natres})
+        agri = []
         if c("farms.view", "farms.manage"):
-            sections.append({"title": "Agriculture", "items": [_item("Farms", "social:farm_schemes"), _item("Farmers & plots", "social:farms")]})
+            agri += [_item("Farms", "social:farm_schemes"), _item("Farmers & plots", "social:farms")]
+        if c("diptanks.view", "diptanks.manage", "farms.view"):
+            agri.append(_item("Dip Tanks – Livestock Dipping", "registers:diptanks_list"))
+        if c("pound.view", "pound.manage"):
+            agri.append(_item("Pound Register – Impounded Livestock", "registers:pound_list"))
+        if agri:
+            sections.append({"title": "Agriculture & Livestock", "items": agri})
 
     # ---- Growth Points: the Growth Point Manager oversees every growth point
     if show(D.GROWTH_POINTS) or c("growth.manage"):
@@ -360,6 +376,20 @@ def build_nav(user):
     if gov:
         sections.append({"title": "Governance", "items": gov})
 
+    # Registers an officer may see outside their own department (e.g. the Treasurer checking pound and burial fees, the
+    # Engineer checking road materials in stores): listed once, after the department's own work.
+    shown = {i["url"] for sec in sections for i in sec["items"] if i}
+    extra = [_item(label, name) for label, name, caps in (
+        ("Stores – Stock Items", "registers:stores_items_list", ("stores.view", "stores.manage")),
+        ("Stores Ledger – Receipts & Issues", "registers:stores_moves_list", ("stores.view", "stores.manage")),
+        ("Cemeteries – Burial Register", "registers:burials_list", ("burials.view", "burials.manage")),
+        ("Pound Register – Impounded Livestock", "registers:pound_list", ("pound.view", "pound.manage")),
+        ("Dip Tanks – Livestock Dipping", "registers:diptanks_list", ("diptanks.view", "diptanks.manage")),
+    ) if c(*caps)]
+    extra = [i for i in extra if i and i["url"] not in shown]
+    if extra:
+        sections.append({"title": "Other Council Registers", "items": extra})
+
     for sec in sections:
         sec["items"] = [i for i in sec["items"] if i]
     seen = set()
@@ -383,7 +413,7 @@ def build_nav(user):
     return sections
 
 
-SOCIAL_UNITS = ("Community services", "Public health & WASH", "Environment & natural resources", "Agriculture")
+SOCIAL_UNITS = ("Community services", "Public health & WASH", "Environment & natural resources", "Agriculture", "Agriculture & Livestock")
 
 
 def grouped(sections):

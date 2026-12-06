@@ -356,7 +356,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
                 "REPORTING" to "Draft report", "DONE" to "Final report issued")), RField("scope", "Scope", "multiline"), RField("conclusion", "Conclusion", "multiline")),
         line = { it.s("title") to "${it.s("reference")} · ${it.s("quarter")} · ${it.s("department_label")} · ${it.s("audit_type_label")}\n${it.s("auditor_name")}" },
         tone = { when (it.s("status")) { "DONE" -> "CLOSED"; "PLANNED" -> "WAITING"; else -> "IN_PROGRESS" } }),
-) + ADMIN_REGISTERS).associateBy { it.key }
+) + ADMIN_REGISTERS + STATUTORY_REGISTERS).associateBy { it.key }
 
 private fun canSee(ctx: Ctx, spec: RegisterSpec) = ctx.me.can(*spec.viewCaps.toTypedArray())
 private fun canManage(ctx: Ctx, spec: RegisterSpec) = ctx.me.can(*spec.manageCaps.toTypedArray())
