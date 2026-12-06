@@ -37,23 +37,16 @@
     </div>
   </div>
   <div class="ref"><div>Our ref: <strong>{{ c.number|default:c.reference }}</strong><br>Your ref: {{ c.reference }}</div>
-    <div>{{ c.decided_at|default:c.created_at|date:"d F Y" }}</div></div>
+    <div>{{ c.decided_at|default:c.created_at|date:"j F Y" }}</div></div>
   <p>TO WHOM IT MAY CONCERN</p>
   <h1>{{ title|upper }}</h1>
   {% if c.kind == 'RESIDENCE' %}
-  <p>This is to certify that the person named below is a resident within the area of jurisdiction of {{ COUNCIL.NAME }}, according to the
-    records of Council.</p>
-  <table class="facts">
-    <tr><th>Full name</th><td>{{ c.subject_name|default:c.applicant_name }}</td></tr>
-    <tr><th>National ID number</th><td>{{ c.subject_id|default:c.national_id }}</td></tr>
-    <tr><th>Residential address</th><td>{{ c.address }}</td></tr>
-    {% if c.property %}<tr><th>Property</th><td>{{ c.property }}</td></tr>
-    <tr><th>Registered holder</th><td>{{ holder }}{% if c.subject_relationship %} ({{ c.subject_name }}: {{ c.subject_relationship|lower }}){% endif %}</td></tr>{% endif %}
-    {% if c.ward %}<tr><th>Ward</th><td>{{ c.ward }}</td></tr>{% endif %}
-    <tr><th>District</th><td>Chipinge, Manicaland Province</td></tr>
-    {% if c.purpose %}<tr><th>Purpose</th><td>{{ c.purpose }}</td></tr>{% endif %}
-  </table>
-  <p>This letter is issued at the request of the above-named person and confirms residence only. It does not confirm ownership of any property.</p>
+  <p>This is to certify that <strong>{{ c.subject_name|default:c.applicant_name }}</strong>, National Identity Number
+    <strong>{{ c.subject_id|default:c.national_id }}</strong>, is a resident of <strong>{{ c.address }}</strong>{% if c.ward %}, Ward {{ c.ward }}{% endif %},
+    Chipinge District, Manicaland Province, within the area of jurisdiction of {{ COUNCIL.NAME }}, according to the records of the Council.</p>
+  {% if c.property %}<p>The property, {{ c.property }}, is registered in the name of {{ holder }}{% if c.subject_relationship and c.subject_name %}, and
+    {{ c.subject_name }} lives there as the holder's {{ c.subject_relationship|lower }}{% endif %}.</p>{% endif %}
+  <p>This letter is issued at the request of the above-named{% if c.purpose %} for the purpose of {{ c.purpose|lower }}{% endif %}.</p>
   {% elif c.kind == 'CLEARANCE' %}
   <p>This is to certify that all rates, levies and other charges due to {{ COUNCIL.NAME }} in respect of <strong>{{ c.property }}</strong>,
     account number <strong>{{ c.account.account_number }}</strong> in the name of <strong>{{ c.property.account.name }}</strong>, have been paid in full
@@ -66,16 +59,16 @@
   {% elif c.kind == 'CESSION' %}
   <p>{{ COUNCIL.NAME }} has approved the cession (transfer) of <strong>{{ c.property }}</strong> from <strong>{{ c.property.account.name }}</strong>
     to <strong>{{ c.other_party_name }}</strong>, holder of National Identity Number <strong>{{ c.other_party_id }}</strong>{% if c.event_date %}, in terms of the
-    agreement of sale dated {{ c.event_date|date:"d F Y" }}{% endif %}.</p>
+    agreement of sale dated {{ c.event_date|date:"j F Y" }}{% endif %}.</p>
   {% elif c.kind == 'BURIAL' %}
   <p>Permission is hereby granted for the burial of the late <strong>{{ c.other_party_name }}</strong>{% if c.other_party_id %} (National Identity Number
-    {{ c.other_party_id }}){% endif %}, who died on <strong>{{ c.event_date|date:"d F Y" }}</strong>, at <strong>{{ c.place }}</strong>.</p>
+    {{ c.other_party_id }}){% endif %}, who died on <strong>{{ c.event_date|date:"j F Y" }}</strong>, at <strong>{{ c.place }}</strong>.</p>
   <p>Applicant: {{ c.applicant_name }}, National Identity Number {{ c.national_id }}.</p>
   {% endif %}
-  {% if c.valid_until %}<p>This {{ noun }} is valid until <strong>{{ c.valid_until|date:"d F Y" }}</strong>.</p>{% endif %}
-  {% if c.kind == 'RESIDENCE' %}<p>Yours faithfully,</p>{% endif %}
+  {% if c.valid_until %}<p>This {{ noun }} is valid until <strong>{{ c.valid_until|date:"j F Y" }}</strong>.</p>{% endif %}
+  <p>Yours faithfully,</p>
   <div class="sign">
-    <div class="line">{{ c.decided_by.get_full_name|default:"" }}<br><small>{{ c.decided_by.get_role_display|default:"" }}</small><br><small>For: Chief Executive Officer</small></div>
+    <div class="line">{{ c.decided_by.get_full_name|default:"" }}<br><small>{{ c.decided_by.get_role_display|default:"Authorised Officer" }}</small><br><small>For: Chief Executive Officer</small></div>
     <div class="stamp">Council date stamp</div>
   </div>
   <div class="foot">Verify this {{ noun }} at {{ verify_url }} · {{ COUNCIL.NAME }}</div>

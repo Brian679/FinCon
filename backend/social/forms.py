@@ -39,8 +39,7 @@ class PermitForm(BaseModelForm):
     class Meta:
         model = ResourcePermit
         fields = ["permit_type", "holder", "ward", "location", "gps", "unit", "quantity_allowed", "unit_fee", "valid_from", "valid_to",
-                  "purpose", "vehicle_reg", "vehicle_type", "driver_name", "driver_id", "driver_phone", "destination", "ema_reference",
-                  "conditions"]
+                  "purpose", "vehicle_reg", "vehicle_type", "driver_name", "driver_id", "driver_phone", "destination", "ema_reference"]
         widgets = date_widgets("valid_from", "valid_to")
 
     def clean(self):

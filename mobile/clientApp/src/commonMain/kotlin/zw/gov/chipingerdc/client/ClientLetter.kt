@@ -91,8 +91,19 @@ private fun letterBody(x: Certificate): List<AnnotatedString> {
     fun AnnotatedString.Builder.b(t: String) = withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(t) }
     val council = "Chipinge Rural District Council"
     return when (x.kind) {
-        "RESIDENCE" -> listOf(
-            para { append("This is to certify that the person named below is a resident within the area of jurisdiction of $council, according to the records of Council.") },
+        "RESIDENCE" -> listOfNotNull(
+            para {
+                append("This is to certify that "); b(x.subjectName.ifBlank { x.applicantName }); append(", National Identity Number ")
+                b(x.subjectId.ifBlank { x.nationalId }); append(", is a resident of "); b(x.address)
+                x.ward?.let { append(", Ward $it") }
+                append(", Chipinge District, Manicaland Province, within the area of jurisdiction of $council, according to the records of the Council.")
+            },
+            if (x.propertyLabel.isNotBlank() && x.holderName.isNotBlank()) para {
+                append("The property, ${x.propertyLabel}, is registered in the name of ${x.holderName}")
+                if (x.subjectRelationship.isNotBlank() && x.subjectName.isNotBlank()) append(", and ${x.subjectName} lives there as the holder's ${x.subjectRelationship.lowercase()}")
+                append(".")
+            } else null,
+            para { append("This letter is issued at the request of the above-named"); if (x.purpose.isNotBlank()) append(" for the purpose of ${x.purpose.lowercase()}"); append(".") },
         )
         "CLEARANCE" -> listOfNotNull(
             para {
@@ -202,41 +213,12 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier, verifyUrl: String = 
                     Text(para, Modifier.fillMaxWidth(), style = base.copy(textAlign = TextAlign.Justify))
                     Spacer(Modifier.height(px(11f)))
                 }
-                if (x.kind == "RESIDENCE") {
-                    val facts = listOfNotNull(
-                        "Full name" to x.subjectName.ifBlank { x.applicantName },
-                        "National ID number" to x.subjectId.ifBlank { x.nationalId },
-                        "Residential address" to x.address,
-                        x.propertyLabel.takeIf { it.isNotBlank() }?.let { "Property" to it },
-                        x.holderName.takeIf { it.isNotBlank() && x.property != null }?.let {
-                            "Registered holder" to it + (x.subjectRelationship.takeIf { r -> r.isNotBlank() }?.let { r -> " (${x.subjectName}: ${r.lowercase()})" } ?: "")
-                        },
-                        x.ward?.let { "Ward" to it.toString() },
-                        "District" to "Chipinge, Manicaland Province",
-                        x.purpose.takeIf { it.isNotBlank() }?.let { "Purpose" to it },
-                    )
-                    val cell = base.copy(fontSize = fs(15.3f), lineHeight = fs(21f))
-                    Column(Modifier.fillMaxWidth().drawBehind { drawRect(Color(0xFF999999), style = Stroke(width = 1f)) }) {
-                        facts.forEachIndexed { i, (k2, v) ->
-                            if (i > 0) Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.5.dp)).background(Color(0xFF999999)))
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(k2, Modifier.width(px(250f)).background(Color(0xFFF2F5F2)).padding(horizontal = px(8f), vertical = px(5f)),
-                                    style = cell.copy(fontWeight = FontWeight.Bold))
-                                Text(v, Modifier.weight(1f).padding(horizontal = px(8f), vertical = px(5f)), style = cell)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(px(14f)))
-                    Text("This letter is issued at the request of the above-named person and confirms residence only. It does not confirm ownership of any property.",
-                        Modifier.fillMaxWidth(), style = base.copy(textAlign = TextAlign.Justify))
-                    Spacer(Modifier.height(px(11f)))
-                }
                 x.validUntil?.let {
                     Text(buildAnnotatedString { append("This $noun is valid until "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(months(it)) }; append(".") },
                         style = base)
                     Spacer(Modifier.height(px(11f)))
                 }
-                if (x.kind == "RESIDENCE") Text("Yours faithfully,", style = base)
+                Text("Yours faithfully,", style = base)
                 Spacer(Modifier.height(px(31f)))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.width(px(265f))) {

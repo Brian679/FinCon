@@ -65,5 +65,5 @@ class PlanWelfareTests(CouncilTestCase):
         p = ResourcePermit.objects.filter(status="ACTIVE").first()
         page = self.web("social.director").get(f"/staff/social/permits/{p.pk}/print/")
         self.assertContains(page, "Rural District Councils Act [Chapter 29:13]")
-        self.assertContains(page, "Environmental Management Act [Chapter 20:27]")
-        self.assertContains(page, "Holder's copy")
+        self.assertNotContains(page, "Conditions")
+        self.assertContains(page, "Yours faithfully")

@@ -33,18 +33,18 @@
   <div class="head"><img src="{{ logo }}" alt="">
     <div><div class="name">{{ COUNCIL.NAME|upper }}</div>
       <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}</div></div></div>
-  <div class="ref"><div>Account: <strong>{{ p.account.account_number }}</strong></div><div>{{ today|date:"d F Y" }}</div></div>
-  <p>To: <strong>{{ p.account.name }}</strong>{% if p.account.phone %} ({{ p.account.phone }}){% endif %}</p>
-  <h1>PROPERTY CODE</h1>
-  <table class="d">
-    <tr><th>{% if p.hectares or p.land_use == 'AGR' %}Farm / plot{% else %}Stand number{% endif %}</th><td>{{ p.stand_number }}</td></tr>
-    <tr><th>Place</th><td>{{ p.area|default:p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}</td></tr>
-    <tr><th>Use</th><td>{{ p.get_land_use_display }}{% if p.hectares %} · {{ p.hectares }} ha{% endif %}{% if p.business_name %} · {{ p.business_name }}{% endif %}</td></tr>
-    <tr><th>Registered owner</th><td>{{ p.account.name }}</td></tr>
-  </table>
+  <div class="ref"><div>Account: <strong>{{ p.account.account_number }}</strong></div><div>{{ today|date:"j F Y" }}</div></div>
+  <p>{{ p.account.name }}{% if p.account.phone %}<br>Tel: {{ p.account.phone }}{% endif %}</p>
+  <p>Dear {{ p.account.name }},</p>
+  <h1>PROPERTY CODE – {% if p.hectares or p.land_use == 'AGR' %}FARM / PLOT{% else %}STAND{% endif %} {{ p.stand_number }}</h1>
+  <p>The Council has issued the code below for {% if p.hectares or p.land_use == 'AGR' %}farm / plot{% else %}stand{% endif %} <strong>{{ p.stand_number }}</strong>,
+    {{ p.area|default:p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}, a {{ p.get_land_use_display|lower }} property{% if p.hectares %} of {{ p.hectares }} hectares{% endif %}{% if p.business_name %} ({{ p.business_name }}){% endif %}
+    registered in your name.</p>
   <div class="code"><div class="lbl">PROPERTY CODE</div><div class="num">{{ p.link_code_display }}</div></div>
-  <p>This code links the property above to an online account in the {{ COUNCIL.SHORT_NAME|default:"council" }} app and at {{ site }} (My properties › Link a property).</p>
-  <p class="warn">This code is confidential.</p>
+  <p>The code links the property to your account in the {{ COUNCIL.SHORT_NAME|default:"council" }} app and at {{ site }}, where its bills,
+    statements and payments are shown. The code is confidential.</p>
+  <p>Yours faithfully,</p>
+  <p style="margin-top:28px">…………………………………………<br>Treasurer<br>For: Chief Executive Officer</p>
   <div class="foot">{{ COUNCIL.NAME }} · Property code letter · {{ p.account.account_number }} / {{ p.stand_number }}</div>
 </div>
 {% endfor %}

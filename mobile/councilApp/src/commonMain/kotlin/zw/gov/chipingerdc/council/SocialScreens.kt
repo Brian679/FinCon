@@ -120,7 +120,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("vehicle_type", "Vehicle type", "choice", listOf("TRUCK" to "Truck / tipper", "TRACTOR" to "Tractor and trailer", "PICKUP" to "Pick-up / light truck",
                 "CART" to "Scotch cart", "WHEELBARROW" to "Wheelbarrow / by hand", "OTHER" to "Other")),
             RField("driver_name", "Driver name"), RField("driver_id", "Driver National ID"), RField("driver_phone", "Driver mobile number"),
-            RField("ema_reference", "EMA / Mines / Forestry approval no."), RField("conditions", "Conditions", "multiline")),
+            RField("ema_reference", "EMA / Mines / Forestry approval no.")),
         line = { "${it.s("permit_type_label")} – ${it.s("holder_name")}" to "${it.s("reference")} · ${it.s("location")}, ward ${ward(it)}" +
             (it.s("vehicle_reg").takeIf { v -> v.isNotBlank() }?.let { v -> " · $v" } ?: "") + "\n" +
             "taken ${money(it.s("quantity_extracted"))} of ${money(it.s("quantity_allowed"))} ${it.s("unit_label")} · to ${prettyDate(it.s("valid_to"))}" },

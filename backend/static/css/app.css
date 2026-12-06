@@ -541,3 +541,66 @@ main.content, #content { min-width: 0; }
 .module td a[href*="/receipts/"], .module td a[href*="/funds/"], .module td:first-child > a { white-space: nowrap; }
 /* record numbers in the first column of a list stay on one line */
 #result_list tbody th.field-first > a:first-child, #result_list tbody td.field-first > a:first-child { white-space: nowrap; }
+
+/* =====================================================================
+   BUTTONS – one system for the whole site, taken from Django admin's
+   base.css / forms.css. Every action is blue; an action that opposes,
+   cancels or removes something (delete, reject, decline, cancel,
+   suspend, revoke, return…) is red. Same shape everywhere: 4px corners,
+   10px 15px padding, 13px text, sized to its label (never full width).
+   Object tools keep the admin's pill shape, in blue.
+   ===================================================================== */
+:root { --button-bg: #417690; --button-hover-bg: #205067; --default-button-bg: #205067; --default-button-hover-bg: #417690;
+        --delete-button-bg: #ba2121; --delete-button-hover-bg: #a41515;
+        --object-tools-bg: #417690; --object-tools-hover-bg: #205067; --object-tools-fg: #fff;
+        --close-button-bg: #417690; --close-button-hover-bg: #205067; }
+.button, a.button, input[type=submit], input[type=button], .submit-row input, .submit-row button:not(.dropdown-item),
+#content form button:not(.dropdown-item):not(.ndh-close):not(.menu-btn):not(.btn-close):not([class*="ctx-"]):not(.navbar-toggler):not(.accordion-button),
+.btn:not(.btn-link):not(.btn-close), .submit-row a.closelink, .submit-row a.deletelink, a.cancel-link, .delete-confirmation a.cancel-link {
+  display: inline-block; background: var(--button-bg); color: #fff !important; border: none !important; border-radius: 4px;
+  padding: 10px 15px; font-size: 0.8125rem; font-weight: 400; line-height: 0.9375rem; height: auto; width: auto;
+  text-transform: none; letter-spacing: normal; text-decoration: none !important; cursor: pointer; vertical-align: middle;
+  box-shadow: none !important; transition: background 0.15s; }
+.button:hover, input[type=submit]:hover, input[type=button]:hover, .submit-row button:not(.dropdown-item):hover,
+#content form button:not(.dropdown-item):not([class*="ctx-"]):hover, .btn:not(.btn-link):hover, .submit-row a.closelink:hover { background: var(--button-hover-bg); }
+/* the main action of a form (the admin's SAVE) */
+.button.default, input[type=submit].default, .submit-row input.default, .submit-row button.default, .btn-primary {
+  background: var(--default-button-bg) !important; text-transform: uppercase; }
+.button.default:hover, input[type=submit].default:hover, .submit-row button.default:hover, .btn-primary:hover { background: var(--default-button-hover-bg) !important; }
+/* every other Bootstrap colour is just a button: blue */
+.btn-success, .btn-warning, .btn-info, .btn-secondary, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary,
+.btn-outline-success, .btn-outline-warning, .btn-outline-dark, .btn-outline-info { background: var(--button-bg) !important; }
+.btn-success:hover, .btn-warning:hover, .btn-info:hover, .btn-secondary:hover, .btn-light:hover, .btn-dark:hover, .btn-outline-primary:hover,
+.btn-outline-secondary:hover, .btn-outline-success:hover, .btn-outline-warning:hover, .btn-outline-dark:hover { background: var(--button-hover-bg) !important; }
+/* toggle groups: the chosen option is the dark blue */
+.btn-group .btn { border-radius: 0 !important; margin-right: 1px; }
+.btn-group .btn:first-child { border-radius: 4px 0 0 4px !important; } .btn-group .btn:last-child { border-radius: 0 4px 4px 0 !important; }
+.btn-group .btn:not(.active) { background: var(--button-bg) !important; opacity: .75; }
+.btn-group .btn.active, .btn-check:checked + .btn { background: var(--default-button-bg) !important; opacity: 1; }
+/* opposing actions: red */
+.deletebutton, .deletelink, .danger, .btn-danger, .btn-outline-danger, a.cancel-link, .submit-row a.closelink, .btn-oppose,
+input[type=submit].danger, .submit-row a.deletelink { background: var(--delete-button-bg) !important; }
+.deletebutton:hover, .deletelink:hover, .danger:hover, .btn-danger:hover, .btn-outline-danger:hover, a.cancel-link:hover,
+.submit-row a.closelink:hover, .btn-oppose:hover, .submit-row a.deletelink:hover { background: var(--delete-button-hover-bg) !important; }
+.submit-row a.deletelink { margin-left: auto; }
+.btn-sm { padding: 6px 10px !important; font-size: 0.75rem !important; }
+.btn-lg { padding: 10px 15px !important; font-size: 0.8125rem !important; }
+.w-100.btn, .btn.w-100 { width: auto !important; }
+[disabled].button, input[disabled], button[disabled], .btn.disabled { opacity: .4; cursor: default; }
+/* object tools: admin pills, blue; a red pill for an opposing action */
+ul.object-tools li a, ul.object-tools button { background: var(--object-tools-bg) !important; color: #fff !important; border-radius: 15px !important;
+  padding: 3px 12px !important; font-size: 0.6875rem !important; text-transform: uppercase !important; letter-spacing: 0.5px !important;
+  font-weight: 400 !important; line-height: 1.5 !important; border: 0 !important; }
+ul.object-tools li a:hover, ul.object-tools button:hover { background: var(--object-tools-hover-bg) !important; }
+ul.object-tools li a.btn-oppose, ul.object-tools button.btn-oppose, ul.object-tools li a.deletelink { background: var(--delete-button-bg) !important; }
+ul.object-tools li a.btn-oppose:hover, ul.object-tools button.btn-oppose:hover { background: var(--delete-button-hover-bg) !important; }
+/* the public landing page uses the same blue buttons */
+.lp-btn { border-radius: 4px; font-weight: 400; padding: 10px 15px; }
+.lp-btn-gold { background: var(--button-bg); color: #fff !important; } .lp-btn-gold:hover { background: var(--button-hover-bg); }
+.lp-btn-ghost { background: var(--delete-button-bg); border-color: transparent; }
+body.login .submit-row input { width: 100%; }
+/* items inside a pop-up options menu stay plain links */
+.ctx-menu button, .ctx-menu a, #content .ctx-menu form button { background: none !important; color: var(--link-fg) !important; padding: 8px 16px !important;
+  border-radius: 0 !important; width: 100% !important; text-align: left; text-transform: none !important; font-size: 0.875rem !important; display: block; }
+.ctx-menu .ctx-danger, #content .ctx-menu .ctx-danger { color: var(--delete-button-bg) !important; }
+.ctx-menu button:hover, .ctx-menu a:hover { background: var(--darkened-bg) !important; }

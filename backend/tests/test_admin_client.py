@@ -99,8 +99,8 @@ class ClientAppTests(CouncilTestCase):
         self.assertEqual(link.status_code, 200, link.content)
         page = self.client.get(link.json()["url"].split("testserver", 1)[-1])
         self.assertContains(page, p.reference)
-        self.assertContains(page, "SAND EXTRACTION PERMIT")
-        for text in ("AEZ4521", "Truck / tipper", "Tendai Moyo", "Stand 45, Checheche", "House foundation"):
+        self.assertContains(page, "Sand extraction permit")
+        for text in ("AEZ4521", "truck / tipper", "Tendai Moyo", "Stand 45, Checheche", "house foundation"):
             self.assertContains(page, text)
         verify = self.client.get("/verify/permit/", {"number": p.reference})
         self.assertContains(verify, "AEZ4521")

@@ -100,7 +100,7 @@ class LetterPrintTests(CouncilTestCase):
         page = self.client.get(url.replace("http://testserver", ""))
         self.assertContains(page, "size: A4")
         self.assertContains(page, "PROOF OF RESIDENCE")
-        self.assertContains(page, "is a resident within the area of jurisdiction")
+        self.assertContains(page, "within the area of jurisdiction")
         self.assertContains(page, "858 E.D. Mnangagwa Street")
         self.assertEqual(self.client.get("/letters/forged-token/").status_code, 404)
         self.assertNotContains(self.client.get("/portal/register/"), 'name="ward"')

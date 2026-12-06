@@ -18,7 +18,6 @@
 {% if p.driver_name or p.driver_id %}<tr><th>Driver</th><td>{{ p.driver_name|default:"—" }}{% if p.driver_id %} · ID {{ p.driver_id }}{% endif %}{% if p.driver_phone %} · {{ p.driver_phone }}{% endif %}</td></tr>{% endif %}
 <tr><th>Fee</th><td>USD {{ p.fee|floatformat:2 }} ({{ p.quantity_allowed|floatformat:"-2" }} × USD {{ p.unit_fee|floatformat:2 }})</td></tr>
 {% if p.issued_at %}<tr><th>Issued</th><td>{{ p.issued_at|date:"d M Y" }}</td></tr>{% endif %}
-{% if p.conditions %}<tr><th>Conditions</th><td>{{ p.conditions }}</td></tr>{% endif %}
 {% with v=p.extractions.alive %}{% if v %}<tr><th>Collections</th><td>{% for x in v %}{{ x.date|date:"d M Y" }} · {{ x.vehicle_reg|default:"—" }}{% if x.quantity %} · {{ x.quantity|floatformat:"-2" }} {{ p.get_unit_display }}{% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}{% endwith %}
 </table></details>
 {% row_menu p %}{% if p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %}<a href="{% url 'portal:permit_print' p.pk %}" target="_blank" class="ctx-open">View / print permit</a>{% endif %}{% if p.status == 'APPROVED' and p.bill and p.bill.outstanding > 0 %}<a href="{% url 'portal:pay_bills' %}?ids={{ p.bill_id }}">Pay the fee</a>{% endif %}{% endrow_menu %}</th>

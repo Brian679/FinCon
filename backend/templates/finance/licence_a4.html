@@ -31,10 +31,16 @@
   .print { text-align: center; margin: 10px; font-family: Arial, sans-serif; }
   .print button { background: #205067; color: #fff; border: 0; padding: 10px 22px; font-size: 14px; border-radius: 4px; cursor: pointer; }
   @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 0; } .print { display: none; } }
+</style><style>
+  .letter { font-size: 12pt; }
+  .letter p { margin: 0 0 10px; text-align: justify; }
+  .meta { display: flex; justify-content: space-between; margin: 14px 0 12px; font-size: 11pt; }
+  .subject { font-weight: bold; text-decoration: underline; margin: 10px 0 12px; text-transform: uppercase; text-align: left !important; }
+  .sign { margin-top: 26px; }
 </style></head>
 <body>
 <div class="print"><button onclick="window.print()">Print / save as PDF (A4)</button></div>
-<div class="sheet"><div class="frame">
+<div class="sheet"><div class="frame letter">
   {% if not valid %}<div class="void">{{ status_word }}</div>{% endif %}
   <div class="head">
     <img src="{{ logo }}" alt="">
@@ -43,38 +49,23 @@
       <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}<br>Treasury Department – Licensing Section</div>
     </div>
   </div>
-  <div class="title">
-    <div class="kind">{{ lic.get_licence_type_display|upper }}</div>
-    <div class="no">Licence No. <strong>{{ lic.number }}</strong></div>
-    <div class="law">Issued in terms of {{ law }}</div>
+  <div class="meta">
+    <div>Licence No. <strong>{{ lic.number }}</strong><br>Account: {{ lic.account.account_number }}</div>
+    <div style="text-align:right">{{ lic.issue_date|date:"j F Y" }}</div>
   </div>
-  <p class="intro">This is to certify that</p>
-  <p class="holder">{{ lic.account.name }}</p>
-  <p class="intro" style="margin-top:0">is hereby licensed to carry on the business described below, at the premises stated, for the period shown.</p>
-  <table class="d">
-    <tr><th>Trading name</th><td>{{ lic.business_name }}</td></tr>
-    <tr><th>Nature of business</th><td>{{ nature }}</td></tr>
-    <tr><th>Premises / stand</th><td>{{ lic.premises }}{% if lic.property and lic.property.stand_number not in lic.premises %} (Stand {{ lic.property.stand_number }}){% endif %}</td></tr>
-    {% if centre %}<tr><th>Business centre</th><td>{{ centre }}</td></tr>{% endif %}
-    {% if ward %}<tr><th>Ward</th><td>{{ ward }}</td></tr>{% endif %}
-    <tr><th>Council account number</th><td>{{ lic.account.account_number }}</td></tr>
-    <tr><th>Licence fee paid</th><td>USD {{ lic.fee|floatformat:2 }}{% if receipts %} – Receipt {{ receipts|join:", " }}{% endif %}</td></tr>
-    <tr><th>Date of issue</th><td>{{ lic.issue_date|date:"d F Y" }}</td></tr>
-  </table>
-  <div class="period">Valid from <strong>{{ lic.issue_date|date:"d F Y" }}</strong> to <strong>{{ lic.expiry_date|date:"d F Y" }}</strong></div>
-  <h3>Conditions</h3>
-  <ol>
-    <li>This licence shall be displayed in a conspicuous place at the licensed premises at all times.</li>
-    <li>It is valid only for the licensee, the business and the premises stated above, and may not be transferred without the written consent of the Council.</li>
-    <li>The licensee shall comply with the Council's by-laws, including public health, building and trading regulations, and shall permit inspection by authorised Council officers.</li>
-    <li>Rates, levies and rentals on the premises shall be kept paid up. The Council may suspend or cancel this licence for breach of any condition.</li>
-    <li>This licence is valid for one half-year (January–June or July–December) and shall be renewed, and the fee paid, every six months.</li>
-  </ol>
+  <p>{{ lic.account.name }}{% if lic.account.postal_address %}<br>{{ lic.account.postal_address }}{% endif %}{% if lic.account.phone %}<br>Tel: {{ lic.account.phone }}{% endif %}</p>
+  <p>Dear {{ lic.account.name }},</p>
+  <p class="subject">{{ lic.get_licence_type_display }} – {{ lic.business_name }}</p>
+  <p>The Council has licensed you to carry on the business of {{ nature|lower }}, trading as <strong>{{ lic.business_name }}</strong>, at
+    {{ lic.premises }}{% if lic.property and lic.property.stand_number not in lic.premises %} (Stand {{ lic.property.stand_number }}){% endif %}{% if centre and centre not in lic.premises %}, {{ centre }}{% endif %}{% if ward %}, Ward {{ ward }}{% endif %}.</p>
+  <p>The licence is valid from <strong>{{ lic.issue_date|date:"j F Y" }}</strong> to <strong>{{ lic.expiry_date|date:"j F Y" }}</strong>. The licence fee of
+    <strong>USD {{ lic.fee|floatformat:2 }}</strong> has been paid on council account {{ lic.account.account_number }}{% if receipts %}, receipt {{ receipts|join:", " }}{% endif %}.</p>
+  <p>This licence is issued in terms of {{ law }}.</p>
+  <p>Yours faithfully,</p>
   <div class="sign">
-    <div class="line">{{ lic.approved_by.get_full_name|default:"" }}<br><small>Treasurer (Head of Finance)</small></div>
-    <div class="stamp">Council stamp</div>
-    <div class="line"><br><small>Chief Executive Officer</small></div>
+    <div class="line">{{ lic.approved_by.get_full_name|default:"" }}<br>Treasurer<br>For: Chief Executive Officer</div>
+    <div class="stamp">Official stamp</div>
   </div>
-  <div class="foot">Display at the premises · Verify licence {{ lic.number }} at {{ verify_url }}</div>
+  <div class="foot">Verify this licence at {{ verify_url }} · Licence No. {{ lic.number }}</div>
 </div></div>
 </body></html>

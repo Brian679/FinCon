@@ -370,33 +370,6 @@ def permit_status_word(permit, today=None):
     return permit.get_status_display().upper()
 
 
-# Site conditions printed on each kind of permit (the officer adds site-specific ones in "Conditions").
-PERMIT_CONDITIONS = {
-    "SAND": ["Collection is allowed in daylight hours only (06:00 to 18:00).",
-             "Do not dig within 30 metres of a river bank, bridge, road, water point, grave or homestead, or deeper than 1.5 metres unless the monitor allows.",
-             "Pits must be backfilled and levelled and the site rehabilitated after collection."],
-    "GRAVEL": ["Extraction is allowed in daylight hours only, from the borrow pit or quarry face shown by the monitor.",
-               "No blasting without written approval of the Council and the Ministry of Mines.",
-               "The pit must be sloped, levelled and rehabilitated when extraction ends."],
-    "CLAY": ["Clay may be dug only at the site shown by the monitor, away from river banks and water points.",
-             "Firewood for kilns must be collected under a separate firewood permit.",
-             "Pits must be backfilled and the site rehabilitated."],
-    "MINING": ["Work only within the pegged area; no alluvial mining in river channels or on river banks.",
-               "No use of mercury or cyanide on site; all pits and shafts must be fenced or backfilled.",
-               "The site must be rehabilitated when work ends."],
-    "TIMBER": ["Only trees marked by the Council's officer may be felled; indigenous protected species may not be cut.",
-               "Stumps must be left at least 30 cm high to allow regrowth; no felling within 30 metres of a river bank.",
-               "Every load must carry this permit; timber may not be moved at night."],
-    "FIREWOOD": ["Only dead wood may be collected; no cutting of live trees.",
-                 "Charcoal burning is allowed only at the site shown by the monitor, with fire breaks in place.",
-                 "Every load must carry this permit."],
-    "THATCH": ["Cut only at the site stated; no burning of grass to harvest.",
-               "Leave the root crowns to allow regrowth."],
-    "OTHER": ["Collection is allowed in daylight hours only, at the site shown by the monitor.",
-              "The site must be left clean and rehabilitated after collection."],
-}
-
-
 def permit_context(permit, request):
     """Everything the printable A4 permit shows (staff site, residents' website and the client app)."""
     from django.conf import settings
@@ -408,7 +381,9 @@ def permit_context(permit, request):
     receipts = list(Receipt.objects.alive().filter(bill=permit.bill, status__in=Receipt.COUNTABLE).values_list("number", flat=True)) \
         if permit.bill_id else []
     issuer = permit.decided_by
-    return {"p": permit, "status_word": permit_status_word(permit), "receipts": receipts, "type_conditions": PERMIT_CONDITIONS.get(permit.permit_type, PERMIT_CONDITIONS["OTHER"]),
+    noun = {"SAND": "sand", "GRAVEL": "gravel", "CLAY": "clay", "MINING": "ore", "TIMBER": "timber", "FIREWOOD": "firewood",
+            "THATCH": "thatch grass"}.get(permit.permit_type, "the resource")
+    return {"p": permit, "status_word": permit_status_word(permit), "receipts": receipts, "resource": noun,
             "issuer_name": (issuer.get_full_name() or issuer.username) if issuer else "",
             "issuer_title": getattr(issuer, "role_label", "") if issuer else "",
             "visits": list(permit.extractions.alive().order_by("checked_in_at", "created_at")),

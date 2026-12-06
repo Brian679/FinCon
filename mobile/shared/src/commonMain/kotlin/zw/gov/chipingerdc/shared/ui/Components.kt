@@ -310,15 +310,16 @@ fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
     ) {
         actions.forEach { a ->
             Box(
-                Modifier.background(if (a.danger) CrdcColors.Danger else Color(0xFF999999), RoundedCornerShape(15.dp))
+                Modifier.background(if (a.danger || isOpposing(a.label)) CrdcColors.Danger else CrdcColors.ActionLight, RoundedCornerShape(15.dp))
                     .clickable {
                         when {
                             a.shareText != null -> share(a.shareText)
                             a.confirm != null -> asking = a
                             else -> a.onClick()
                         }
-                    }.padding(horizontal = 12.dp, vertical = 6.dp),
-            ) { Text(a.label.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp) }
+                    }.heightIn(min = 26.dp).padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(a.label.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp, lineHeight = 13.sp) }
         }
     }
     asking?.let { a ->
@@ -472,32 +473,45 @@ fun <T> Picker(label: String, options: List<T>, selected: T?, toLabel: (T) -> St
 fun ChoicePicker(label: String, choices: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) =
     Picker(label, choices, choices.firstOrNull { it.first == selected }, { it.second }, { onSelect(it.first) })
 
-/** Square admin button. Danger -> red, Blue (secondary) -> grey, everything else -> council green. */
+/**
+ * Buttons follow Django admin (base.css / forms.css): 4dp corners, 15×10 padding, 13sp text, sized to the label.
+ * Every action is blue; an action that opposes, cancels or removes something is red ([isOpposing]).
+ * PrimaryButton is the form's main action – the admin's dark-blue, upper-case SAVE in a grey submit row.
+ */
+private val OPPOSING = Regex("^(no[, ]|delete|reject|decline|cancel|suspend|revoke|return|refuse|void|write[ -]?off|remove|deactivate|disqualify|" +
+    "terminate|block|withdraw|dismiss|not approved|disapprove|stop|unlink|fail)", RegexOption.IGNORE_CASE)
+
+fun isOpposing(label: String) = OPPOSING.containsMatchIn(label.trim())
+
+/** True inside a [SubmitRow]: buttons there are drawn bare (the row is the grey bar). */
+val LocalInSubmitRow = compositionLocalOf { false }
+
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, color: Color = CrdcColors.Green) {
-    if (LocalObjectTools.current) return ToolPill(text, onClick, if (color == CrdcColors.Danger) CrdcColors.Danger else Color(0xFF999999))
-    val bg = when (color) {
-        CrdcColors.Danger -> CrdcColors.Danger
-        CrdcColors.Blue -> CrdcColors.CloseButton
-        else -> CrdcColors.Action
-    }
-    AdminButton(text, onClick, bg, enabled && !busy, busy, Modifier.fillMaxWidth())
+    val red = color == CrdcColors.Danger || isOpposing(text)
+    if (LocalObjectTools.current) return ToolPill(text, onClick, if (red) CrdcColors.Danger else CrdcColors.ActionLight)
+    val bg = if (red) CrdcColors.Danger else CrdcColors.Action
+    val label = if (red) text else text.uppercase()
+    if (LocalInSubmitRow.current) AdminButton(label, onClick, bg, enabled && !busy, busy, Modifier)
+    else SubmitRow { AdminButton(label, onClick, bg, enabled && !busy, busy, Modifier) }
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) {
-    if (LocalObjectTools.current) ToolPill(text, onClick) else AdminButton(text, onClick, CrdcColors.CloseButton, true, false, modifier)
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val red = isOpposing(text)
+    if (LocalObjectTools.current) ToolPill(text, onClick, if (red) CrdcColors.Danger else CrdcColors.ActionLight)
+    else AdminButton(text, onClick, if (red) CrdcColors.Danger else CrdcColors.ActionLight, true, false, modifier)
 }
 
 @Composable
 fun AdminButton(text: String, onClick: () -> Unit, bg: Color, enabled: Boolean, busy: Boolean, modifier: Modifier) {
     Box(
-        modifier.heightIn(min = 40.dp).background(if (enabled) bg else bg.copy(alpha = 0.45f), Radius4)
+        modifier.heightIn(min = 35.dp).background(if (enabled) bg else bg.copy(alpha = 0.4f), Radius4)
             .then(if (enabled) Modifier.clickable { onClick() } else Modifier).padding(horizontal = 15.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (busy) CircularProgressIndicator(Modifier.width(18.dp).height(18.dp), color = Color.White, strokeWidth = 2.dp)
-        else Text(text, color = Color.White, fontSize = 14.sp)
+        if (busy) CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), color = Color.White, strokeWidth = 2.dp)
+        else Text(text, color = Color.White, fontSize = 13.sp, lineHeight = 15.sp)
     }
 }
 
@@ -553,8 +567,8 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onCo
         containerColor = Color.White,
         title = { Text(title, fontSize = 18.sp, color = CrdcColors.Body) },
         text = { Text(text, fontSize = 14.sp, color = CrdcColors.Muted) },
-        confirmButton = { AdminButton(confirm, { onConfirm(); onDismiss() }, if (danger) CrdcColors.Danger else CrdcColors.Action, true, false, Modifier) },
-        dismissButton = { AdminButton("Cancel", onDismiss, CrdcColors.CloseButton, true, false, Modifier) },
+        confirmButton = { AdminButton(if (danger || isOpposing(confirm)) "Yes, ${confirm.lowercase()}" else confirm, { onConfirm(); onDismiss() }, CrdcColors.Action, true, false, Modifier) },
+        dismissButton = { AdminButton("No, take me back", onDismiss, CrdcColors.Danger, true, false, Modifier) },
     )
 }
 
@@ -568,8 +582,8 @@ fun ReasonDialog(title: String, confirm: String = "Delete", onConfirm: (String) 
         containerColor = Color.White,
         title = { Text(title, fontSize = 18.sp, color = CrdcColors.Body) },
         text = { Field("Reason", reason, { reason = it }, singleLine = false, minLines = 2) },
-        confirmButton = { AdminButton(confirm, { onConfirm(reason.trim()); onDismiss() }, CrdcColors.Danger, reason.isNotBlank(), false, Modifier) },
-        dismissButton = { AdminButton("Cancel", onDismiss, CrdcColors.CloseButton, true, false, Modifier) },
+        confirmButton = { AdminButton("Yes, ${confirm.lowercase()}", { onConfirm(reason.trim()); onDismiss() }, CrdcColors.Action, reason.isNotBlank(), false, Modifier) },
+        dismissButton = { AdminButton("No, take me back", onDismiss, CrdcColors.Danger, true, false, Modifier) },
     )
 }
 
@@ -580,17 +594,21 @@ fun DecisionPanel(title: String, approveText: String = "Approve", rejectText: St
     SectionCard(title) {
         Field("Comment", comment, { comment = it }, singleLine = false, minLines = 2)
         SubmitRow {
-            AdminButton(approveText, { onDecide(true, comment) }, CrdcColors.Action, true, false, Modifier.weight(1f))
-            AdminButton(rejectText, { onDecide(false, comment) }, CrdcColors.Danger, true, false, Modifier.weight(1f))
+            AdminButton(approveText, { onDecide(true, comment) }, CrdcColors.Action, true, false, Modifier)
+            AdminButton(rejectText, { onDecide(false, comment) }, CrdcColors.Danger, true, false, Modifier)
         }
     }
 }
 
 /** div.submit-row */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun SubmitRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().background(CrdcColors.Darkened).border(1.dp, CrdcColors.Hairline).padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    CompositionLocalProvider(LocalInSubmitRow provides true) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().background(CrdcColors.Darkened, Radius4).border(1.dp, CrdcColors.Hairline, Radius4)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    }
 }
 
 /** Django admin index: a module whose rows are links with optional count and "+ Add" link. */
@@ -617,7 +635,9 @@ fun IndexModule(title: String, rows: List<IndexRow>, expanded: Boolean = true, o
             ) {
                 Text(r.label + if (r.count > 0) " (${r.count})" else "", color = CrdcColors.Blue, fontSize = 15.sp,
                     modifier = Modifier.weight(1f).clickable { r.onOpen() })
-                if (r.onAdd != null) Text("✚ Add", color = CrdcColors.Green, fontSize = 13.sp, modifier = Modifier.clickable { r.onAdd.invoke() })
+                if (r.onAdd != null) Row(Modifier.clickable { r.onAdd.invoke() }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("✚ ", color = Color(0xFF70BF2B), fontSize = 13.sp); Text("Add", color = CrdcColors.Blue, fontSize = 13.sp)
+                }
             }
         }
     }
@@ -655,27 +675,26 @@ fun ActionPanel(title: String, fields: List<FieldSpec>, buttons: List<Pair<Strin
                 else -> Field(f.label, values[f.key] ?: "", { values[f.key] = it })
             }
         }
-        Column(Modifier.fillMaxWidth().background(CrdcColors.Darkened).border(1.dp, CrdcColors.Hairline).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SubmitRow {
             buttons.forEachIndexed { i, (action, label) ->
                 val bg = when {
-                    action in NEGATIVE_ACTIONS -> CrdcColors.Danger
+                    action in NEGATIVE_ACTIONS || isOpposing(label) -> CrdcColors.Danger
                     i == 0 -> CrdcColors.Action
                     else -> CrdcColors.ActionLight
                 }
-                AdminButton(label, { onAction(action, values.toMap()) }, bg, true, false, Modifier.fillMaxWidth())
+                AdminButton(label, { onAction(action, values.toMap()) }, bg, true, false, Modifier)
             }
         }
         if (note != null) Text(note, fontSize = 11.sp, color = CrdcColors.Muted)
     }
 }
 
-/** True inside [ObjectTools]: buttons there are drawn as the admin's grey object-tools pills. */
+/** True inside [ObjectTools]: buttons there are drawn as the admin's object-tools pills. */
 val LocalObjectTools = compositionLocalOf { false }
 
 /**
  * The admin's object-tools: the screen's own links ("+ Add …", "Edit", "Open the letter") as small grey pills on the
- * right, above the content. Any PrimaryButton / SecondaryButton inside is drawn as a pill.
+ * right, above the content (blue; red for an opposing action). Any PrimaryButton / SecondaryButton inside is drawn as a pill.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -687,9 +706,10 @@ fun ObjectTools(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 }
 
 @Composable
-private fun ToolPill(text: String, onClick: () -> Unit, bg: Color = Color(0xFF999999)) {
-    Box(Modifier.background(bg, RoundedCornerShape(15.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(text.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp)
+private fun ToolPill(text: String, onClick: () -> Unit, bg: Color = CrdcColors.ActionLight) {
+    Box(Modifier.heightIn(min = 26.dp).background(bg, RoundedCornerShape(15.dp)).clickable { onClick() }.padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) {
+        Text(text.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp, lineHeight = 13.sp)
     }
 }
 
@@ -741,8 +761,8 @@ fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
     }
     Field(label, value, onChange)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton(if (busy) "Finding your position…" else "Use current location", { busy = true; note = null; locate() }, Modifier.weight(1f))
-        googleMapsLink(value)?.let { link -> SecondaryButton("View on Google Maps", { uri.openUri(link) }, Modifier.weight(1f)) }
+        SecondaryButton(if (busy) "Finding your position…" else "Use current location", { busy = true; note = null; locate() })
+        googleMapsLink(value)?.let { link -> SecondaryButton("View on Google Maps", { uri.openUri(link) }) }
     }
     note?.let { Text(it, fontSize = 12.sp, color = CrdcColors.Muted) }
     if (value.isNotBlank() && parseGps(value) == null) Text("Enter latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
@@ -763,7 +783,7 @@ fun RouteField(label: String, value: String, onChange: (String) -> Unit) {
     }
     val lines = value.lines().filter { it.isNotBlank() }
     Field(label, value, onChange, singleLine = false, minLines = 3)
-    SecondaryButton(if (busy) "Finding your position…" else "Add my current location", { busy = true; note = null; locate() }, Modifier.fillMaxWidth())
+    SecondaryButton(if (busy) "Finding your position…" else "Add my current location", { busy = true; note = null; locate() })
     Text(listOfNotNull("${lines.count { parseGps(it) != null }} route point" + if (lines.count { parseGps(it) != null } == 1) "" else "s", note).joinToString(" · "),
         fontSize = 12.sp, color = CrdcColors.Muted)
     if (lines.any { parseGps(it) == null }) Text("Each line must be latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
@@ -783,8 +803,8 @@ fun RouteRow(start: String, route: String, end: String, lengthKm: String = "") {
     KeyValue("End GPS", end)
     KeyValue("Route", "${pts.size} GPS points" + if (lengthKm.isNotBlank()) " · $lengthKm km" else "")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SecondaryButton("Open the route in Google Maps", { uri.openUri(link) }, Modifier.weight(1f))
-        SecondaryButton("Directions to the start", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${f(pts.first())}") }, Modifier.weight(1f))
+        SecondaryButton("Open the route in Google Maps", { uri.openUri(link) })
+        SecondaryButton("Directions to the start", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${f(pts.first())}") })
     }
 }
 
@@ -795,8 +815,8 @@ fun LocationRow(gps: String) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     KeyValue("GPS position", gps)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SecondaryButton("Open in Google Maps", { uri.openUri("https://www.google.com/maps/search/?api=1&query=${p.first},${p.second}") }, Modifier.weight(1f))
-        SecondaryButton("Directions", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${p.first},${p.second}") }, Modifier.weight(1f))
+        SecondaryButton("Open in Google Maps", { uri.openUri("https://www.google.com/maps/search/?api=1&query=${p.first},${p.second}") })
+        SecondaryButton("Directions", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${p.first},${p.second}") })
     }
 }
 

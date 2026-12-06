@@ -37,10 +37,16 @@
   .print button { background: #205067; color: #fff; border: 0; padding: 10px 22px; font-size: 14px; border-radius: 4px; cursor: pointer; }
   @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 0; } .print { display: none; } }
   @media (max-width: 800px) { .sheet { width: auto; min-height: 0; margin: 0; padding: 6px; } .frame { min-height: 0; padding: 12px 12px 48px; } }
+</style><style>
+  .letter { font-size: 12pt; }
+  .letter p { margin: 0 0 10px; text-align: justify; }
+  .meta { display: flex; justify-content: space-between; margin: 14px 0 12px; font-size: 11pt; }
+  .subject { font-weight: bold; text-decoration: underline; margin: 10px 0 12px; text-transform: uppercase; text-align: left !important; }
+  .sign { margin-top: 26px; }
 </style></head>
 <body>
 <div class="print"><button onclick="window.print()">Print / save as PDF (A4)</button></div>
-<div class="sheet"><div class="frame">
+<div class="sheet"><div class="frame letter">
   {% if status_word != "VALID" %}<div class="void">{{ status_word }}</div>{% endif %}
   <div class="head">
     <img src="{{ logo }}" alt="">
@@ -49,51 +55,25 @@
       <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}<br>Social Services Department – Natural Resources Section</div>
     </div>
   </div>
-  <div class="title">
-    <div class="kind">{{ p.get_permit_type_display|upper }} PERMIT</div>
-    <div class="no">Permit No. <strong>{{ p.reference }}</strong></div>
-    <div class="law">Issued in terms of the Rural District Councils Act [Chapter 29:13] and the Council's Natural Resources By-laws</div>
+  <div class="meta">
+    <div>Permit No. <strong>{{ p.reference }}</strong>{% if p.ema_reference %}<br>EMA ref: {{ p.ema_reference }}{% endif %}</div>
+    <div style="text-align:right">{{ p.issued_at|default:p.created_at|date:"j F Y" }}</div>
   </div>
-  <p class="intro">This is to certify that</p>
-  <p class="holder">{{ p.holder.name }}</p>
-  <p class="intro" style="margin:-6px 0 4px;font-size:10.5pt">{% if p.holder.id_number %}{% if p.holder.account_type == "IND" %}National ID{% else %}Reg. no.{% endif %} {{ p.holder.id_number }}{% endif %}{% if p.holder.id_number and p.holder.postal_address %} · {% endif %}{{ p.holder.postal_address }}</p>
-  <p class="intro" style="margin-top:0">is permitted to collect the natural resource described below, at the site stated, within the period shown.</p>
-  <table class="d">
-    <tr><th>Resource</th><td>{{ p.get_permit_type_display }}</td></tr>
-    <tr><th>Quantity permitted</th><td>{{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }}{% if visits %} <span style="font-weight:normal">(collected {{ p.quantity_extracted|floatformat:"-2" }}, balance {{ p.quantity_left|floatformat:"-2" }})</span>{% endif %}</td></tr>
-    <tr><th>Collection site</th><td>{{ p.location }}{% if p.gps %} ({{ p.gps }}){% endif %}</td></tr>
-    <tr><th>Ward</th><td>{{ p.ward|default:"—" }}</td></tr>
-    <tr><th>Collection date</th><td>{{ p.collection_date|default:p.valid_from|date:"d F Y" }}</td></tr>
-    {% if p.purpose %}<tr><th>Purpose</th><td>{{ p.purpose }}</td></tr>{% endif %}
-    {% if p.destination %}<tr><th>Destination</th><td>{{ p.destination }}</td></tr>{% endif %}
-    <tr><th>Vehicle</th><td>{% if p.vehicle_reg %}<strong>{{ p.vehicle_reg }}</strong>{% if p.vehicle_type %} · {{ p.get_vehicle_type_display }}{% endif %}{% else %}{{ p.get_vehicle_type_display|default:"Any vehicle checked in by the monitor" }}{% endif %}</td></tr>
-    {% if p.driver_name or p.driver_id %}<tr><th>Driver</th><td>{{ p.driver_name|default:"—" }}{% if p.driver_id %} · ID {{ p.driver_id }}{% endif %}{% if p.driver_phone %} · {{ p.driver_phone }}{% endif %}</td></tr>{% endif %}
-    <tr><th>Holder's council account</th><td>{{ p.holder.account_number }}{% if p.holder.phone %} · {{ p.holder.phone }}{% endif %}</td></tr>
-    <tr><th>Fee paid</th><td>USD {{ p.fee|floatformat:2 }} ({{ p.quantity_allowed|floatformat:"-2" }} × USD {{ p.unit_fee|floatformat:2 }}){% if receipts %} – Receipt {{ receipts|join:", " }}{% endif %}</td></tr>
-    <tr><th>Date of issue</th><td>{{ p.issued_at|default:p.created_at|date:"d F Y" }}</td></tr>
-    {% if p.ema_reference %}<tr><th>EMA / Mines / Forestry ref.</th><td>{{ p.ema_reference }}</td></tr>{% endif %}
-  </table>
-  <div class="period">Valid from <strong>{{ p.valid_from|date:"d F Y" }}</strong> to <strong>{{ p.valid_to|date:"d F Y" }}</strong></div>
-  <h3>Conditions</h3>
-  <ol>
-    <li>Show this permit, or its number <strong>{{ p.reference }}</strong>, to the Council's natural resources monitor at the site. Every vehicle is checked in on arrival and checked out with the quantity loaded.</li>
-    <li>Collection is allowed only at the site stated, within the dates shown, and only up to the quantity permitted.</li>
-    {% for c in type_conditions %}<li>{{ c }}</li>{% endfor %}
-    {% if p.vehicle_reg %}<li>Only vehicle <strong>{{ p.vehicle_reg }}</strong> may carry the resource under this permit unless the monitor records another vehicle in the collection register.</li>{% endif %}
-    <li>This permit is not transferable. Collecting without a valid permit, or more than permitted, is an offence and attracts a fine and seizure of the load.</li>
-    {% if p.conditions %}<li>{{ p.conditions }}</li>{% endif %}
-    <li>This permit does not replace any licence or approval required by the Environmental Management Agency under the Environmental Management Act [Chapter 20:27]{% if p.permit_type == 'MINING' %}, or by the Ministry of Mines under the Mines and Minerals Act [Chapter 21:05]{% elif p.permit_type == 'TIMBER' %}, or by the Forestry Commission under the Forest Act [Chapter 19:05]{% endif %}.</li>
-    <li>The Council may suspend or cancel this permit if any condition is broken.</li>
-  </ol>
-  {% if visits %}<h3>Collection register</h3>
-  <table class="reg"><tr><th>Date</th><th>Vehicle</th><th>In</th><th>Out</th><th>Quantity</th><th>Collected</th></tr>
-  {% for v in visits %}<tr><td>{{ v.date|date:"d M Y" }}</td><td>{{ v.vehicle_reg|default:"—" }}</td><td>{{ v.checked_in_at|time:"H:i"|default:"" }}</td><td>{{ v.checked_out_at|time:"H:i"|default:"" }}</td><td>{% if v.quantity %}{{ v.quantity|floatformat:"-2" }} {{ p.get_unit_display }}{% endif %}</td><td>{% if v.checked_out_at %}{% if v.collected %}&#10004; Yes{% else %}No{% endif %}{% else %}In site{% endif %}</td></tr>{% endfor %}
-  </table>{% endif %}
+  <p>{{ p.holder.name }}{% if p.holder.id_number %}<br>{% if p.holder.account_type == "IND" %}National ID{% else %}Reg. no.{% endif %}: {{ p.holder.id_number }}{% endif %}{% if p.holder.postal_address %}<br>{{ p.holder.postal_address }}{% endif %}{% if p.holder.phone %}<br>Tel: {{ p.holder.phone }}{% endif %}</p>
+  <p>Dear {{ p.holder.name }},</p>
+  <p class="subject">{{ p.get_permit_type_display }} permit – {{ p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}</p>
+  <p>The Council has granted you a permit to collect <strong>{{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }}</strong> of
+    {{ resource }} at {{ p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}{% if p.gps %} ({{ p.gps }}){% endif %}{% if p.purpose %}, for {{ p.purpose|lower }}{% endif %}.
+    The permit is valid from <strong>{{ p.valid_from|date:"j F Y" }}</strong> to <strong>{{ p.valid_to|date:"j F Y" }}</strong>{% if p.collection_date %}, and collection is booked for {{ p.collection_date|date:"j F Y" }}{% endif %}.</p>
+  {% if p.vehicle_reg or p.driver_name or p.destination %}<p>The {{ resource }} will be carried{% if p.destination %} to {{ p.destination }}{% endif %}{% if p.vehicle_reg %} by vehicle <strong>{{ p.vehicle_reg }}</strong>{% if p.vehicle_type %} ({{ p.get_vehicle_type_display|lower }}){% endif %}{% elif p.vehicle_type %} by {{ p.get_vehicle_type_display|lower }}{% endif %}{% if p.driver_name %}, driven by {{ p.driver_name }}{% if p.driver_id %}, National ID {{ p.driver_id }}{% endif %}{% endif %}.</p>{% endif %}
+  <p>The permit fee of <strong>USD {{ p.fee|floatformat:2 }}</strong> ({{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }} at USD {{ p.unit_fee|floatformat:2 }}) has been paid on council account {{ p.holder.account_number }}{% if receipts %}, receipt {{ receipts|join:", " }}{% endif %}.{% if visits %}
+    To date {{ p.quantity_extracted|floatformat:"-2" }} {{ p.get_unit_display }} has been collected, leaving a balance of {{ p.quantity_left|floatformat:"-2" }} {{ p.get_unit_display }}.{% endif %}</p>
+  <p>This permit is issued in terms of the Rural District Councils Act [Chapter 29:13] and the Council's natural resources by-laws.</p>
+  <p>Yours faithfully,</p>
   <div class="sign">
-    <div class="sig"><div class="who">{{ issuer_name }}</div><div class="line"><small>For: Environmental Management Officer<br>Date: {{ p.issued_at|default:p.created_at|date:"d/m/Y" }}</small></div></div>
-    <div class="stamp">Council stamp</div>
-    <div class="sig"><div class="who"></div><div class="line"><small>Director of Social Services<br>Date:</small></div></div>
+    <div class="line">{{ issuer_name }}<br>Environmental Management Officer<br>For: Chief Executive Officer</div>
+    <div class="stamp">Official stamp</div>
   </div>
-  <div class="foot">Holder's copy – carry it with every load · Verify permit {{ p.reference }} at {{ verify_url }}</div>
+  <div class="foot">Verify this permit at {{ verify_url }} · Permit No. {{ p.reference }}</div>
 </div></div>
 </body></html>

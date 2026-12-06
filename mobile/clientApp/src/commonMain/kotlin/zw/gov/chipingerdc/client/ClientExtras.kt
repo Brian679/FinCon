@@ -192,10 +192,7 @@ fun PermitDetailScreen(ctx: CCtx, id: String) {
                     KeyValue("Driver", listOf(p.s("driver_name"), p.s("driver_id").takeIf { it.isNotBlank() }?.let { "ID $it" }.orEmpty(), p.s("driver_phone"))
                         .filter { it.isNotBlank() }.joinToString(" · "))
             }
-            if (p.s("conditions").isNotBlank() || p.s("decision_note").isNotBlank()) SectionCard("Conditions") {
-                if (p.s("conditions").isNotBlank()) KeyValue("Conditions", p.s("conditions"))
-                if (p.s("decision_note").isNotBlank()) KeyValue("Council note", p.s("decision_note"))
-            }
+            if (p.s("decision_note").isNotBlank()) SectionCard("Council note") { Text(p.s("decision_note"), fontSize = 13.sp) }
             p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
             val visits = (p["extractions"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
             if (visits.isNotEmpty()) SectionCard("Collection register") {
