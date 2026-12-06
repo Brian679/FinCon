@@ -250,11 +250,10 @@ fun FeedbackScreen(ctx: CCtx) {
             item { PrimaryButton("Send feedback", onClick = { ctx.go(CScreen.NewFeedback) }) }
             if (list.isEmpty()) item { Empty("No feedback.") }
             items(list.sortedByDescending { it.createdAt }, key = { it.id }) { c ->
-                androidx.compose.foundation.layout.Column {
-                    RowCard(c.subject, "${c.reference} · ${prettyDate(c.createdAt)}" + if (c.resolution.isNotBlank()) "\nResponse: ${c.resolution}" else "",
-                        null, c.statusLabel, c.status, c.localNote)
-                    if (c.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("feedback ${c.reference}") { ctx.sdk.deleteRecord(Entities.COMPLAINTS, c.id, "Delete feedback ${c.reference}") }
-                }
+                RowCard(c.subject, "${c.reference} · ${prettyDate(c.createdAt)}" + if (c.resolution.isNotBlank()) "\nResponse: ${c.resolution}" else "",
+                    null, c.statusLabel, c.status, c.localNote,
+                    actions = if (c.canDelete) listOf(zw.gov.chipingerdc.shared.ui.deleteAction("feedback ${c.reference}") {
+                        ctx.sdk.deleteRecord(Entities.COMPLAINTS, c.id, "Delete feedback ${c.reference}") }) else emptyList())
             }
         }
     }
@@ -420,7 +419,15 @@ fun PlansScreen(ctx: CCtx) {
             msg?.let { m -> item { InfoBox(m.first, if (m.second) CrdcColors.Success else CrdcColors.Danger) } }
             if (list.isEmpty()) item { Empty("No building plans.") }
             items(list.matching(listQuery), key = { it.id }) { p ->
-                SectionCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}") {
+                val actions = buildList {
+                    if (p.status in listOf("SUBMITTED", "REVIEW")) p.files.forEach { f ->
+                        add(zw.gov.chipingerdc.shared.ui.ItemAction("Remove ${f.name}", danger = true, confirm = "file ${f.name}") { deletePlanFile(ctx, p.id, f.id, f.name) })
+                    }
+                    if (p.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("building plan ${p.reference}") {
+                        ctx.sdk.deleteRecord(Entities.BUILDING_PLANS, p.id, "Delete building plan ${p.reference}")
+                    })
+                }
+                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}") {
                     KeyValue("Reference", p.reference)
                     Row { StatusChip(p.statusLabel.ifBlank { "Submitting" }, p.status) }
                     KeyValue("Files", p.files.joinToString("\n") { it.name }.ifBlank { p.drawingName.ifBlank { "None" } })
@@ -428,13 +435,7 @@ fun PlansScreen(ctx: CCtx) {
                     if (p.decisionNotes.isNotBlank()) KeyValue("Decision", p.decisionNotes)
                     if (p.reference != "(sending)") SecondaryButton(if (p.files.isEmpty() && p.drawingName.isBlank()) "Attach files" else "Add a file",
                         { target = p.id; pick() })
-                    if (p.status in listOf("SUBMITTED", "REVIEW")) p.files.forEach { f ->
-                        zw.gov.chipingerdc.shared.ui.DeleteButton("file ${f.name}", "Remove ${f.name}") { deletePlanFile(ctx, p.id, f.id, f.name) }
-                    }
-                    if (p.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("building plan ${p.reference}") {
-                        ctx.sdk.deleteRecord(Entities.BUILDING_PLANS, p.id, "Delete building plan ${p.reference}")
-                    }
-                }
+                } }
             }
         }
     }

@@ -137,7 +137,10 @@ fun PermitsScreen(ctx: CCtx) {
                 val status = p.s("status")
                 val active = status == "ACTIVE"
                 val issued = status in listOf("ACTIVE", "COLLECTED", "EXPIRED", "SUSPENDED")
-                SectionCard("${p.s("permit_type_label")} – ${p.s("reference")}") {
+                val actions = if (p.s("can_delete") == "true") listOf(zw.gov.chipingerdc.shared.ui.deleteAction("permit application ${p.s("reference")}") {
+                    ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}")
+                }) else emptyList()
+                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard("${p.s("permit_type_label")} – ${p.s("reference")}") {
                     if (issued) KeyValue("Permit number", p.s("reference"))
                     if (p.s("collection_date").isNotBlank()) KeyValue("Collection date", prettyDate(p.s("collection_date")))
                     if (active) KeyValue("Valid until", prettyDate(p.s("valid_to")))
@@ -172,9 +175,6 @@ fun PermitsScreen(ctx: CCtx) {
                             KeyValue(prettyDate(v.s("date")), "${v.s("vehicle_reg").ifBlank { "—" }} · $state")
                         }
                     }
-                    if (p.s("can_delete") == "true") zw.gov.chipingerdc.shared.ui.DeleteButton("permit application ${p.s("reference")}") {
-                        ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}")
-                    }
                     if (issued) SecondaryButton("Print", {
                         printError = null
                         scope.launch {
@@ -183,7 +183,7 @@ fun PermitsScreen(ctx: CCtx) {
                                 .onFailure { printError = userError(it) }
                         }
                     })
-                }
+                } }
             }
         }
     }

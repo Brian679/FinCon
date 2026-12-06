@@ -131,6 +131,7 @@ class AuditLog(models.Model):
         CREATE = "CREATE", "Created"
         UPDATE = "UPDATE", "Updated"
         DELETE = "DELETE", "Deleted"
+        RESTORE = "RESTORE", "Restored"
         LOGIN = "LOGIN", "Logged in"
         LOGOUT = "LOGOUT", "Logged out"
         LOGIN_FAILED = "LOGIN_FAILED", "Failed login"

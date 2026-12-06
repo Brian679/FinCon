@@ -362,3 +362,31 @@ def delete_record(request, label, pk):
     bills = [b.number for b in deletion._bills(obj) if b.status == "UNPAID"]
     return render(request, "generic/confirm_delete.html", {"title": f"Delete {obj._meta.verbose_name}", "obj": obj, "reason": reason,
                                                            "next": nxt, "back": nxt or request.META.get("HTTP_REFERER") or home, "bills": bills})
+
+
+@staff_required
+def deleted_records(request):
+    """Deleted records: nothing is erased, so a record deleted in error can be seen and put back."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied, ValidationError
+
+    from . import deletion
+
+    if request.method == "POST":
+        model = deletion.model_for(request.POST.get("label", ""))
+        obj = model.objects.filter(pk=request.POST.get("pk"), is_deleted=True).first() if model else None
+        if obj is None:
+            messages.error(request, "That record is not in the deleted list.")
+        else:
+            try:
+                deletion.restore(request.user, obj)
+                messages.success(request, f"Restored: {obj}.")
+            except (PermissionDenied, ValidationError) as exc:
+                messages.error(request, " ".join(getattr(exc, "messages", [str(exc)])))
+        return redirect(request.get_full_path())
+    f = request.GET
+    rows = deletion.deleted_records(request.user, q=f.get("q", "").strip(), model=f.get("model", ""))
+    kinds = sorted({(r.model, r.kind) for r in rows}, key=lambda k: k[1])
+    page = Paginator(rows, 50).get_page(f.get("page"))
+    return render(request, "core/deleted_records.html", {"title": "Deleted Records", "page": page, "kinds": kinds,
+                                                          "restore_days": deletion.RESTORE_DAYS})

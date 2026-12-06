@@ -58,7 +58,13 @@ fun CertificatesScreen(ctx: CCtx) {
             item { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) }
             if (list.isEmpty()) item { Empty("No letters or certificates.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
-                SectionCard(c.kindLabel.ifBlank { c.kind }) {
+                val actions = buildList {
+                    if (c.status == "ISSUED") add(zw.gov.chipingerdc.shared.ui.ItemAction("Print") { ctx.go(CScreen.CertificateView(c.id)) })
+                    if (c.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("request ${c.reference}") {
+                        ctx.sdk.deleteRecord(Entities.CERTIFICATES, c.id, "Delete ${c.kindLabel} ${c.reference}")
+                    })
+                }
+                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard(c.kindLabel.ifBlank { c.kind }) {
                     Text(listOf(c.reference, c.subjectName.takeIf { it.isNotBlank() }?.let { "for $it" } ?: "", c.propertyLabel.ifBlank { c.address }, c.purpose,
                         c.otherPartyName).filter { it.isNotBlank() }.joinToString(" · "),
                         fontSize = 12.sp, color = CrdcColors.Muted)
@@ -73,10 +79,7 @@ fun CertificatesScreen(ctx: CCtx) {
                         }
                         "REJECTED" -> KeyValue("Reason", c.decisionNote)
                     }
-                    if (c.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("request ${c.reference}") {
-                        ctx.sdk.deleteRecord(Entities.CERTIFICATES, c.id, "Delete ${c.kindLabel} ${c.reference}")
-                    }
-                }
+                } }
             }
         }
     }

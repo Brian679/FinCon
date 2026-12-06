@@ -404,3 +404,93 @@ def model_for(label):
     except (LookupError, ValueError):
         return None
     return model if issubclass(model, SyncModel) else None
+
+
+# ------------------------------------------------------------------ deleted records: seen and, when deleted by mistake, restored
+RESTORE_DAYS = 90
+
+
+def why_not_restore(user, obj, deleted_entry=None):
+    """Why ``user`` may not restore the deleted ``obj`` – "" when they may. The officer who deleted it may restore it within
+    RESTORE_DAYS days; the ICT / system administrator and the CEO may restore any deleted record."""
+    if not getattr(user, "is_authenticated", False) or getattr(user, "user_type", "") != "STAFF":
+        return "Only council staff can restore records."
+    if not obj.is_deleted:
+        return "This record is not deleted."
+    if user.has_cap("users.manage") or user.is_ceo:
+        return ""
+    if deleted_entry is None:
+        deleted_entry = last_delete(obj)
+    if deleted_entry is None or deleted_entry.user_id != user.pk:
+        return "Only the officer who deleted it, the CEO or the system administrator can restore it."
+    if (timezone.now() - deleted_entry.timestamp).days > RESTORE_DAYS:
+        return f"It was deleted more than {RESTORE_DAYS} days ago. Ask the system administrator."
+    return ""
+
+
+def last_delete(obj):
+    return AuditLog.objects.filter(action=AuditLog.Action.DELETE, model=_label(obj), object_id=str(obj.pk)).order_by("-timestamp").first()
+
+
+@transaction.atomic
+def restore(user, obj):
+    """Undo a delete made in error: the record comes back, with the unpaid bills and owned items the delete cancelled."""
+    from datetime import timedelta
+
+    obj = type(obj).objects.select_for_update().get(pk=obj.pk)
+    entry = last_delete(obj)
+    reason = why_not_restore(user, obj, entry)
+    if reason:
+        raise PermissionDenied(reason) if reason.startswith("Only") else ValidationError(reason)
+    since = (entry.timestamp - timedelta(seconds=5)) if entry else None
+    type(obj).objects.filter(pk=obj.pk).update(is_deleted=False, updated_at=timezone.now())
+    obj.is_deleted = False
+    # bills the delete cancelled (nothing paid on them) are owed again
+    for bill in _bills(obj):
+        if bill.status == "CANCELLED" and bill.amount_paid == 0 and " deleted by " in (bill.cancel_reason or ""):
+            bill.status, bill.cancel_reason = "UNPAID", ""
+            bill.save()
+            audit.log(AuditLog.Action.RESTORE, bill, user=user, message=f"Bill reinstated with {obj}")
+            if bill.account_id:
+                bill.account.recalculate()
+    for rel in obj._meta.related_objects:
+        model = rel.related_model
+        if issubclass(model, SyncModel) and model._meta.label in OWNED_CHILDREN and not (rel.one_to_one or rel.many_to_many) and since:
+            model.objects.filter(**{rel.field.name: obj}, is_deleted=True, updated_at__gte=since).update(is_deleted=False, updated_at=timezone.now())
+    audit.log(AuditLog.Action.RESTORE, obj, user=user, message=f"Restored {obj._meta.verbose_name}: {obj}")
+    return obj
+
+
+def deleted_records(user, q="", model=""):
+    """Deleted records this officer may see: every one for the auditors, CEO and system administrator; their department's
+    for a head of department; and always the ones they deleted themselves. Newest first; a restored record drops off."""
+    from django.db.models import Q
+
+    from .models import Department
+
+    qs = AuditLog.objects.filter(action=AuditLog.Action.DELETE).select_related("user")
+    if not (user.has_cap("audit.view_all", "users.manage") or user.is_ceo):
+        cond = Q(user=user)
+        if user.has_cap("audit.view_trail"):
+            cond |= Q(department=user.department)
+            if user.department == Department.FINANCE:
+                cond |= Q(model__startswith="finance.")
+        qs = qs.filter(cond)
+    if q:
+        qs = qs.filter(Q(object_repr__icontains=q) | Q(message__icontains=q) | Q(username__icontains=q))
+    if model:
+        qs = qs.filter(model=model)
+    out, seen = [], set()
+    for e in qs.order_by("-timestamp")[:600]:
+        key = (e.model, e.object_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        m = model_for(e.model)
+        obj = m.objects.filter(pk=e.object_id).first() if m else None
+        if obj is None or not obj.is_deleted:
+            continue                                   # restored since (or not a council record)
+        e.record, e.restore_why = obj, why_not_restore(user, obj, e)
+        e.kind = obj._meta.verbose_name.capitalize()
+        out.append(e)
+    return out

@@ -8,6 +8,7 @@
 <div class="card shadow-sm" style="max-width:640px"><div class="card-body">
 <p>Delete <strong>{{ obj }}</strong>?</p>
 {% if bills %}<p class="small mb-3">Unpaid bill{{ bills|pluralize }} {{ bills|join:", " }} will be cancelled.</p>{% endif %}
+<p class="small text-muted mb-3">It is removed from the lists. The council keeps a copy in its records{% if not request.user.is_client %}, and it can be restored from Deleted Records if it was deleted in error{% endif %}.</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
 <button class="btn btn-danger">Yes, delete</button> <a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a></form>
 </div></div>

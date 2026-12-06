@@ -305,10 +305,9 @@ fun ProblemsScreen(ctx: CCtx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No reports.") }
             items(list.matching(listQuery), key = { it.id }) { s ->
-                androidx.compose.foundation.layout.Column {
-                    RowCard(s.categoryLabel, "${s.reference} · ${s.location}\n${s.resolution}", null, s.statusLabel, s.status, s.localNote)
-                    if (s.canDelete) zw.gov.chipingerdc.shared.ui.DeleteButton("report ${s.reference}") { ctx.sdk.deleteRecord(Entities.SERVICE_REQUESTS, s.id, "Delete report ${s.reference}") }
-                }
+                RowCard(s.categoryLabel, "${s.reference} · ${s.location}\n${s.resolution}", null, s.statusLabel, s.status, s.localNote,
+                    actions = if (s.canDelete) listOf(zw.gov.chipingerdc.shared.ui.deleteAction("report ${s.reference}") {
+                        ctx.sdk.deleteRecord(Entities.SERVICE_REQUESTS, s.id, "Delete report ${s.reference}") }) else emptyList())
             }
         }
     }
