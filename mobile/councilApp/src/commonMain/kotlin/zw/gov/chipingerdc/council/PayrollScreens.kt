@@ -78,6 +78,7 @@ fun MyProfileScreen(ctx: Ctx) {
     val owed = mySlips.sumOf { d(it.balance) }
     val paidYear = mySlips.filter { it.year == year }.sumOf { d(it.amountPaid) }
     AppScreen("My profile", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        if (!me.isContractor) zw.gov.chipingerdc.shared.ui.TopAction { SecondaryButton("Change password", { ctx.go(Screen.ChangePassword) }) }
         ScrollColumn {
             SectionCard("My details") {
                 KeyValue("Name", me.fullName)
@@ -86,7 +87,6 @@ fun MyProfileScreen(ctx: Ctx) {
                 KeyValue("Department", me.departmentLabel)
                 KeyValue("Phone", me.phone.ifBlank { "—" })
                 KeyValue("E-mail", me.email.ifBlank { "—" })
-                zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Change password", { ctx.go(Screen.ChangePassword) }) }
             }
             SectionCard("My leave $year") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

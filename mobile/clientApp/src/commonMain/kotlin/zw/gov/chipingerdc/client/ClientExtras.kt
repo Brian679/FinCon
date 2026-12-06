@@ -118,76 +118,98 @@ private val TARIFF = listOf(
 val VEHICLE_TYPES = listOf("" to "—", "TRUCK" to "Truck / tipper", "TRACTOR" to "Tractor and trailer", "PICKUP" to "Pick-up / light truck",
     "CART" to "Scotch cart", "WHEELBARROW" to "Wheelbarrow / by hand", "OTHER" to "Other")
 
+private fun permitActions(ctx: CCtx, p: JsonObject) = buildList {
+    add(zw.gov.chipingerdc.shared.ui.shareAction("${p.s("permit_type_label")} permit ${p.s("reference")} – ${p.s("status_label")}\nChipinge Rural District Council"))
+    if (p.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction("permit application ${p.s("reference")}") {
+        ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}", it)
+        ctx.back()
+    })
+}
+
 @Composable
 fun PermitsScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val permits by ctx.sdk.observe(Entities.RESOURCE_PERMITS, JsonObject.serializer()).collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    var printError by remember { mutableStateOf<String?>(null) }
     AppScreen("Permits", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Apply for a permit", onClick = { ctx.go(CScreen.ApplyPermit) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            printError?.let { e -> item { InfoBox(e, CrdcColors.Danger) } }
-            if (permits.isEmpty()) item {
-                EmptyState("No permits.", "")
-            }
+            if (permits.isEmpty()) item { EmptyState("No permits.", "") }
             items(permits.sortedByDescending { it.s("created_at") }.matching(listQuery), key = { it.s("id") }) { p ->
-                val status = p.s("status")
-                val active = status == "ACTIVE"
-                val issued = status in listOf("ACTIVE", "COLLECTED", "EXPIRED", "SUSPENDED")
-                val actions = buildList {
-                    add(zw.gov.chipingerdc.shared.ui.shareAction("${p.s("permit_type_label")} permit ${p.s("reference")} – ${p.s("status_label")}\nChipinge Rural District Council"))
-                    if (p.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction("permit application ${p.s("reference")}") {
-                        ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}", it)
-                    })
-                }
-                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard("${p.s("permit_type_label")} – ${p.s("reference")}") {
-                    if (issued) KeyValue("Permit number", p.s("reference"))
-                    if (p.s("collection_date").isNotBlank()) KeyValue("Collection date", prettyDate(p.s("collection_date")))
-                    if (active) KeyValue("Valid until", prettyDate(p.s("valid_to")))
-                    KeyValue("Site", "${p.s("location")}${p.s("ward").takeIf { it.isNotBlank() }?.let { ", ward $it" } ?: ""}")
-                    if (p.s("gps").isNotBlank()) KeyValue("GPS", p.s("gps"))
-                    KeyValue("Allowed", "${money(p.s("quantity_allowed"))} ${p.s("unit_label")}")
-                    if (active) KeyValue("Taken / left", "${money(p.s("quantity_extracted"))} / ${money(p.s("quantity_left"))} ${p.s("unit_label")}")
-                    KeyValue("Fee", "USD ${money(p.s("fee"))}")
-                    if (p.s("valid_from").isNotBlank() && !active) KeyValue("Valid", "${prettyDate(p.s("valid_from"))} – ${prettyDate(p.s("valid_to"))}")
-                    if (p.s("purpose").isNotBlank()) KeyValue("Purpose", p.s("purpose"))
-                    if (p.s("destination").isNotBlank()) KeyValue("Destination", p.s("destination"))
-                    KeyValue("Vehicle", listOf(p.s("vehicle_reg"), p.s("vehicle_type_label").ifBlank { VEHICLE_TYPES.firstOrNull { it.first == p.s("vehicle_type") && it.first != "" }?.second.orEmpty() })
-                        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" })
-                    if (p.s("driver_name").isNotBlank() || p.s("driver_id").isNotBlank())
-                        KeyValue("Driver", listOf(p.s("driver_name"), p.s("driver_id").takeIf { it.isNotBlank() }?.let { "ID $it" }.orEmpty(), p.s("driver_phone"))
-                            .filter { it.isNotBlank() }.joinToString(" · "))
-                    if (p.s("issued_at").isNotBlank()) KeyValue("Issued", prettyDate(p.s("issued_at")))
-                    if (p.s("conditions").isNotBlank()) KeyValue("Conditions", p.s("conditions"))
-                    if (p.s("decision_note").isNotBlank()) KeyValue("Note", p.s("decision_note"))
-                    Row { StatusChip(p.s("status_label").ifBlank { "Submitting" }, p.s("status")) }
-                    p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
-                    val visits = (p["extractions"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
-                    if (visits.isNotEmpty()) {
-                        Text("Collection register", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                        visits.forEach { v ->
-                            val q = v.s("quantity").takeIf { it.isNotBlank() }?.let { "${money(it)} ${p.s("unit_label")}" } ?: ""
-                            val state = when {
-                                v.s("checked_out_at").isBlank() -> "on site"
-                                v.s("collected") == "true" -> "collected $q"
-                                else -> "not collected"
-                            }
-                            KeyValue(prettyDate(v.s("date")), "${v.s("vehicle_reg").ifBlank { "—" }} · $state")
-                        }
-                    }
-                    if (issued) SecondaryButton("Print", {
-                        printError = null
-                        scope.launch {
-                            runCatching { ctx.sdk.postJson("permits/${p.s("id")}/print-link/", buildJsonObject { }) }
-                                .onSuccess { r -> (r["url"] as? JsonPrimitive)?.contentOrNull?.let { uri.openUri(it) } }
-                                .onFailure { printError = userError(it) }
-                        }
-                    })
-                } }
+                val active = p.s("status") == "ACTIVE"
+                val sub = listOf(p.s("location"), if (active) "valid until ${prettyDate(p.s("valid_to"))}" else "")
+                    .filter { it.isNotBlank() }.joinToString(" · ")
+                RowCard("${p.s("permit_type_label")} – ${p.s("reference")}", sub, "${money(p.s("quantity_allowed"))} ${p.s("unit_label")}",
+                    p.s("status_label").ifBlank { "Submitting" }, p.s("status"), actions = permitActions(ctx, p)) { ctx.go(CScreen.PermitDetail(p.s("id"))) }
             }
+        }
+    }
+}
+
+@Composable
+fun PermitDetailScreen(ctx: CCtx, id: String) {
+    val permits by ctx.sdk.observe(Entities.RESOURCE_PERMITS, JsonObject.serializer()).collectAsState(initial = emptyList())
+    val p = permits.firstOrNull { it.s("id") == id }
+    val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var printError by remember { mutableStateOf<String?>(null) }
+    AppScreen(p?.let { "${it.s("permit_type_label")} – ${it.s("reference")}" } ?: "Permit", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        if (p == null) { EmptyState("Permit not found.", ""); return@AppScreen }
+        val status = p.s("status")
+        val active = status == "ACTIVE"
+        val issued = status in listOf("ACTIVE", "COLLECTED", "EXPIRED", "SUSPENDED")
+        if (issued) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Print permit", onClick = {
+            printError = null
+            scope.launch {
+                runCatching { ctx.sdk.postJson("permits/${p.s("id")}/print-link/", buildJsonObject { }) }
+                    .onSuccess { r -> (r["url"] as? JsonPrimitive)?.contentOrNull?.let { uri.openUri(it) } }
+                    .onFailure { printError = userError(it) }
+            }
+        }) }
+        ScrollColumn {
+            printError?.let { e -> InfoBox(e, CrdcColors.Danger) }
+            SectionCard("Permit") {
+                if (issued) KeyValue("Permit number", p.s("reference")) else KeyValue("Reference", p.s("reference"))
+                KeyValue("Status", p.s("status_label").ifBlank { "Submitting" })
+                if (p.s("collection_date").isNotBlank()) KeyValue("Collection date", prettyDate(p.s("collection_date")))
+                if (p.s("valid_from").isNotBlank()) KeyValue("Valid", "${prettyDate(p.s("valid_from"))} – ${prettyDate(p.s("valid_to"))}")
+                if (p.s("issued_at").isNotBlank()) KeyValue("Issued", prettyDate(p.s("issued_at")))
+                KeyValue("Fee", "USD ${money(p.s("fee"))}")
+            }
+            SectionCard("Site and quantity") {
+                KeyValue("Site", "${p.s("location")}${p.s("ward").takeIf { it.isNotBlank() }?.let { ", ward $it" } ?: ""}")
+                if (p.s("gps").isNotBlank()) KeyValue("GPS", p.s("gps"))
+                KeyValue("Allowed", "${money(p.s("quantity_allowed"))} ${p.s("unit_label")}")
+                if (active) KeyValue("Collected", "${money(p.s("quantity_extracted"))} ${p.s("unit_label")}")
+                if (active) KeyValue("Balance", "${money(p.s("quantity_left"))} ${p.s("unit_label")}")
+                if (p.s("purpose").isNotBlank()) KeyValue("Purpose", p.s("purpose"))
+                if (p.s("destination").isNotBlank()) KeyValue("Destination", p.s("destination"))
+            }
+            SectionCard("Transport") {
+                KeyValue("Vehicle", listOf(p.s("vehicle_reg"), p.s("vehicle_type_label").ifBlank { VEHICLE_TYPES.firstOrNull { it.first == p.s("vehicle_type") && it.first != "" }?.second.orEmpty() })
+                    .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "—" })
+                if (p.s("driver_name").isNotBlank() || p.s("driver_id").isNotBlank())
+                    KeyValue("Driver", listOf(p.s("driver_name"), p.s("driver_id").takeIf { it.isNotBlank() }?.let { "ID $it" }.orEmpty(), p.s("driver_phone"))
+                        .filter { it.isNotBlank() }.joinToString(" · "))
+            }
+            if (p.s("conditions").isNotBlank() || p.s("decision_note").isNotBlank()) SectionCard("Conditions") {
+                if (p.s("conditions").isNotBlank()) KeyValue("Conditions", p.s("conditions"))
+                if (p.s("decision_note").isNotBlank()) KeyValue("Council note", p.s("decision_note"))
+            }
+            p.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
+            val visits = (p["extractions"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
+            if (visits.isNotEmpty()) SectionCard("Collection register") {
+                visits.forEach { v ->
+                    val q = v.s("quantity").takeIf { it.isNotBlank() }?.let { "${money(it)} ${p.s("unit_label")}" } ?: ""
+                    val state = when {
+                        v.s("checked_out_at").isBlank() -> "on site"
+                        v.s("collected") == "true" -> "collected $q"
+                        else -> "not collected"
+                    }
+                    KeyValue(prettyDate(v.s("date")), "${v.s("vehicle_reg").ifBlank { "—" }} · $state")
+                }
+            }
+            zw.gov.chipingerdc.shared.ui.MoreActions(permitActions(ctx, p))
         }
     }
 }

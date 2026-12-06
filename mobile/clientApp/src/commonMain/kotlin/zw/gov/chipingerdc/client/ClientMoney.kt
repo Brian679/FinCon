@@ -95,7 +95,7 @@ fun buildPlaces(accounts: List<ClientAccount>, props: List<Property>, rented: Li
     val fineList = due.filter { it.id in fineBills }
     if (fineList.isNotEmpty()) out += Place("fines", "FINES", "Fines", "${fineList.size} unpaid", fineList)
     val other = take { true }
-    if (other.isNotEmpty()) out += Place("other", "OTHER", "Other bills", "${other.size} outstanding", other)
+    if (other.isNotEmpty()) out += Place("other", "OTHER", "Applications & other charges", "${other.size} outstanding", other)
     return out
 }
 

@@ -73,7 +73,7 @@ fun LoginScreen(sdk: CouncilSdk, subtitle: String, footer: String, onRegister: (
                 })
                 if (allowServerSettings) Text(if (showServer) "Hide server settings" else "Server settings", color = CrdcColors.Blue, fontSize = 13.sp,
                     modifier = Modifier.clickable { showServer = !showServer })
-                if (onRegister != null) Text("No account yet? Create one – it is free", color = CrdcColors.Blue, fontSize = 13.sp,
+                if (onRegister != null) Text("Register as a new user", color = CrdcColors.Blue, fontSize = 13.sp,
                     modifier = Modifier.clickable { onRegister() })
                 if (footer.isNotBlank()) Text(footer, color = CrdcColors.Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }

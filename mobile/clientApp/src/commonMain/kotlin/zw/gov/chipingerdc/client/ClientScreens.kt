@@ -99,14 +99,14 @@ fun ClientMenu(ctx: CCtx) {
         "Licences & permits" to listOf(
             IndexRow("Licences", 0, { ctx.go(CScreen.Licences) }),
             IndexRow("Permits", 0, { ctx.go(CScreen.Permits) }, { ctx.go(CScreen.ApplyPermit) }),
-            IndexRow("Fines", 0, { ctx.go(CScreen.Fines) }, { ctx.go(CScreen.FindFine) }),
+            IndexRow("Fines", 0, { ctx.go(CScreen.Fines) }),
         ),
         "Letters & certificates" to listOf(
-            IndexRow("Proof of residence", certs.count { it.status == "FEE_DUE" },
+            IndexRow("Letters & certificates", certs.count { it.status == "FEE_DUE" },
                 { ctx.go(CScreen.Certificates) }, { ctx.go(CScreen.RequestCertificate) }),
         ),
         "Help & feedback" to listOf(
-            IndexRow("Report a problem", 0, { ctx.go(CScreen.Problems) }, { ctx.go(CScreen.ReportProblem) }),
+            IndexRow("Reported problems", 0, { ctx.go(CScreen.Problems) }, { ctx.go(CScreen.ReportProblem) }),
             IndexRow("Feedback", 0, { ctx.go(CScreen.Feedback) }, { ctx.go(CScreen.NewFeedback) }),
             IndexRow("Council notices", 0, { ctx.go(CScreen.Notices) }),
         ),

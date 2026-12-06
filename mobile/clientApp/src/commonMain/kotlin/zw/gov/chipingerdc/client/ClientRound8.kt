@@ -120,8 +120,9 @@ fun ClientHome(ctx: CCtx) {
                     }, waiting?.reference ?: "none", CrdcColors.Green, m) { ctx.go(CScreen.Stands) }
                 },
             ))
-            notices.maxByOrNull { it.str("publish_from") }?.let { n ->
-                RowCard(n.str("title"), prettyDate(n.str("publish_from")), null, null, null) { ctx.go(CScreen.Notices) }
+            val latest = notices.sortedByDescending { it.str("publish_from") }.take(3)
+            if (latest.isNotEmpty()) SectionCard("Council notices") {
+                latest.forEach { n -> RowCard(n.str("title"), prettyDate(n.str("publish_from")), null, null, null) { ctx.go(CScreen.Notices) } }
             }
         }
     }
@@ -143,6 +144,8 @@ fun AccountsScreen(ctx: CCtx) {
     val places = all.filter { it.bills.isNotEmpty() }
     val total = places.sumOf { it.total }
     AppScreen("My bills", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        if (props.isNotEmpty() || rented.isNotEmpty() || leases.isNotEmpty())
+            zw.gov.chipingerdc.shared.ui.TopAction { SecondaryButton("Link a property", { ctx.go(CScreen.LinkProperty) }) }
         ListScreen {
             if (props.isEmpty() && rented.isEmpty() && leases.isEmpty()) item { SectionCard("Link a property") { LinkPropertyForm(ctx) } }
             if (places.size > 1) item { PrimaryButton("Pay all · USD ${money(total.toString())}", onClick = { ctx.go(CScreen.PayBills(places.flatMap { p -> p.bills.map { it.id } })) }) }
@@ -157,7 +160,6 @@ fun AccountsScreen(ctx: CCtx) {
                     PrimaryButton("Pay USD ${money(p.total.toString())}", onClick = { ctx.go(CScreen.PayBills(p.bills.map { it.id })) })
                 }
             }
-            if (props.isNotEmpty() || rented.isNotEmpty() || leases.isNotEmpty()) item { zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Link a property", { ctx.go(CScreen.LinkProperty) }) } }
         }
     }
 }
@@ -215,6 +217,7 @@ fun ProfileScreen(ctx: CCtx) {
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     AppScreen("My profile", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { SecondaryButton("Change password", { ctx.go(CScreen.ChangePassword) }) }
         ScrollColumn {
             KeyValue("Username", me.username)
             Field("First name", first, { first = it })
@@ -236,7 +239,6 @@ fun ProfileScreen(ctx: CCtx) {
                     busy = false
                 }
             })
-            zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Change password", { ctx.go(CScreen.ChangePassword) }) }
         }
     }
 }
@@ -244,12 +246,14 @@ fun ProfileScreen(ctx: CCtx) {
 // --------------------------------------------------------------- messages
 @Composable
 fun FeedbackScreen(ctx: CCtx) {
+    var listQuery by remember { mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.COMPLAINTS, Complaint.serializer()).collectAsState(initial = emptyList())
     AppScreen("Feedback", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Send feedback", onClick = { ctx.go(CScreen.NewFeedback) }) }
         ListScreen {
-            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Send feedback", onClick = { ctx.go(CScreen.NewFeedback) }) } }
+            item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No feedback.") }
-            items(list.sortedByDescending { it.createdAt }, key = { it.id }) { c ->
+            items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 RowCard(c.subject, "${c.reference} · ${prettyDate(c.createdAt)}" + if (c.resolution.isNotBlank()) "\nResponse: ${c.resolution}" else "",
                     null, c.statusLabel, c.status, c.localNote,
                     actions = buildList {
@@ -286,49 +290,75 @@ fun NewFeedbackScreen(ctx: CCtx) {
 }
 
 // --------------------------------------------------------- stand applications
+private fun standActions(ctx: CCtx, s: StandApplication, open: () -> Unit, onDelete: () -> Unit = {}) = buildList {
+    if (s.letterNumber.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("View approval letter") { open() })
+    add(zw.gov.chipingerdc.shared.ui.shareAction("Stand application ${s.reference} – ${s.statusLabel}\nChipinge Rural District Council"))
+    if (s.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("stand application ${s.reference}") {
+        ctx.sdk.deleteRecord(Entities.STANDS, s.id, "Delete stand application ${s.reference}", it); onDelete()
+    })
+}
+
 @Composable
 fun StandsScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.STANDS, StandApplication.serializer()).collectAsState(initial = emptyList())
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    AppScreen("Stand Applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Apply for a Stand", onClick = { ctx.go(CScreen.ApplyStand) }) }
+    AppScreen("Stand applications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Apply for a stand", onClick = { ctx.go(CScreen.ApplyStand) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No stand applications.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { s ->
-                val actions = buildList {
-                    if (s.letterNumber.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("View approval letter") { openStandLetter(ctx, s.id, scope, uri) })
-                    add(zw.gov.chipingerdc.shared.ui.shareAction("Stand application ${s.reference} – ${s.statusLabel}\nChipinge Rural District Council"))
-                    if (s.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("stand application ${s.reference}") {
-                        ctx.sdk.deleteRecord(Entities.STANDS, s.id, "Delete stand application ${s.reference}", it)
-                    })
+                val trailing = when {
+                    s.status == "ALLOCATED" && s.allocatedStand.isNotBlank() -> "Stand ${s.allocatedStand}"
+                    s.waitingPosition != null -> "No. ${s.waitingPosition} on the list"
+                    else -> null
                 }
-                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ ->
-                    SectionCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}") {
-                        KeyValue("Area", s.areaName.ifBlank { s.preferredLocation })
-                        Row { StatusChip(s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status) }
-                        s.waitingPosition?.let { KeyValue("Waiting list position", it.toString()) }
-                        if (s.status == "FEE_DUE") s.fee?.let { KeyValue("Application fee due", "USD ${money(it)}") }
-                        if (s.status == "ALLOCATED" && s.allocatedStand.isNotBlank()) KeyValue("Stand number", s.allocatedStand)
-                        if (s.deposit != null && s.status in listOf("APPROVED", "ALLOCATED")) {
-                            KeyValue("Price", "USD ${money(s.deposit ?: "0")}")
-                            s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
-                            if (s.status == "APPROVED") s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let {
-                                KeyValue("To pay before a stand is allocated", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}% of the price)")
-                                s.payBy?.let { d -> KeyValue("Pay by", prettyDate(d)) }
-                                if (s.paymentOverdue) InfoBox("The payment date has passed.", CrdcColors.Danger)
-                            }
-                            s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance", "USD ${money(it)}") }
-                        }
-                        if (s.letterNumber.isNotBlank()) KeyValue("Approval letter", s.letterNumber)
-                        if (s.status == "APPROVED" && s.depositBill != null && (s.depositOutstanding?.toDoubleOrNull() ?: 0.0) > 0)
-                            PrimaryButton("Pay for the Stand", onClick = { ctx.go(CScreen.PayBills(listOf(s.depositBill!!))) })
-                        if (s.letterNumber.isNotBlank()) SecondaryButton("View Approval Letter", { openStandLetter(ctx, s.id, scope, uri) })
-                    }
-                }
+                zw.gov.chipingerdc.shared.ui.RowCard("${s.standTypeLabel.ifBlank { "Stand" }} stand · ${s.reference}",
+                    s.areaName.ifBlank { s.preferredLocation }, trailing, s.statusLabel, if (s.status == "FEE_DUE") "WAITING" else s.status,
+                    if (s.paymentOverdue) "Payment date passed" else null,
+                    standActions(ctx, s, { openStandLetter(ctx, s.id, scope, uri) })) { ctx.go(CScreen.StandDetail(s.id)) }
             }
+        }
+    }
+}
+
+@Composable
+fun StandDetailScreen(ctx: CCtx, id: String) {
+    val list by ctx.sdk.observe(Entities.STANDS, StandApplication.serializer()).collectAsState(initial = emptyList())
+    val s = list.firstOrNull { it.id == id }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    AppScreen(s?.let { "${it.standTypeLabel.ifBlank { "Stand" }} stand · ${it.reference}" } ?: "Stand application", onBack = ctx::back,
+        sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        if (s == null) { Empty("Application not found."); return@AppScreen }
+        if (s.status == "APPROVED" && s.depositBill != null && (s.depositOutstanding?.toDoubleOrNull() ?: 0.0) > 0)
+            zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Pay for the stand", onClick = { ctx.go(CScreen.PayBills(listOf(s.depositBill!!))) }) }
+        else if (s.status == "FEE_DUE" && s.feeBill != null)
+            zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Pay the application fee", onClick = { ctx.go(CScreen.PayBills(listOf(s.feeBill!!))) }) }
+        ScrollColumn {
+            SectionCard("Application") {
+                KeyValue("Reference", s.reference)
+                KeyValue("Status", s.statusLabel)
+                KeyValue("Stand type", s.standTypeLabel.ifBlank { "Stand" })
+                KeyValue("Area", s.areaName.ifBlank { s.preferredLocation })
+                s.waitingPosition?.let { KeyValue("Waiting list position", it.toString()) }
+                if (s.status == "FEE_DUE") s.fee?.let { KeyValue("Application fee due", "USD ${money(it)}") }
+                if (s.status == "ALLOCATED" && s.allocatedStand.isNotBlank()) KeyValue("Stand number", s.allocatedStand)
+                if (s.letterNumber.isNotBlank()) KeyValue("Approval letter", s.letterNumber)
+            }
+            if (s.deposit != null && s.status in listOf("APPROVED", "ALLOCATED")) SectionCard("Purchase price") {
+                KeyValue("Price", "USD ${money(s.deposit ?: "0")}")
+                s.depositAmountPaid?.let { KeyValue("Paid", "USD ${money(it)}") }
+                if (s.status == "APPROVED") s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let {
+                    KeyValue("Due before allocation", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}% of the price)")
+                    s.payBy?.let { d -> KeyValue("Pay by", prettyDate(d)) }
+                    if (s.paymentOverdue) InfoBox("The payment date has passed.", CrdcColors.Danger)
+                }
+                s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance", "USD ${money(it)}") }
+            }
+            zw.gov.chipingerdc.shared.ui.MoreActions(standActions(ctx, s, { openStandLetter(ctx, s.id, scope, uri) }, { ctx.back() }))
         }
     }
 }
@@ -402,46 +432,69 @@ private fun deletePlanFile(ctx: CCtx, planId: String, fileId: String, name: Stri
     ctx.sdk.enqueue("record.delete", "Remove plan file $name", "plan_files", fileId) { put("entity", "plan_files"); put("id", fileId); put("reason", reason) }
 }
 
+private fun planActions(ctx: CCtx, p: BuildingPlan, onDelete: () -> Unit = {}) = buildList {
+    if (p.status in listOf("SUBMITTED", "REVIEW")) p.files.forEach { f ->
+        add(zw.gov.chipingerdc.shared.ui.ItemAction("Remove ${f.name}", danger = true, confirm = "file ${f.name}", onReason = { r -> deletePlanFile(ctx, p.id, f.id, f.name, r) }))
+    }
+    add(zw.gov.chipingerdc.shared.ui.shareAction("Building plan ${p.reference} – stand ${p.standNumber} – ${p.statusLabel}\nChipinge Rural District Council"))
+    if (p.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("building plan ${p.reference}") {
+        ctx.sdk.deleteRecord(Entities.BUILDING_PLANS, p.id, "Delete building plan ${p.reference}", it); onDelete()
+    })
+}
+
 @Composable
 fun PlansScreen(ctx: CCtx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.BUILDING_PLANS, BuildingPlan.serializer()).collectAsState(initial = emptyList())
+    AppScreen("Building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Submit a building plan", onClick = { ctx.go(CScreen.NewPlan) }) }
+        ListScreen {
+            item { ListSearch(listQuery) { listQuery = it } }
+            if (list.isEmpty()) item { Empty("No building plans.") }
+            items(list.matching(listQuery), key = { it.id }) { p ->
+                zw.gov.chipingerdc.shared.ui.RowCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}",
+                    listOf(p.reference, p.location).filter { it.isNotBlank() }.joinToString(" · "), "USD ${money(p.fee)}",
+                    p.statusLabel.ifBlank { "Submitting" }, p.status, if (p.bill != null && p.billStatus != "PAID") "Fee outstanding" else null,
+                    planActions(ctx, p)) { ctx.go(CScreen.PlanDetail(p.id)) }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlanDetailScreen(ctx: CCtx, id: String) {
+    val list by ctx.sdk.observe(Entities.BUILDING_PLANS, BuildingPlan.serializer()).collectAsState(initial = emptyList())
+    val p = list.firstOrNull { it.id == id }
     val scope = rememberCoroutineScope()
-    var target by remember { mutableStateOf<String?>(null) }
     var msg by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val pick = rememberFilePicker { f ->
-        val id = target
-        if (f != null && id != null) scope.launch {
+        if (f != null) scope.launch {
             msg = "Uploading ${f.name}…" to true
             runCatching { uploadPlanFile(ctx.sdk, id, f) }.onSuccess { msg = "${f.name} uploaded." to true }.onFailure { msg = userError(it) to false }
         }
     }
-    AppScreen("Building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        ListScreen {
-            item { ListSearch(listQuery) { listQuery = it } }
-            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Submit a building plan", onClick = { ctx.go(CScreen.NewPlan) }) } }
-            msg?.let { m -> item { InfoBox(m.first, if (m.second) CrdcColors.Success else CrdcColors.Danger) } }
-            if (list.isEmpty()) item { Empty("No building plans.") }
-            items(list.matching(listQuery), key = { it.id }) { p ->
-                val actions = buildList {
-                    if (p.status in listOf("SUBMITTED", "REVIEW")) p.files.forEach { f ->
-                        add(zw.gov.chipingerdc.shared.ui.ItemAction("Remove ${f.name}", danger = true, confirm = "file ${f.name}", onReason = { r -> deletePlanFile(ctx, p.id, f.id, f.name, r) }))
-                    }
-                    add(zw.gov.chipingerdc.shared.ui.shareAction("Building plan ${p.reference} – stand ${p.standNumber} – ${p.statusLabel}\nChipinge Rural District Council"))
-                    if (p.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("building plan ${p.reference}") {
-                        ctx.sdk.deleteRecord(Entities.BUILDING_PLANS, p.id, "Delete building plan ${p.reference}", it)
-                    })
-                }
-                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}") {
-                    KeyValue("Reference", p.reference)
-                    Row { StatusChip(p.statusLabel.ifBlank { "Submitting" }, p.status) }
-                    KeyValue("Files", p.files.joinToString("\n") { it.name }.ifBlank { p.drawingName.ifBlank { "None" } })
-                    KeyValue("Fee", "USD ${money(p.fee)}" + if (p.bill != null && p.billStatus != "PAID") " (outstanding)" else "")
-                    if (p.decisionNotes.isNotBlank()) KeyValue("Decision", p.decisionNotes)
-                    if (p.reference != "(sending)") SecondaryButton(if (p.files.isEmpty() && p.drawingName.isBlank()) "Attach files" else "Add a file",
-                        { target = p.id; pick() })
-                } }
+    AppScreen(p?.let { "${it.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${it.standNumber}" } ?: "Building plan", onBack = ctx::back,
+        sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        if (p == null) { Empty("Building plan not found."); return@AppScreen }
+        if (p.bill != null && p.billStatus != "PAID")
+            zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Pay the plan fee", onClick = { ctx.go(CScreen.PayBills(listOf(p.bill!!))) }) }
+        ScrollColumn {
+            msg?.let { m -> InfoBox(m.first, if (m.second) CrdcColors.Success else CrdcColors.Danger) }
+            SectionCard("Building plan") {
+                KeyValue("Reference", p.reference)
+                KeyValue("Status", p.statusLabel.ifBlank { "Submitting" })
+                KeyValue("Stand number", p.standNumber)
+                if (p.location.isNotBlank()) KeyValue("Location", p.location)
+                KeyValue("Development", p.developmentTypeLabel.ifBlank { "—" })
+                KeyValue("Fee", "USD ${money(p.fee)}" + if (p.bill != null && p.billStatus != "PAID") " (outstanding)" else " (paid)")
+                if (p.decisionNotes.isNotBlank()) KeyValue("Decision", p.decisionNotes)
             }
+            SectionCard("Drawings") {
+                KeyValue("Files", p.files.joinToString("\n") { it.name }.ifBlank { p.drawingName.ifBlank { "None" } })
+                if (p.reference != "(sending)" && p.status in listOf("SUBMITTED", "REVIEW"))
+                    SecondaryButton(if (p.files.isEmpty() && p.drawingName.isBlank()) "Attach files" else "Add a file", { pick() })
+            }
+            zw.gov.chipingerdc.shared.ui.MoreActions(planActions(ctx, p) { ctx.back() })
         }
     }
 }

@@ -61,6 +61,9 @@ sealed interface CScreen {
     data object Fines : CScreen
     data object FindFine : CScreen
     data object Permits : CScreen
+    data class PermitDetail(val id: String) : CScreen
+    data class StandDetail(val id: String) : CScreen
+    data class PlanDetail(val id: String) : CScreen
     data object ApplyPermit : CScreen
     data object Notices : CScreen
     data object Accounts : CScreen
@@ -211,6 +214,9 @@ private fun ClientScreens(ctx: CCtx) {
         CScreen.Fines -> FinesScreen(ctx)
         CScreen.FindFine -> FindFineScreen(ctx)
         CScreen.Permits -> PermitsScreen(ctx)
+        is CScreen.PermitDetail -> PermitDetailScreen(ctx, s.id)
+        is CScreen.StandDetail -> StandDetailScreen(ctx, s.id)
+        is CScreen.PlanDetail -> PlanDetailScreen(ctx, s.id)
         CScreen.ApplyPermit -> ApplyPermitScreen(ctx)
         CScreen.Notices -> NoticesScreen(ctx)
         CScreen.Accounts -> AccountsScreen(ctx)

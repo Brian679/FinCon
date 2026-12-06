@@ -24,7 +24,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         for url in ["/portal/letters/", "/portal/letters/request/", "/portal/my-properties/people/", "/portal/fines/", "/portal/fines/find/",
                     "/portal/permits/", "/portal/permits/apply/", "/portal/notices/", "/portal/profile/"]:
             self.assertEqual(c.get(url).status_code, 200, url)
-        for label in ["My bills", "My properties", "Statements", "Letters &amp; certificates", "Proof of residence", "Licences", "Permits", "Fines",
+        for label in ["My bills", "My properties", "Statements", "Letters &amp; certificates", "Reported problems", "Licences", "Permits", "Fines",
                       "Council notices", "My profile"]:
             self.assertContains(home, label)
 

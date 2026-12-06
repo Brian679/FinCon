@@ -37,10 +37,10 @@ fun StandPeopleScreen(ctx: CCtx, propertyId: String, title: String) {
     val all by ctx.sdk.observe(Entities.STAND_BENEFICIARIES, StandBeneficiary.serializer()).collectAsState(initial = emptyList())
     val list = all.filter { it.property == propertyId && it.isActive }.sortedBy { it.fullName }
     AppScreen("People on this property", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Add a person", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             item { zw.gov.chipingerdc.shared.ui.Caption(title) }
-            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Add a person", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) } }
             if (list.isEmpty()) item { Empty("None.") }
             items(list.matching(listQuery), key = { it.id }) { b ->
                 RowCard(b.fullName, listOf(b.relationshipLabel, b.nationalId, b.phone, b.dateOfBirth?.let { "born ${prettyDate(it)}" } ?: "")

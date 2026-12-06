@@ -275,7 +275,7 @@ def complaint_new(request):
 
 @client_required
 def requests_list(request):
-    return render(request, "portal/list.html", {"title": "My reported problems", "items": ServiceRequest.objects.alive().filter(reporter=request.user),
+    return render(request, "portal/list.html", {"title": "Reported problems", "items": ServiceRequest.objects.alive().filter(reporter=request.user),
                                                 "new_url": "portal:request_new", "kind": "request"})
 
 

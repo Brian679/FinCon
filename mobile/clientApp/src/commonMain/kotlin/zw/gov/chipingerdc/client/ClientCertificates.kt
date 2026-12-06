@@ -53,9 +53,9 @@ fun CertificatesScreen(ctx: CCtx) {
     val list by ctx.sdk.observe(Entities.CERTIFICATES, Certificate.serializer()).collectAsState(initial = emptyList())
     val bills by ctx.sdk.observe(Entities.BILLS, Bill.serializer()).collectAsState(initial = emptyList())
     AppScreen("Letters & certificates", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) } }
             if (list.isEmpty()) item { Empty("No letters or certificates.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 val actions = buildList {
@@ -65,22 +65,17 @@ fun CertificatesScreen(ctx: CCtx) {
                         ctx.sdk.deleteRecord(Entities.CERTIFICATES, c.id, "Delete ${c.kindLabel} ${c.reference}", it)
                     })
                 }
-                zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard(c.kindLabel.ifBlank { c.kind }) {
-                    Text(listOf(c.reference, c.subjectName.takeIf { it.isNotBlank() }?.let { "for $it" } ?: "", c.propertyLabel.ifBlank { c.address }, c.purpose,
-                        c.otherPartyName).filter { it.isNotBlank() }.joinToString(" · "),
-                        fontSize = 12.sp, color = CrdcColors.Muted)
-                    Row { StatusChip(c.statusLabel.ifBlank { "Processing" }, c.status) }
-                    when (c.status) {
-                        "FEE_DUE" -> if (c.feeBill != null && bills.firstOrNull { it.id == c.feeBill }?.status != "PAID")
-                            KeyValue("Fee outstanding", "USD ${money(c.fee ?: "0")}")
-                        "ISSUED" -> {
-                            KeyValue("No.", c.number)
-                            c.validUntil?.let { KeyValue("Valid until", prettyDate(it)) }
-                            SecondaryButton("Print", { ctx.go(CScreen.CertificateView(c.id)) })
-                        }
-                        "REJECTED" -> KeyValue("Reason", c.decisionNote)
-                    }
-                } }
+                val sub = listOf(c.reference, c.subjectName.takeIf { it.isNotBlank() }?.let { "for $it" } ?: "", c.propertyLabel.ifBlank { c.address }, c.purpose,
+                    c.otherPartyName).filter { it.isNotBlank() }.joinToString(" · ")
+                val note = when (c.status) {
+                    "FEE_DUE" -> if (c.feeBill != null && bills.firstOrNull { it.id == c.feeBill }?.status != "PAID") "Fee outstanding: USD ${money(c.fee ?: "0")}" else null
+                    "ISSUED" -> c.validUntil?.let { "Valid until ${prettyDate(it)}" }
+                    "REJECTED" -> c.decisionNote.takeIf { it.isNotBlank() }
+                    else -> null
+                }
+                zw.gov.chipingerdc.shared.ui.RowCard(c.kindLabel.ifBlank { c.kind }, sub, c.number.takeIf { c.status == "ISSUED" && it.isNotBlank() },
+                    c.statusLabel.ifBlank { "Processing" }, c.status, note, actions,
+                    if (c.status == "ISSUED") ({ ctx.go(CScreen.CertificateView(c.id)) }) else null)
             }
         }
     }

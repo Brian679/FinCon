@@ -94,10 +94,10 @@ def build_nav(user):
                 _item("Fines", "portal:fines"),
             ]},
             {"title": "Letters & certificates", "items": [
-                _item("Proof of residence", "portal:certificates"),
+                _item("Letters & certificates", "portal:certificates"),
             ]},
             {"title": "Help & feedback", "items": [
-                _item("Report a problem", "portal:requests"),
+                _item("Reported problems", "portal:requests"),
                 _item("Feedback", "portal:complaints"),
                 _item("Council notices", "portal:notices"),
             ]},
