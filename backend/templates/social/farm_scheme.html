@@ -1,8 +1,7 @@
 {% extends "base.html" %}{% load humanize more %}
 {% block content %}
-<p class="no-print mb-1"><a href="{% url 'social:farm_schemes' %}">&lsaquo; Farms</a></p>
-<div class="page-head"><h1>{{ scheme.name }}</h1>{% if can_manage %}{% url 'social:farm_scheme_edit' scheme.pk as edit %}{% endif %}
-{% more_menu scheme edit=edit print=True share=request.path label="Options" %}{% if can_manage %}<a class="dropdown-item" href="{% url 'social:farm_new' %}?scheme={{ scheme.pk }}">Add farmer</a>{% endif %}{% endmore_menu %}</div>
+<h1>{{ scheme.name }}</h1>{% if can_manage %}{% url 'social:farm_scheme_edit' scheme.pk as edit %}{% endif %}
+{% object_tools scheme edit=edit print=True share=request.path %}{% if can_manage %}<a href="{% url 'social:farm_new' %}?scheme={{ scheme.pk }}" class="addlink">Add farmer</a>{% endif %}{% endobject_tools %}
 <p class="quiet">{% if scheme.ward %}Ward {{ scheme.ward }}{% endif %}{% if scheme.description %} · {{ scheme.description }}{% endif %}</p>
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg-3"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Farmers</div><div class="value">{{ total.farmers }}</div><div class="small">{{ total.plots }} plots</div></div></div></div>

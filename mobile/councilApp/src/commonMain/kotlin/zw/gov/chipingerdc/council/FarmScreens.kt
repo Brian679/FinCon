@@ -59,7 +59,7 @@ fun FarmsScreen(ctx: Ctx) {
                     }
                     if (showLevy) Kpi("Farm levy owed", "USD ${money(live.sumOf { owed[it.s("property")] ?: 0.0 }.toString())}",
                         "${live.count { (owed[it.s("property")] ?: 0.0) > 0.005 }} plots owing", CrdcColors.Danger, Modifier.fillMaxWidth())
-                    if (ctx.me.can("farms.manage")) PrimaryButton("Add farmer", onClick = { ctx.go(Screen.RegisterForm("farms", null)) })
+                    if (ctx.me.can("farms.manage")) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Add farmer", onClick = { ctx.go(Screen.RegisterForm("farms", null)) }) }
                 }
             }
             if (rows.isEmpty()) item { Empty("No farms.") }

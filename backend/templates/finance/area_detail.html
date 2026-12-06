@@ -1,67 +1,55 @@
-{% extends "base.html" %}{% load humanize more %}
+{% extends "base.html" %}{% load humanize more admin_ui %}
 {% block content %}
-<p class="no-print mb-1"><a href="{% url 'finance:areas' %}">&lsaquo; Business Centres – Revenue Compliance</a></p>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-  <div><h1 class="h4 mb-0">{{ area.name }}{% if section_obj %} – {{ section_obj.name }}{% endif %}</h1><div class="text-muted">{{ area.get_kind_display }}{% if area.ward %} · Ward {{ area.ward }}{% endif %}</div></div>
-  <div class="d-flex gap-2 no-print">{% if 'areas.manage' in user.capabilities %}{% url 'finance:area_edit' area.pk as edit %}{% endif %}{% more_menu area edit=edit print=True share=request.get_full_path label="Options" %}{% endmore_menu %}</div>
-</div>
-{% if location %}<details class="card shadow-sm mb-3 no-print location-card"><summary class="card-header">Location – {{ location.text }}</summary>
-  <iframe class="map-frame" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="{{ location.embed }}"></iframe>
-  <div class="map-links p-2 d-flex flex-wrap gap-3"><a href="{{ location.link }}" target="_blank" rel="noopener">Open in Google Maps</a><a href="{{ location.directions }}" target="_blank" rel="noopener">Directions</a><a href="{% url 'core:map' %}?layer=stands">All stands on the map</a></div>
-</details>{% endif %}
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Stands / shops</div><div class="value">{{ summary.stands }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Fully paid up</div><div class="value text-success">{{ summary.paid }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Not paid up</div><div class="value">{{ summary.owing }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Amount owed</div><div class="value">USD {{ summary.amount|floatformat:2|intcomma }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi warn shadow-sm"><div class="card-body"><div class="small text-muted">No valid licence</div><div class="value">{{ summary.no_licence }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Not on the app yet</div><div class="value">{{ summary.unregistered }}</div></div></div></div>
-</div>
-{% if by_section %}<div class="card shadow-sm mb-3"><div class="card-header">Sections of {{ area.name }}</div><div class="table-responsive"><table class="table table-sm mb-0">
-<thead class="table-light"><tr><th>Section</th><th>Type</th><th class="text-end">Stands</th><th class="text-end">Paid up</th><th class="text-end">Not paid up</th><th class="text-end">Owed (USD)</th></tr></thead>
-{% for b in by_section %}<tr{% if section == b.key %} class="table-active"{% endif %}><td><a href="?section={{ b.key }}">{{ b.label }}</a></td><td>{{ b.kind }}</td><td class="text-end">{{ b.stands }}</td>
-<td class="text-end text-success">{{ b.paid }}</td><td class="text-end{% if b.owing %} text-danger fw-bold{% endif %}">{{ b.owing }}</td><td class="text-end">{{ b.amount|floatformat:2|intcomma }}</td></tr>{% endfor %}
-{% if section %}<tr><td colspan="6"><a href="?">Show every section</a></td></tr>{% endif %}</table></div></div>{% endif %}
-<form method="get" class="row g-2 mb-2 no-print">{% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}{% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
-  <div class="col-12 col-md-6"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search stand, shop, owner, account or phone" aria-label="Search"></div>
-  <div class="col-8 col-md-4"><select class="form-select" name="type" aria-label="Business type"><option value="">Every type of business</option>{% for t in types %}<option value="{{ t.pk }}"{% if btype == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} – licence USD {{ t.licence_fee|floatformat:0 }} a half-year</option>{% endfor %}</select></div>
-  <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Search</button></div>
-</form>
-<div class="btn-group mb-3 no-print">
-  {% with sp=section|default:"" %}<a class="btn btn-sm btn-outline-secondary {% if not show %}active{% endif %}" href="?section={{ sp }}">All</a>
-  <a class="btn btn-sm btn-outline-danger {% if show == 'owing' %}active{% endif %}" href="?section={{ sp }}&show=owing">Not paid up</a>
-  <a class="btn btn-sm btn-outline-success {% if show == 'paid' %}active{% endif %}" href="?section={{ sp }}&show=paid">Paid up</a>
-  <a class="btn btn-sm btn-outline-primary {% if show == 'unregistered' %}active{% endif %}" href="?section={{ sp }}&show=unregistered">Not registered on app</a>{% endwith %}
-</div>
-<form method="post">{% csrf_token %}
-<div class="card shadow-sm"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
-<thead class="table-light"><tr><th class="no-print"><input type="checkbox" class="form-check-input" onclick="document.querySelectorAll('.sel').forEach(c=>c.checked=this.checked)"></th><th>Stand</th>{% if by_section %}<th data-x="hide-sm">Section</th>{% endif %}<th>Shop / business</th><th data-x="hide-sm">Owner (account)</th><th data-x="hide-sm">Phone</th><th class="text-end" data-x="hide-sm">Rates</th><th class="text-end" data-x="hide-sm">Levies</th><th class="text-end" data-x="hide-sm">Rent</th><th data-x="hide-sm">Licence {% now "Y" %}</th><th data-x="hide-sm">On app</th><th>Status</th></tr></thead>
-{% for r in rows %}<tr>
-<td class="no-print"><input type="checkbox" class="form-check-input sel" name="selected" value="{{ r.property.pk }}"></td>
-<td>{{ r.property.stand_number }}{% if r.map_link %}<div class="small no-print"><a href="{{ r.map_link }}" target="_blank" rel="noopener">Map</a></div>{% endif %}</td>{% if by_section %}<td class="small" data-x="hide-sm">{% if r.property.area_id == area.pk %}Commercial{% else %}{{ r.property.area.get_kind_display }}{% endif %}</td>{% endif %}<td>{{ r.property.business_name|default:"—" }}{% if r.property.business_type %}<div class="small text-muted">{{ r.property.business_type.name }}</div>{% endif %}{% if r.lease %}<div class="small text-muted">Lease {{ r.lease.number }}</div>{% endif %}<div class="small text-muted show-sm">{{ r.account.name }} · {{ r.account.phone }}<br>{% if r.owing.rates %}Rates {{ r.owing.rates|floatformat:2 }} · {% endif %}{% if r.owing.levies %}Levies {{ r.owing.levies|floatformat:2 }} · {% endif %}{% if r.owing.rent %}Rent {{ r.owing.rent|floatformat:2 }} · {% endif %}Licence: {{ r.licence|lower }}{% if not r.registered %} · not on app{% endif %}</div></td>
-<td data-x="hide-sm">{% if 'accounts.manage' in user.capabilities or 'finance.view_all' in user.capabilities %}<a href="{% url 'finance:account' r.account.pk %}">{{ r.account.name }}</a>{% else %}{{ r.account.name }}{% endif %}<div class="small text-muted">{{ r.account.account_number }}</div></td>
-<td class="small" data-x="hide-sm">{{ r.account.phone }}</td>
-<td class="text-end" data-x="hide-sm">{% if r.owing.rates %}{{ r.owing.rates|floatformat:2 }}{% else %}–{% endif %}</td>
-<td class="text-end" data-x="hide-sm">{% if r.owing.levies %}{{ r.owing.levies|floatformat:2 }}{% else %}–{% endif %}</td>
-<td class="text-end" data-x="hide-sm">{% if r.owing.rent %}{{ r.owing.rent|floatformat:2 }}{% else %}–{% endif %}</td>
-<td data-x="hide-sm">{% if r.licence == 'VALID' %}<span class="badge text-bg-success">Valid</span>{% elif r.licence == 'UNPAID' %}<span class="badge text-bg-warning">Fee unpaid</span>{% elif r.licence == 'PROCESSING' %}<span class="badge text-bg-info">Processing</span>{% elif r.licence == 'N/A' %}<span class="text-muted small">n/a</span>{% else %}<span class="badge text-bg-danger">{% if r.licence == 'EXPIRED' %}Expired{% else %}None{% endif %}</span>{% endif %}</td>
-<td data-x="hide-sm">{% if r.registered %}<img src="/static/admin/img/icon-yes.svg" alt="Yes">{% else %}<span class="text-muted">—</span>{% endif %}</td>
-<td>{% if r.ok %}<span class="badge text-bg-success">PAID UP</span>{% elif r.total > 0 %}<span class="badge text-bg-danger">OWING USD {{ r.total|floatformat:2 }}</span>{% if can_receipt %}<div class="no-print mt-1"><a class="small" href="{% url 'finance:receipt_new' %}?account={{ r.account.pk }}{% if r.first_bill %}&bill={{ r.first_bill.pk }}{% endif %}">&#10010; Record payment</a></div>{% endif %}{% else %}<span class="badge text-bg-warning">NO VALID LICENCE</span>{% endif %}</td>
-</tr>{% empty %}<tr><td colspan="12" class="text-muted p-3">No stands registered here yet. Use <a href="{% url 'finance:register_import' %}">Import stands & shops</a> or add properties on client accounts.</td></tr>{% endfor %}
-</table></div></div>
-{% if 'reminders.send' in user.capabilities %}
-<div class="card shadow-sm mt-3 no-print"><div class="card-body">
-<h2 class="h6">Send payment reminders</h2>
+<h1>{{ area.name }}{% if section_obj %} – {{ section_obj.name }}{% endif %}</h1>
+{% if 'areas.manage' in user.capabilities %}{% url 'finance:area_edit' area.pk as edit %}{% endif %}
+{% object_tools area edit=edit print=True share=request.get_full_path %}<a target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}&show=unregistered">Code letters – not on the app</a><a target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}">Code letters – every stand</a>{% endobject_tools %}
 
-<input class="form-control mb-2" name="extra" maxlength="160" placeholder="Optional extra line, e.g. 'Licences must be renewed by 31 January.'">
-<button class="btn btn-warning">Send reminders</button>
-</div></div>{% endif %}
-<div class="card shadow-sm mt-3 no-print"><div class="card-body">
-<h2 class="h6">Property codes</h2>
+<fieldset class="module aligned"><h2>{{ area.get_kind_display }}{% if area.ward %} · Ward {{ area.ward }}{% endif %}</h2>
+{% field "Stands / shops" %}{{ summary.stands }}{% endfield %}
+{% field "Fully paid up" %}{{ summary.paid }}{% endfield %}
+{% field "Not paid up" %}<span{% if summary.owing %} class="text-danger"{% endif %}>{{ summary.owing }} · USD {{ summary.amount|floatformat:2|intcomma }} owed</span>{% endfield %}
+{% field "No valid licence" %}{{ summary.no_licence }}{% endfield %}
+{% field "Not on the app yet" %}{{ summary.unregistered }}{% endfield %}
+{% if location %}{% field "Location" %}{{ location.text }} · <a href="{{ location.link }}" target="_blank" rel="noopener">Open in Google Maps</a> · <a href="{{ location.directions }}" target="_blank" rel="noopener">Directions</a> · <a href="{% url 'core:map' %}?layer=stands">All stands on the map</a>{% endfield %}{% endif %}
+</fieldset>
 
-<button class="btn btn-outline-primary" formaction="{% url 'finance:stand_codes' %}" formmethod="get" formtarget="_blank">Print code letters for ticked stands</button>
-<a class="btn btn-outline-primary" target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}&show=unregistered">… for all not yet on the app</a>
-<a class="btn btn-outline-secondary" target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}">… for every stand here</a>
-</div></div>
+{% if by_section %}<div class="module"><h2>Sections of {{ area.name }}</h2><table class="w-100">
+<thead><tr><th>Section</th><th>Type</th><th class="text-end">Stands</th><th class="text-end">Paid up</th><th class="text-end">Not paid up</th><th class="text-end">Owed (USD)</th></tr></thead>
+{% for b in by_section %}<tr data-href="?section={{ b.key }}"{% if section == b.key %} class="selected"{% endif %}><td><a href="?section={{ b.key }}">{{ b.label }}</a></td><td>{{ b.kind }}</td><td class="text-end">{{ b.stands }}</td>
+<td class="text-end">{{ b.paid }}</td><td class="text-end{% if b.owing %} text-danger{% endif %}">{{ b.owing }}</td><td class="text-end">{{ b.amount|floatformat:2|intcomma }}</td></tr>{% endfor %}
+</table></div>{% endif %}
+
+<div class="module filtered" id="changelist">
+<div class="changelist-form-container">
+<div id="toolbar" class="no-print"><form id="changelist-search" method="get" role="search"><div>
+<label for="searchbar"><img src="/static/admin/img/search.svg" alt="Search"></label>
+<input type="text" size="40" name="q" value="{{ q }}" id="searchbar" placeholder="Stand, shop, owner, account or phone">
+{% for k, v in current.items %}{% if v and k != "q" %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+<input type="submit" value="Search">
+{% if q %}<span class="small quiet">{{ rows|length }} result{{ rows|length|pluralize }} (<a href="?{% if section %}section={{ section }}{% endif %}">clear search</a>)</span>{% endif %}
+</div></form></div>
+
+<form method="post" id="changelist-form">{% csrf_token %}
+<div class="actions no-print"><label>Action: <select name="action" required style="width:auto"><option value="" selected>---------</option>{% if can_remind %}<option value="remind">Send payment reminders to selected stands</option>{% endif %}<option value="codes">Print code letters for selected stands</option></select></label>
+<button type="submit" class="button" title="Run the selected action">Go</button> <span class="action-counter" data-total="{{ rows|length }}">0 of {{ rows|length }} selected</span></div>
+<div class="results"><table id="result_list" class="w-100">
+<thead><tr><th class="action-checkbox-column no-print"><input type="checkbox" id="action-toggle" aria-label="Select all"></th><th>Stand</th><th>Shop / business</th><th data-x="hide-sm">Owner</th><th class="text-end" data-x="hide-sm">Owing (USD)</th><th data-x="hide-sm">Licence {% now "Y" %}</th><th data-x="hide-sm">On the app</th><th>Status</th></tr></thead>
+{% for r in rows %}{% url 'finance:stand' r.property.pk as surl %}<tr data-more data-href="{{ surl }}">
+<td class="action-checkbox no-print"><input type="checkbox" class="action-select" name="selected" value="{{ r.property.pk }}" aria-label="Select stand {{ r.property.stand_number }}"></td>
+<th class="field-first"><a href="{{ surl }}">{{ r.property.stand_number }}</a>{% row_menu r.property open=surl share=surl %}{% if r.total > 0 and can_receipt %}<a href="{% url 'finance:receipt_new' %}?account={{ r.account.pk }}{% if r.first_bill %}&bill={{ r.first_bill.pk }}{% endif %}">Receive payment</a>{% endif %}{% if 'accounts.manage' in user.capabilities or 'finance.view_all' in user.capabilities %}<a href="{% url 'finance:account' r.account.pk %}">Owner’s account</a>{% endif %}<a href="{% url 'finance:stand_codes' %}?ids={{ r.property.pk }}" target="_blank">Print code letter</a>{% if r.map_link %}<a href="{{ r.map_link }}" target="_blank" rel="noopener">Show on the map</a>{% endif %}{% endrow_menu %}</th>
+<td>{{ r.property.business_name|default:"—" }}{% if r.property.business_type %}<div class="small quiet">{{ r.property.business_type.name }}</div>{% endif %}{% if r.lease %}<div class="small quiet">Lease {{ r.lease.number }}</div>{% endif %}<div class="small quiet show-sm">{{ r.account.name }} · {{ r.account.phone }}<br>{% if r.owing.rates %}Rates {{ r.owing.rates|floatformat:2 }} · {% endif %}{% if r.owing.levies %}Levies {{ r.owing.levies|floatformat:2 }} · {% endif %}{% if r.owing.rent %}Rent {{ r.owing.rent|floatformat:2 }} · {% endif %}Licence: {{ r.licence|lower }}{% if not r.registered %} · not on app{% endif %}</div></td>
+<td data-x="hide-sm">{{ r.account.name }}<div class="small quiet">{{ r.account.account_number }}{% if r.account.phone %} · {{ r.account.phone }}{% endif %}</div></td>
+<td class="text-end" data-x="hide-sm">{% if r.total > 0 %}{{ r.total|floatformat:2|intcomma }}<div class="small quiet">{% if r.owing.rates %}rates {{ r.owing.rates|floatformat:2 }} {% endif %}{% if r.owing.levies %}levies {{ r.owing.levies|floatformat:2 }} {% endif %}{% if r.owing.rent %}rent {{ r.owing.rent|floatformat:2 }}{% endif %}</div>{% else %}–{% endif %}</td>
+<td data-x="hide-sm">{% if r.licence == 'VALID' %}Valid{% elif r.licence == 'UNPAID' %}<span class="text-warning-emphasis">Fee unpaid</span>{% elif r.licence == 'PROCESSING' %}Processing{% elif r.licence == 'N/A' %}<span class="quiet">n/a</span>{% else %}<span class="text-danger">{% if r.licence == 'EXPIRED' %}Expired{% else %}None{% endif %}</span>{% endif %}</td>
+<td data-x="hide-sm">{% if r.registered %}<img src="/static/admin/img/icon-yes.svg" alt="Yes">{% else %}<img src="/static/admin/img/icon-no.svg" alt="No">{% endif %}</td>
+<td>{% if r.ok %}<span class="badge text-bg-success">PAID UP</span>{% elif r.total > 0 %}<span class="badge text-bg-danger">OWING USD {{ r.total|floatformat:2 }}</span>{% else %}<span class="badge text-bg-warning">NO VALID LICENCE</span>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="8" class="quiet">No stands registered here yet. Use <a href="{% url 'finance:register_import' %}">Import stands &amp; shops</a> or add stands on client accounts.</td></tr>{% endfor %}
+</table></div>
 </form>
+<p class="paginator">{{ rows|length }} stand{{ rows|length|pluralize }}</p>
+</div>
+<nav id="changelist-filter" class="no-print"><h2>Filter</h2>
+{% for title, choices in filters %}<details open><summary>{{ title }}</summary><ul>{% for label, href, sel in choices %}<li{% if sel %} class="selected"{% endif %}><a href="{{ href }}">{{ label }}</a></li>{% endfor %}</ul></details>{% endfor %}
+</nav>
+</div>
 {% endblock %}

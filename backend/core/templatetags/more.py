@@ -1,50 +1,79 @@
-"""The ⋮ "more options" menu used on lists, cards and record pages (website). Usage:
+"""Record options, laid out like the Django admin.
 
-    {% more_menu obj edit=url print=True share=url next=url %}<a href="…">Other action</a>{% endmore_menu %}
+Lists – a row opens with one click or tap; a long press (touch or mouse) or a right-click pops up its options:
 
-Edit, Print, Share and Delete are added for the record when they apply (Delete only when the signed-in person may delete it).
-Right-click or a long press on an element marked ``data-more`` opens its menu."""
+    <tr data-href="{{ url }}" data-more><th>{% row_menu obj open=url edit=edit_url share=url %}<a href="…">Other action</a>{% endrow_menu %}…
+
+Record pages – admin object-tools pills (Edit, the record's own actions, Print, Share):
+
+    {% object_tools obj edit=edit_url print=True share=request.path %}<a href="…">Other action</a>{% endobject_tools %}
+
+Delete is never a loose button: it is the last item of a row's options, and the red link in the submit row at the bottom
+of the record's change form (``{% delete_link obj next %}``), as in the admin."""
 from django import template
 from django.urls import reverse
 from django.utils.html import escape, format_html
+from django.utils.safestring import mark_safe
 
 from core import deletion
 
 register = template.Library()
 
 
-class MoreMenuNode(template.Node):
-    def __init__(self, nodelist, obj, kwargs):
-        self.nodelist, self.obj, self.kwargs = nodelist, obj, kwargs
+def _delete_url(request, obj, nxt=None):
+    if obj is None or request is None or not getattr(obj, "pk", None) or not deletion.can_delete(request.user, obj):
+        return ""
+    nxt = nxt or request.get_full_path()
+    return reverse("core:delete", args=[obj._meta.label, obj.pk]) + "?next=" + escape(nxt)
+
+
+class _Node(template.Node):
+    def __init__(self, nodelist, obj, kwargs, mode):
+        self.nodelist, self.obj, self.kwargs, self.mode = nodelist, obj, kwargs, mode
 
     def render(self, context):
         obj = self.obj.resolve(context) if self.obj is not None else None
         kw = {k: v.resolve(context) for k, v in self.kwargs.items()}
         request = context.get("request")
         inner = self.nodelist.render(context).strip()
-        items = [inner] if inner else []
-        if kw.get("edit"):
-            items.append(format_html('<a class="dropdown-item" href="{}">Edit</a>', kw["edit"]))
-        if kw.get("print"):
-            items.append('<a class="dropdown-item" href="#" data-print>Print</a>')
+        share = ""
         if kw.get("share"):
             url = request.build_absolute_uri(kw["share"]) if request else kw["share"]
-            items.append(format_html('<a class="dropdown-item" href="#" data-share-url="{}" data-share-title="{}">Share</a>', url, str(obj or "")))
-        if obj is not None and request is not None and deletion.can_delete(request.user, obj):
-            nxt = kw.get("next") or request.get_full_path()
-            url = reverse("core:delete", args=[obj._meta.label, obj.pk]) + "?next=" + escape(nxt)
-            items.append('<div class="dropdown-divider"></div>' + format_html('<a class="dropdown-item text-danger" href="{}">Delete</a>', url))
+            share = format_html('<a href="#" data-share-url="{}" data-share-title="{}">Share</a>', url, str(obj or ""))
+        if self.mode == "tools":
+            items = []
+            if kw.get("edit"):
+                items.append(format_html('<a href="{}" class="changelink">Edit</a>', kw["edit"]))
+            if inner:
+                items.append(inner)
+            if kw.get("print"):
+                items.append('<a href="#" data-print>Print</a>')
+            if share:
+                items.append(share)
+            if not items:
+                return ""
+            return mark_safe('<ul class="object-tools no-print">' + "".join(f'<li class="ot-group">{i}</li>' for i in items) + "</ul>")
+        # row options: hidden; shown at the pointer on long press / right-click
+        items = []
+        if kw.get("open"):
+            items.append(format_html('<a href="{}" class="ctx-open">Open</a>', kw["open"]))
+        if kw.get("edit"):
+            items.append(format_html('<a href="{}">Edit</a>', kw["edit"]))
+        if inner:
+            items.append(inner)
+        if kw.get("print"):
+            items.append('<a href="#" data-print>Print</a>')
+        if share:
+            items.append(share)
+        dl = _delete_url(request, obj, kw.get("next"))
+        if dl:
+            items.append(format_html('<hr><a href="{}" class="ctx-danger">Delete</a>', mark_safe(dl)))
         if not items:
             return ""
-        label = kw.get("label", "")
-        btn = (f'<button class="btn btn-sm btn-light border more-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" '
-               f'aria-label="More options" title="More options"><span aria-hidden="true">&#8942;</span>{" " + escape(label) if label else ""}</button>')
-        return (f'<div class="dropdown more-menu d-inline-block no-print">{btn}'
-                f'<div class="dropdown-menu dropdown-menu-end shadow">{"".join(items)}</div></div>')
+        return mark_safe('<div class="row-menu" hidden>' + "".join(items) + "</div>")
 
 
-@register.tag
-def more_menu(parser, token):
+def _parse(parser, token, end, mode):
     bits = token.split_contents()[1:]
     obj, kwargs = None, {}
     for b in bits:
@@ -53,6 +82,23 @@ def more_menu(parser, token):
             kwargs[k] = parser.compile_filter(v)
         else:
             obj = parser.compile_filter(b)
-    nodelist = parser.parse(("endmore_menu",))
+    nodelist = parser.parse((end,))
     parser.delete_first_token()
-    return MoreMenuNode(nodelist, obj, kwargs)
+    return _Node(nodelist, obj, kwargs, mode)
+
+
+@register.tag
+def row_menu(parser, token):
+    return _parse(parser, token, "endrow_menu", "row")
+
+
+@register.tag
+def object_tools(parser, token):
+    return _parse(parser, token, "endobject_tools", "tools")
+
+
+@register.simple_tag(takes_context=True)
+def delete_link(context, obj, next_url=None, label="Delete"):
+    """The admin's red Delete link for the submit row, or nothing when the record may not be deleted."""
+    url = _delete_url(context.get("request"), obj, next_url)
+    return format_html('<a href="{}" class="deletelink">{}</a>', mark_safe(url), label) if url else ""

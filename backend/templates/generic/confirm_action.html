@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div class="delete-confirmation">
+<p>{{ question }}</p>
+<form method="post" action="{{ action|default:request.path }}">{% csrf_token %}{% for k, v in hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+{% if reason %}<fieldset class="module aligned"><div class="form-row"><div class="flex-container"><label {% if not reason_optional %}class="required" {% endif %}for="ca-reason">{{ reason_label|default:"Reason" }}:</label>
+<textarea id="ca-reason" name="{{ reason }}" rows="2" cols="60" class="vLargeTextField"{% if reason_maxlength %} maxlength="{{ reason_maxlength }}"{% endif %}{% if not reason_optional %} required{% endif %}></textarea></div>{% if reason_help %}<div class="help">{{ reason_help }}</div>{% endif %}</div></fieldset>{% endif %}
+<div><input type="submit" value="{{ confirm|default:"Yes, I’m sure" }}"{% if danger %} class="danger"{% endif %}> <a href="{{ back }}" class="button cancel-link">No, take me back</a></div>
+</form></div>
+{% endblock %}

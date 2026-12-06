@@ -287,6 +287,7 @@ def audit_trail(request):
     return render(request, "core/audit_trail.html", {
         "title": "Audit trail", "page": page, "actions": AuditLog.Action.choices, "models": sorted(m for m in models if m),
         "chain": chain, "params": f.urlencode(),
+        "page_qs": "".join(f"&{k}={f.get(k)}" for k in ("q", "action", "model", "from", "to") if f.get(k)),
     })
 
 
@@ -354,19 +355,24 @@ def delete_record(request, label, pk):
         except ValidationError as exc:
             if deletion.needs_reason(obj) and not request.POST.get("reason", "").strip():
                 return render(request, "generic/confirm_delete.html", {"title": f"Delete {obj._meta.verbose_name}", "obj": obj, "next": nxt,
-                                                                       "back": nxt or home, "ask_reason": True, "error": exc.messages[0]})
+                                                                       "obj_name": obj._meta.verbose_name, "ask_reason": True,
+                                                                       "back": request.POST.get("back") or nxt or home, "error": exc.messages[0]})
             messages.error(request, " ".join(exc.messages))
             return redirect(nxt or home)
         except PermissionDenied as exc:
             messages.error(request, str(exc))
             return redirect(nxt or home)
-        messages.success(request, f"Deleted: {obj}.")
+        messages.success(request, f"The {obj._meta.verbose_name} “{obj}” was deleted.")
         # never go back to the page of the record that no longer exists
         if nxt and str(obj.pk) in nxt:
             nxt = nxt.split(str(obj.pk))[0]
         return redirect(nxt or home)
+    referer = request.META.get("HTTP_REFERER") or ""
+    if not url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        referer = ""
     return render(request, "generic/confirm_delete.html", {"title": f"Delete {obj._meta.verbose_name}", "obj": obj, "reason": reason,
-                                                           "next": nxt, "back": nxt or request.META.get("HTTP_REFERER") or home,
+                                                           "obj_name": obj._meta.verbose_name,
+                                                           "next": nxt, "back": referer or nxt or home,
                                                            "ask_reason": deletion.needs_reason(obj)})
 
 

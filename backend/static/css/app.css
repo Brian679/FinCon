@@ -475,16 +475,58 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
     .vf-table th { background: none; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .03em; }
 }
 
-/* ⋮ more-options menus */
-.more-menu .more-btn { line-height: 1; padding: .25rem .55rem; font-size: 1.05rem; font-weight: 700; }
-.more-menu .dropdown-menu { min-width: 12rem; }
-.more-menu .dropdown-menu button.dropdown-item:not(.text-danger) { color: var(--link-fg, #2a6db0); }
-.more-menu .dropdown-menu li { list-style: none; }
-.more-menu .dropdown-menu a:not(.dropdown-item), .more-menu .dropdown-menu li > a {
-  display: block; padding: .35rem 1rem; color: var(--bs-body-color); text-decoration: none; background: none !important;
-  border: 0; border-radius: 0; font-size: .95rem; text-transform: none; letter-spacing: normal; }
-.more-menu .dropdown-menu a:not(.dropdown-item):hover, .more-menu .dropdown-menu li > a:hover { background: var(--bs-tertiary-bg) !important; }
-.more-menu .dropdown-menu button.dropdown-item { cursor: pointer; }
-.more-selected, .more-selected > td, .more-selected > th { background-color: #fdf6d8 !important; }
+/* Record options (admin style): rows open on click; long press / right-click pops the options up at the pointer */
+tr[data-href], [data-href][data-more] { cursor: pointer; }
+[data-more] { -webkit-touch-callout: none; }
+#result_list tbody tr[data-href]:hover > td, #result_list tbody tr[data-href]:hover > th { background: var(--selected-row, #ffc); }
+.row-menu { display: none !important; }
+.ctx-menu { position: absolute; z-index: 3000; min-width: 13rem; max-width: 20rem; background: var(--body-bg, #fff);
+  border: 1px solid var(--hairline-color, #e8e8e8); box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px 0; font-size: 0.875rem; }
+.ctx-menu a, .ctx-menu button { display: block; width: 100%; text-align: left; padding: 8px 16px; color: var(--link-fg);
+  background: none; border: 0; border-radius: 0; font: inherit; text-decoration: none; cursor: pointer; text-transform: none; letter-spacing: normal; }
+.ctx-menu a:hover, .ctx-menu button:hover, .ctx-menu a:focus, .ctx-menu button:focus { background: var(--darkened-bg, #f8f8f8); outline: none; text-decoration: none; }
+.ctx-menu .ctx-open { font-weight: 600; }
+.ctx-menu .ctx-danger, .ctx-menu .text-danger { color: var(--delete-button-bg, #ba2121) !important; }
+.ctx-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--hairline-color, #e8e8e8); opacity: 1; }
+.ctx-menu form { margin: 0; }
+.ctx-menu > hr:first-child, .ctx-menu > hr + hr { display: none; }
+.more-selected, .more-selected > td, .more-selected > th { background-color: var(--selected-row, #ffc) !important; }
+/* object-tools: every item an admin pill, buttons included */
+ul.object-tools li.ot-group { display: contents; }
+ul.object-tools > li > a, ul.object-tools > li > form, ul.object-tools > li > button { margin-left: 5px; }
+ul.object-tools form { display: inline; margin: 0; }
+ul.object-tools button { display: block; float: left; padding: 3px 12px; border: 0; border-radius: 15px; background: var(--object-tools-bg);
+  color: var(--object-tools-fg); font-weight: 400; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; line-height: inherit; }
+ul.object-tools button:hover { background: var(--object-tools-hover-bg); }
+ul.object-tools a.dropdown-item, ul.object-tools button.dropdown-item { width: auto; }
+.submit-row a.deletelink { margin-left: auto; }
 .more-toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: .5rem 1rem; border-radius: .35rem; z-index: 2000; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+
+/* Action panels on record pages: a module per action, fields stacked, buttons in a submit row (as in the admin) */
+.module > form { margin: 0; }
+.module > form > .form-row { padding: 10px; }
+.module > form > .form-row > label { display: block; float: none; width: auto; padding: 0 0 4px; font-weight: 400; color: var(--body-quiet-color); }
+.module > form > .form-row > label.required { font-weight: 700; color: var(--body-fg); }
+.module > form > .form-row input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=hidden]),
+.module > form > .form-row select, .module > form > .form-row textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+.module > form > .submit-row, .module > .submit-row { margin: 0; border: 0; border-top: 1px solid var(--hairline-color); border-radius: 0; }
+.module > p.help-text, .module > p.module-note { padding: 8px 10px 0; margin: 0; color: var(--body-quiet-color); font-size: 0.8125rem; }
+input[type=submit].deletebutton, button.deletebutton { background: var(--delete-button-bg); color: #fff; }
+input[type=submit].deletebutton:hover, button.deletebutton:hover { background: var(--delete-button-hover-bg); }
+/* <button> in a submit row looks like the admin's input buttons */
+.submit-row button:not(.btn):not(.dropdown-item) { background: var(--button-bg); padding: 10px 15px; border: none; border-radius: 4px; color: var(--button-fg);
+  cursor: pointer; font-size: 0.8125rem; line-height: 0.9375rem; transition: background 0.15s; }
+.submit-row button:not(.btn):not(.dropdown-item):hover { background: var(--button-hover-bg); }
+.submit-row button.default { background: var(--default-button-bg); }
+.submit-row button.default:hover { background: var(--default-button-hover-bg); }
+.submit-row button.deletebutton { background: var(--delete-button-bg); }
+.submit-row button.deletebutton:hover { background: var(--delete-button-hover-bg); }
+.submit-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.submit-row > form { margin: 0; display: inline; }
+/* changelist headers written without the admin's <div class="text"><span> wrapper still get its padding */
+#changelist table thead th:not(:has(> div.text)) { padding: 8px 10px; }
+#changelist table thead th.action-checkbox-column { padding: 8px 6px 8px 10px; }
+#changelist .actions select { max-width: 100%; }
+/* the page column may shrink: wide tables scroll inside their module instead of pushing the page sideways */
+main.content, #content { min-width: 0; }

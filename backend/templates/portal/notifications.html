@@ -1,2 +1,4 @@
-{% extends "base.html" %}
-{% load deletion %}{% block content %}<h1 class="h3">Notifications</h1><div class="list-group shadow-sm">{% for n in items %}<div class="list-group-item"><strong>{{ n.title }}</strong><div class="small">{{ n.body }}</div><div class="d-flex justify-content-between align-items-center"><span class="small text-muted">{{ n.created_at }}</span>{% delete_button n %}</div></div>{% empty %}<div class="list-group-item text-muted">No notifications.</div>{% endfor %}</div>{% endblock %}
+{% extends "base.html" %}{% load deletion %}
+{% block content %}<h1>Notifications</h1>
+<div class="list-group">{% for n in items %}<div class="list-group-item"{% if n.link %} data-href="{{ n.link }}"{% endif %} data-more><strong>{{ n.title }}</strong><div class="small">{{ n.body }}</div><div class="small text-muted">{{ n.created_at }}</div>{% if n.link %}<div class="row-menu" hidden><a href="{{ n.link }}" class="ctx-open">Open</a></div>{% endif %}{% delete_button n "" "Remove" %}</div>
+{% empty %}<div class="list-group-item text-muted">No notifications.</div>{% endfor %}</div>{% endblock %}

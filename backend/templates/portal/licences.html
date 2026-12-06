@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load more %}
 {% block content %}
-<h1 class="h3 mb-3">Licences</h1>
-<div class="card shadow-sm"><div class="table-responsive"><table class="table mb-0" data-search="Search licences"><thead><tr><th>Number</th><th>Type</th><th>Business</th><th>Premises</th><th>Status</th><th>Fee (USD)</th><th>Expires</th><th></th></tr></thead>
-{% for l in licences %}<tr><td>{{ l.number }}</td><td>{{ l.get_licence_type_display }}</td><td>{{ l.business_name }}</td><td>{{ l.property|default:l.premises }}</td><td>{{ l.get_status_display }}</td><td>{{ l.fee|floatformat:2 }}</td><td>{{ l.expiry_date|date:"d M Y"|default:"" }}</td>
-<td class="text-nowrap">{% if l.status == 'ISSUED' %}<a class="btn btn-sm btn-outline-primary" target="_blank" href="{% url 'portal:licence_certificate' l.pk %}">Print</a>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="8" class="text-muted">No licences.</td></tr>{% endfor %}</table></div></div>
+<h1>Licences</h1>
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100" data-search="Search licences"><thead><tr><th>Number</th><th>Type</th><th>Business</th><th>Premises</th><th>Status</th><th class="text-end">Fee (USD)</th><th>Expires</th></tr></thead>
+{% for l in licences %}{% if l.status == 'ISSUED' %}{% url 'portal:licence_certificate' l.pk as lurl %}{% endif %}<tr data-more{% if lurl %} data-href="{{ lurl }}" data-target="_blank"{% endif %}><th class="field-first">{% if lurl %}<a href="{{ lurl }}" target="_blank">{{ l.number }}</a>{% row_menu l %}<a href="{{ lurl }}" target="_blank" class="ctx-open">View / print</a>{% endrow_menu %}{% else %}{{ l.number }}{% endif %}</th><td>{{ l.get_licence_type_display }}</td><td>{{ l.business_name }}</td><td>{{ l.property|default:l.premises }}</td><td>{{ l.get_status_display }}</td><td class="text-end">{{ l.fee|floatformat:2 }}</td><td>{{ l.expiry_date|date:"d M Y"|default:"" }}</td></tr>
+{% empty %}<tr><td colspan="7" class="quiet">No licences.</td></tr>{% endfor %}</table></div>
+<p class="paginator">{{ licences|length }} licence{{ licences|length|pluralize }}</p></div>
 {% endblock %}

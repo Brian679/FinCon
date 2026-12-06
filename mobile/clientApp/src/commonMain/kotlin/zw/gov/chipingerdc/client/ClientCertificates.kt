@@ -55,7 +55,7 @@ fun CertificatesScreen(ctx: CCtx) {
     AppScreen("Letters & certificates", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            item { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) }
+            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) } }
             if (list.isEmpty()) item { Empty("No letters or certificates.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 val actions = buildList {

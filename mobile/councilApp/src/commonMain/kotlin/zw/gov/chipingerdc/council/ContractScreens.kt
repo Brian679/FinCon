@@ -63,7 +63,7 @@ fun ContractsScreen(ctx: Ctx) {
     }
     AppScreen("Contracted Personnel", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            if (data?.ctStr("can_issue") != "false") PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) })
+            if (data?.ctStr("can_issue") != "false") zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) }) }
             error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
             var q by remember { mutableStateOf("") }
             Field("Search", q, { q = it })

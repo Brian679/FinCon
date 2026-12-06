@@ -1,6 +1,7 @@
-{% extends "base.html" %}{% load more deletion %}
+{% extends "base.html" %}{% load more deletion admin_ui %}
 {% block content %}
-<h1>{{ memo.reference }} – {{ memo.subject }} &nbsp;<span class="badge text-bg-{% if memo.status == 'CLOSED' %}success{% else %}warning{% endif %}">{{ memo.get_status_display }}</span> <span class="float-end">{% more_menu memo print=True share=request.path next="/staff/memos/" label="Options" %}{% endmore_menu %}</span></h1>
+<h1>{{ memo.reference }} – {{ memo.subject }} &nbsp;<span class="badge text-bg-{% if memo.status == 'CLOSED' %}success{% else %}warning{% endif %}">{{ memo.get_status_display }}</span></h1>
+{% object_tools memo print=True share=request.path %}{% if memo.task %}<a href="{% url 'workflow:task' memo.task.pk %}">Task {{ memo.task.reference }}</a>{% endif %}{% endobject_tools %}
 <div class="row g-4"><div class="col-xl-7">
 <fieldset class="module aligned"><h2>{{ memo.get_kind_display }}</h2>
 <div class="form-row"><div class="flex-container"><label>From:</label><div class="readonly">{{ memo.sender.get_full_name }} – {{ memo.sender.role_label }} ({{ memo.get_from_department_display }})</div></div></div>
@@ -10,17 +11,19 @@
 {% if memo.task %}<div class="form-row"><div class="flex-container"><label>Task:</label><div class="readonly"><a href="{% url 'workflow:task' memo.task.pk %}">{{ memo.task.reference }}</a> – {{ memo.task.assigned_to }} · {{ memo.task.get_status_display }} ({{ memo.task.progress }}%)</div></div></div>{% endif %}
 <div class="form-row"><div>{{ memo.body|linebreaksbr }}</div></div>
 </fieldset>
-<div class="module"><h2>Replies</h2><table class="w-100">{% for r in replies %}<tr><td><strong>{{ r.author.get_full_name }}</strong> <span class="quiet">({{ r.author.get_department_display }}) · {{ r.created_at }}</span> <span class="float-end">{% delete_button r %}</span><br>{{ r.body|linebreaksbr }}</td></tr>{% empty %}<tr><td class="quiet">No replies yet.</td></tr>{% endfor %}</table></div>
-</div><div class="col-xl-5">
+<div class="module"><h2>Replies</h2><table class="w-100">{% for r in replies %}<tr data-more><td><strong>{{ r.author.get_full_name }}</strong> <span class="quiet">({{ r.author.get_department_display }}) · {{ r.created_at }}</span><br>{{ r.body|linebreaksbr }}{% delete_button r %}</td></tr>{% empty %}<tr><td class="quiet">No replies yet.</td></tr>{% endfor %}</table></div>
+{% delete_link memo "/staff/memos/" as del %}{% if del %}<div class="submit-row no-print">{{ del }}</div>{% endif %}
+</div><div class="col-xl-5 no-print">
 {% if memo.status != "CLOSED" %}
-<div class="module"><h2>Reply</h2><form method="post" class="p-2">{% csrf_token %}<textarea class="form-control mb-2" name="body" rows="3"></textarea>
-<div class="submit-row m-0"><button class="btn btn-primary" name="action" value="reply">Send reply</button>{% if can_close %} <button class="btn btn-outline-primary" name="action" value="close">Reply &amp; close</button>{% endif %}</div></form></div>
+<div class="module"><h2>Reply</h2><form method="post">{% csrf_token %}
+<div class="form-row"><textarea name="body" rows="3" class="vLargeTextField" aria-label="Reply"></textarea></div>
+<div class="submit-row"><button class="default" name="action" value="reply">Send reply</button>{% if can_close %}<button name="action" value="close">Reply and close</button>{% endif %}</div></form></div>
 {% endif %}
 {% if officers %}
-<div class="module"><h2>Assign as a task to my officer</h2><form method="post" class="p-2">{% csrf_token %}
-<select name="assigned_to" class="form-select mb-2">{% for o in officers %}<option value="{{ o.pk }}">{{ o.get_full_name }} – {{ o.role_label }}</option>{% endfor %}</select>
-<input type="date" name="due_date" class="form-control mb-2">
-<div class="submit-row m-0"><button class="btn btn-primary" name="action" value="task">Create task</button></div></form></div>
+<div class="module"><h2>Assign as a task to my officer</h2><form method="post">{% csrf_token %}
+<div class="form-row"><label for="m-off">Officer:</label><select id="m-off" name="assigned_to">{% for o in officers %}<option value="{{ o.pk }}">{{ o.get_full_name }} – {{ o.role_label }}</option>{% endfor %}</select></div>
+<div class="form-row"><label for="m-due">Due date:</label><input id="m-due" type="date" name="due_date"></div>
+<div class="submit-row"><button class="default" name="action" value="task">Create task</button></div></form></div>
 {% endif %}
 </div></div>
 {% endblock %}

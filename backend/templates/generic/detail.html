@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load more %}
 {% block content %}
-<div class="page-head"><h1>{{ title }}{% if status_text %} &nbsp;<span class="badge text-bg-{{ status_badge }}">{{ status_text }}</span>{% endif %}</h1>
-{% more_menu object edit=edit_url print=True share=request.path next=list_url label="Options" %}{% block header_buttons %}{% endblock %}{% endmore_menu %}</div>
+<h1>{{ title }}{% if status_text %} &nbsp;<span class="badge text-bg-{{ status_badge }}">{{ status_text }}</span>{% endif %}</h1>
+{% object_tools object edit=edit_url print=True share=request.path %}{% block header_buttons %}{% endblock %}{% endobject_tools %}
 <div class="row g-4">
   <div class="col-xl-7">
     {% block tabs %}{% endblock %}
@@ -13,6 +13,7 @@
     </fieldset>{% endif %}
     {% block detail_body %}{% endblock %}
     {% block below_details %}{% endblock %}
+    {% if not edit_url %}{% delete_link object list_url as del %}{% if del %}<div class="submit-row no-print">{{ del }}</div>{% endif %}{% endif %}
   </div>
   <div class="col-xl-5 no-print">
     {% block actions %}{% endblock %}

@@ -1,26 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="h3 mb-1">{% include "includes/bin_icon.svg" %} Bin</h1>
-
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-5"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search record, reason or officer…"></div>
-  <div class="col-md-4"><select class="form-select" name="model"><option value="">Any type of record</option>{% for m, k in kinds %}<option value="{{ m }}" {% if request.GET.model == m %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></div>
-  <div class="col-md-2"><button class="btn btn-primary w-100">Filter</button></div>
-</form>
-<div class="card shadow-sm"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
-<thead class="table-light"><tr><th>Deleted</th><th>By</th><th>Type</th><th>Record</th><th>Reason</th><th></th></tr></thead>
-{% for e in page %}<tr>
+<h1>{% include "includes/bin_icon.svg" %} Bin</h1>
+<div class="module filtered" id="changelist"><div class="changelist-form-container">
+<div id="toolbar"><form id="changelist-search" method="get" role="search"><div>
+<label for="searchbar"><img src="/static/admin/img/search.svg" alt="Search"></label>
+<input type="text" size="40" name="q" value="{{ request.GET.q }}" id="searchbar" placeholder="Record, reason or officer">
+{% if request.GET.model %}<input type="hidden" name="model" value="{{ request.GET.model }}">{% endif %}
+<input type="submit" value="Search">{% if request.GET.q %} <span class="small quiet">{{ page.paginator.count }} result{{ page.paginator.count|pluralize }} (<a href="?{% if request.GET.model %}model={{ request.GET.model }}{% endif %}">clear search</a>)</span>{% endif %}
+</div></form></div>
+<div class="results"><table id="result_list" class="w-100">
+<thead><tr><th>Record</th><th>Type</th><th>Deleted</th><th>By</th><th>Reason</th></tr></thead>
+{% for e in page %}<tr data-more>
+<th class="field-first">{{ e.object_repr|truncatechars:70 }}{% if not e.restore_why %}<div class="row-menu" hidden><form method="post" onsubmit="return confirm('Restore {{ e.object_repr|escapejs }}?');">{% csrf_token %}<input type="hidden" name="label" value="{{ e.model }}"><input type="hidden" name="pk" value="{{ e.object_id }}"><button class="ctx-open">Restore</button></form></div>{% endif %}</th>
+<td class="small">{{ e.kind }}</td>
 <td class="text-nowrap small">{{ e.timestamp|date:"d M Y H:i" }}</td>
 <td>{{ e.user.get_full_name|default:e.username|default:"system" }}</td>
-<td class="small">{{ e.kind }}</td>
-<td>{{ e.object_repr|truncatechars:70 }}</td>
-<td class="small">{{ e.reason|default:"—" }}</td>
-<td class="text-end">{% if not e.restore_why %}
-  <form method="post" class="d-inline" onsubmit="return confirm('Restore {{ e.object_repr|escapejs }}?');">{% csrf_token %}
-    <input type="hidden" name="label" value="{{ e.model }}"><input type="hidden" name="pk" value="{{ e.object_id }}">
-    <button class="btn btn-sm btn-outline-success">Restore</button></form>
-{% else %}<span class="small text-muted" title="{{ e.restore_why }}">—</span>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="6" class="text-muted p-3">The bin is empty.</td></tr>{% endfor %}
-</table></div></div>
-{% if page.paginator.num_pages > 1 %}<nav class="mt-3"><ul class="pagination">{% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}&q={{ request.GET.q }}&model={{ request.GET.model }}">Previous</a></li>{% endif %}<li class="page-item disabled"><span class="page-link">Page {{ page.number }} of {{ page.paginator.num_pages }}</span></li>{% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}&q={{ request.GET.q }}&model={{ request.GET.model }}">Next</a></li>{% endif %}</ul></nav>{% endif %}
+<td class="small">{{ e.reason|default:"—" }}{% if e.restore_why %}<div class="quiet">Cannot be restored: {{ e.restore_why }}</div>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="quiet">The bin is empty.</td></tr>{% endfor %}
+</table></div>
+<p class="paginator">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&q={{ request.GET.q }}&model={{ request.GET.model }}">&lsaquo; previous</a> {% endif %}{% if page.paginator.num_pages > 1 %}<span class="this-page">{{ page.number }}</span> of {{ page.paginator.num_pages }} {% endif %}{% if page.has_next %}<a href="?page={{ page.next_page_number }}&q={{ request.GET.q }}&model={{ request.GET.model }}">next &rsaquo;</a> {% endif %}· {{ page.paginator.count }} deleted record{{ page.paginator.count|pluralize }}</p>
+</div>
+<nav id="changelist-filter"><h2>Filter</h2><details open><summary>By type</summary><ul>
+<li{% if not request.GET.model %} class="selected"{% endif %}><a href="?q={{ request.GET.q }}">All</a></li>
+{% for m, k in kinds %}<li{% if request.GET.model == m %} class="selected"{% endif %}><a href="?model={{ m }}&q={{ request.GET.q }}">{{ k }}</a></li>{% endfor %}
+</ul></details></nav>
+</div>
 {% endblock %}

@@ -1,17 +1,15 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h1 class="h3 mb-0">My bills</h1>
-{% if all_ids %}<a class="btn btn-primary" href="{% url 'portal:pay_bills' %}?ids={{ all_ids }}">Pay all · USD {{ total|floatformat:2|intcomma }}</a>{% endif %}</div>
-{% if not places and not others %}<div class="card shadow-sm"><div class="card-body"><h2 class="h6">Link a property</h2>{% include "portal/_link_form.html" %}</div></div>{% endif %}
-{% for p in places %}<div class="card shadow-sm mb-3"><div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-<div><a class="fw-semibold" href="{% url 'portal:property' p.property.pk %}">{{ p.property }}</a>{% if p.property.business_name %} · {{ p.property.business_name }}{% endif %}<div class="small text-muted">{{ p.role }} · {{ p.account.account_number }}</div></div>
-<div class="text-end"><div class="fw-semibold">USD {{ p.outstanding|floatformat:2|intcomma }}</div>{% if p.open_ids %}<a class="btn btn-sm btn-primary mt-1" href="{% url 'portal:pay_bills' %}?ids={{ p.open_ids }}">Pay</a>{% endif %}</div></div>
-{% if p.open_bills %}<table class="table table-sm mb-0"><thead><tr><th>Bill</th><th>Description</th><th>Due</th><th class="text-end">Outstanding (USD)</th></tr></thead>
+<h1>My bills</h1>
+<ul class="object-tools no-print">{% if places %}<li><a class="addlink" href="{% url 'portal:link_code' %}">Link a property</a></li>{% endif %}{% if all_ids %}<li><a href="{% url 'portal:pay_bills' %}?ids={{ all_ids }}">Pay all · USD {{ total|floatformat:2|intcomma }}</a></li>{% endif %}</ul>
+{% if not places and not others %}<div class="module"><h2>Link a property</h2>{% include "portal/_link_form.html" %}</div>{% endif %}
+{% for p in places %}<div class="module"><h2>{{ p.property }}{% if p.property.business_name %} · {{ p.property.business_name }}{% endif %} – USD {{ p.outstanding|floatformat:2|intcomma }}</h2>
+<p class="module-note"><a href="{% url 'portal:property' p.property.pk %}">{{ p.role }} · account {{ p.account.account_number }}</a>{% if p.open_ids %} · <a href="{% url 'portal:pay_bills' %}?ids={{ p.open_ids }}"><strong>Pay now</strong></a>{% endif %}</p>
+{% if p.open_bills %}<table class="w-100"><thead><tr><th>Bill</th><th>Description</th><th>Due</th><th class="text-end">Outstanding (USD)</th></tr></thead>
 {% for b in p.open_bills %}<tr><td>{{ b.number }}</td><td>{{ b.description|default:b.revenue_head.name }}</td><td>{{ b.due_date|date:"d M Y" }}</td><td class="text-end">{{ b.outstanding|floatformat:2|intcomma }}</td></tr>{% endfor %}</table>
-{% else %}<div class="card-body small text-muted py-2">No outstanding bills.</div>{% endif %}</div>{% endfor %}
-{% if others %}<div class="card shadow-sm mb-3"><div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold">Other bills</span>
-<a class="btn btn-sm btn-primary" href="{% url 'portal:pay_bills' %}?ids={{ other_ids }}">Pay</a></div>
-<table class="table table-sm mb-0"><thead><tr><th>Bill</th><th>Description</th><th>Due</th><th class="text-end">Outstanding (USD)</th></tr></thead>
+{% else %}<p class="module-note quiet">No outstanding bills.</p>{% endif %}</div>{% endfor %}
+{% if others %}<div class="module"><h2>Other bills</h2>
+<p class="module-note"><a href="{% url 'portal:pay_bills' %}?ids={{ other_ids }}"><strong>Pay now</strong></a></p>
+<table class="w-100"><thead><tr><th>Bill</th><th>Description</th><th>Due</th><th class="text-end">Outstanding (USD)</th></tr></thead>
 {% for b in others %}<tr><td>{{ b.number }}</td><td>{{ b.description|default:b.revenue_head.name }}</td><td>{{ b.due_date|date:"d M Y" }}</td><td class="text-end">{{ b.outstanding|floatformat:2|intcomma }}</td></tr>{% endfor %}</table></div>{% endif %}
-{% if places %}<div class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'portal:link_code' %}">Link a property</a></div>{% endif %}
 {% endblock %}

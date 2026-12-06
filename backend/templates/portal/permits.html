@@ -1,10 +1,11 @@
 {% extends "base.html" %}{% load more deletion %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3 flex-wrap gap-2"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:permit_apply' %}">Apply for a permit</a></div>
-<div class="list-group shadow-sm">
-{% for p in items %}<div class="list-group-item" data-more><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ p.get_permit_type_display }} – {{ p.reference }}</strong><span class="badge {% if p.status == 'ACTIVE' %}text-bg-success{% elif p.status == 'REJECTED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ p.get_status_display }}</span></div>
+<h1>{{ title }}</h1>
+<ul class="object-tools"><li><a href="{% url 'portal:permit_apply' %}" class="addlink">Apply for a permit</a></li></ul>
+<div class="list-group">
+{% for p in items %}<div class="list-group-item" data-more{% if p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %} data-href="{% url 'portal:permit_print' p.pk %}" data-target="_blank"{% endif %}><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ p.get_permit_type_display }} – {{ p.reference }}</strong><span class="badge {% if p.status == 'ACTIVE' %}text-bg-success{% elif p.status == 'REJECTED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ p.get_status_display }}</span></div>
 <div class="small text-muted">Site: {{ p.location }}{% if p.ward %}, ward {{ p.ward }}{% endif %} · allowed {{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }} · fee USD {{ p.fee|floatformat:2 }}{% if p.collection_date %} · collection {{ p.collection_date|date:"d M Y" }}{% endif %}{% if p.status == 'ACTIVE' %} · valid until {{ p.valid_to|date:"d M Y" }} · left {{ p.quantity_left|floatformat:"-2" }}{% endif %}</div>
-<details class="small mt-1"><summary>Permit details</summary><table class="table table-sm mb-0 mt-1">
+<details class="small mt-1"><summary>Permit details</summary><table class="w-100 mt-1">
 <tr><th>Resource</th><td>{{ p.get_permit_type_display }}</td></tr>
 <tr><th>Quantity</th><td>{{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }}{% if p.status == 'ACTIVE' %} ({{ p.quantity_left|floatformat:"-2" }} left){% endif %}</td></tr>
 <tr><th>Collection site</th><td>{{ p.location }}{% if p.gps %} ({{ p.gps }}){% endif %}{% if p.ward %}, ward {{ p.ward }}{% endif %}</td></tr>
@@ -20,8 +21,8 @@
 {% with v=p.extractions.alive %}{% if v %}<tr><th>Collections</th><td>{% for x in v %}{{ x.date|date:"d M Y" }} · {{ x.vehicle_reg|default:"—" }}{% if x.quantity %} · {{ x.quantity|floatformat:"-2" }} {{ p.get_unit_display }}{% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}{% endwith %}
 </table></details>
 {% if p.decision_note %}<div class="small">Note: {{ p.decision_note }}</div>{% endif %}
-{% if p.status == 'APPROVED' and p.bill and p.bill.outstanding > 0 %}<div class="small">Outstanding USD {{ p.bill.outstanding|floatformat:2 }}</div>
+{% if p.status == 'APPROVED' and p.bill and p.bill.outstanding > 0 %}<div class="small">Outstanding USD {{ p.bill.outstanding|floatformat:2 }} · <a href="{% url 'portal:pay_bills' %}?ids={{ p.bill_id }}">Pay now</a></div>
 {% endif %}
-<div class="text-end">{% more_menu p %}{% if p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %}<a class="dropdown-item" href="{% url 'portal:permit_print' p.pk %}" target="_blank">View / print permit</a>{% endif %}{% if p.status == 'APPROVED' and p.bill and p.bill.outstanding > 0 %}<a class="dropdown-item" href="{% url 'portal:pay_bills' %}?ids={{ p.bill_id }}">Pay the fee</a>{% endif %}{% endmore_menu %}</div></div>
+{% row_menu p %}{% if p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %}<a href="{% url 'portal:permit_print' p.pk %}" target="_blank" class="ctx-open">View / print permit</a>{% endif %}{% if p.status == 'APPROVED' and p.bill and p.bill.outstanding > 0 %}<a href="{% url 'portal:pay_bills' %}?ids={{ p.bill_id }}">Pay the fee</a>{% endif %}{% endrow_menu %}</div>
 {% empty %}<div class="list-group-item text-muted">No permits.</div>{% endfor %}</div>
 {% endblock %}

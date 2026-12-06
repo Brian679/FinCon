@@ -86,7 +86,7 @@ fun MyProfileScreen(ctx: Ctx) {
                 KeyValue("Department", me.departmentLabel)
                 KeyValue("Phone", me.phone.ifBlank { "—" })
                 KeyValue("E-mail", me.email.ifBlank { "—" })
-                SecondaryButton("Change password", { ctx.go(Screen.ChangePassword) })
+                zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Change password", { ctx.go(Screen.ChangePassword) }) }
             }
             SectionCard("My leave $year") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -99,7 +99,7 @@ fun MyProfileScreen(ctx: Ctx) {
                         (if (it.status == "PENDING" && it.stageLabel.isNotBlank()) "\nPending approval – ${it.stageLabel}" else ""), null, it.statusLabel,
                         it.status, it.localNote, actions = rowActions(ctx, Screen.LeaveDetail(it.id))) { ctx.go(Screen.LeaveDetail(it.id)) }
                 }
-                PrimaryButton("Apply for leave", onClick = { ctx.go(Screen.NewLeave) })
+                zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Apply for leave", onClick = { ctx.go(Screen.NewLeave) }) }
             }
             SectionCard("My salary") {
                 if (salary == null) Text("Salary record not yet available.", fontSize = 13.sp, color = CrdcColors.Muted)

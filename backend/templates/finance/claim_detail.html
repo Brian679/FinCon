@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="h4">{{ claim.reference }} – stand {{ claim.stand_number }} <span class="badge text-bg-secondary">{{ claim.get_status_display }}</span></h1>
+<h1>{{ claim.reference }} – stand {{ claim.stand_number }} <span class="badge text-bg-secondary">{{ claim.get_status_display }}</span></h1>
 <div class="row g-3"><div class="col-lg-6">
 <div class="card shadow-sm"><div class="card-body"><dl class="row mb-0">
 <dt class="col-sm-4 fw-normal text-muted">Client</dt><dd class="col-sm-8">{{ claim.user.get_full_name }} ({{ claim.user.username }})</dd>
@@ -16,7 +16,7 @@
 </div><div class="col-lg-6">
 {% if claim.status == 'PENDING' %}<div class="card shadow-sm border-warning"><div class="card-header">Verify & decide</div><div class="card-body">
 <p class="small text-muted">Check the client's documents (ID, agreement of sale / lease, shop licence) before approving.</p>
-<form method="post">{% csrf_token %}{% include "generic/_form_fields.html" %}<div class="mt-3"><button class="btn btn-success" name="decision" value="approve">Approve & link</button> <button class="btn btn-outline-danger" name="decision" value="reject">Reject</button></div></form></div></div>{% endif %}
+<form method="post">{% csrf_token %}{% include "generic/_form_fields.html" %}<div class="submit-row"><button class="default" name="decision" value="approve">Approve and link</button><button class="deletebutton" name="decision" value="reject">Reject</button></div></form></div></div>{% endif %}
 {% include "finance/_history.html" %}
 </div></div>
 {% endblock %}

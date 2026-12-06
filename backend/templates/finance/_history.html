@@ -1,3 +1,7 @@
-{% if approvals %}<div class="card shadow-sm mb-3"><div class="card-header">Approval history</div><ul class="list-group list-group-flush">{% for a in approvals %}<li class="list-group-item small"><strong>{{ a.stage }}</strong>: {{ a.decision_label }} by {{ a.user }} · <span class="text-muted">{{ a.timestamp }}</span>{% if a.comment %}<br><em>{{ a.comment }}</em>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
-{% if history %}<div class="card shadow-sm"><div class="card-header">Audit trail</div><ul class="list-group list-group-flush small">{% for h in history %}<li class="list-group-item"><span class="badge text-bg-light">{{ h.get_action_display }}</span> {% if h.user %}{{ h.user.get_full_name|default:h.username }}{% else %}{{ h.username|default:"System" }}{% endif %} · {{ h.timestamp }} · {{ h.channel }}{% if h.message %}<div class="text-muted">{{ h.message }}</div>{% endif %}{% if h.changes %}<details><summary>changes</summary><pre class="small mb-0">{% for k, v in h.changes.items %}{{ k }}: {{ v.0 }} → {{ v.1 }}
-{% endfor %}</pre></details>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if approvals %}<div class="module"><h2>Approval history</h2>
+<table class="w-100">{% for a in approvals %}<tr><td><strong>{{ a.stage }}</strong> – {{ a.decision_label }}<br><span class="quiet">{{ a.user }} · {{ a.timestamp }}</span>{% if a.comment %}<br><em>{{ a.comment }}</em>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if history %}<div class="module"><h2>History</h2>
+<table class="w-100">{% for h in history %}<tr><td><strong>{{ h.get_action_display }}</strong> · {% if h.user %}{{ h.user.get_full_name|default:h.username }}{% else %}{{ h.username|default:"System" }}{% endif %} · <span class="quiet">{{ h.timestamp }} · {{ h.channel }}</span>
+{% if h.message %}<br>{{ h.message }}{% endif %}
+{% if h.changes %}<details><summary class="quiet">changed fields</summary><pre class="small mb-0">{% for k, v in h.changes.items %}{{ k }}: {{ v.0 }} → {{ v.1 }}
+{% endfor %}</pre></details>{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}

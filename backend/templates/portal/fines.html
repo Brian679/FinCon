@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3 flex-wrap gap-2"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url 'portal:fine_find' %}">Find a fine</a></div>
+<h1>{{ title }}</h1>
+<ul class="object-tools no-print"><li><a href="{% url 'portal:fine_find' %}">Find a fine</a></li></ul>
 <div class="list-group shadow-sm">
 {% for f in items %}<div class="list-group-item"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>{{ f.reference }} – {{ f.offence }}</strong><span class="badge {% if f.status == 'ISSUED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ f.get_status_display }}</span></div>
 <div class="small text-muted">{{ f.location }} · {{ f.date|date:"d M Y" }} · USD {{ f.amount|floatformat:2 }}</div>

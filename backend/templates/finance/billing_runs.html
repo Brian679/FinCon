@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="h3 mb-3">Billing runs</h1>
-<div class="row g-3">
-<div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-header">Monthly property rates</div><div class="card-body"><form method="post">{% csrf_token %}{% with form=rates_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-primary mt-3" name="run" value="rates">Raise rates bills</button></form></div></div></div>
-<div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-header">Monthly lease rent</div><div class="card-body"><form method="post">{% csrf_token %}{% with form=lease_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-primary mt-3" name="run" value="leases">Raise rent bills</button></form></div></div></div>
-<div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-header">Annual levies (development levy, unit tax …)</div><div class="card-body"><form method="post">{% csrf_token %}{% with form=levy_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-primary mt-3" name="run" value="levy">Raise levy bills</button></form></div></div></div>
-<div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-header">Late payment penalties</div><div class="card-body"><form method="post">{% csrf_token %}{% with form=penalty_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-warning mt-3" name="run" value="penalty">Charge penalties</button></form></div></div></div>
+<h1>Billing runs</h1>
+<div class="row g-4">
+{% for title, form, run, label in runs %}<div class="col-xl-6"><div class="module"><h2>{{ title }}</h2><form method="post">{% csrf_token %}{% include "generic/_form_fields.html" %}
+<div class="submit-row"><button class="default" name="run" value="{{ run }}">{{ label }}</button></div></form></div></div>{% endfor %}
 </div>
 {% endblock %}

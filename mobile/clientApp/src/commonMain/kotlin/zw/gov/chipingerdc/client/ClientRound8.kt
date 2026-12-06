@@ -105,7 +105,7 @@ fun ClientHome(ctx: CCtx) {
                         color = if (show && total > 0) CrdcColors.Danger else CrdcColors.Green)
                     EyeToggle(show) { show = !show }
                 }
-                PrimaryButton("My bills", onClick = { ctx.go(CScreen.Accounts) })
+                zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("My bills", onClick = { ctx.go(CScreen.Accounts) }) }
             }
             if (holdings.isEmpty()) SectionCard("Link a property") { LinkPropertyForm(ctx) }
             val waiting = stands.firstOrNull { it.status in listOf("FEE_DUE", "RECEIVED", "SHORTLISTED", "APPROVED") }
@@ -157,7 +157,7 @@ fun AccountsScreen(ctx: CCtx) {
                     PrimaryButton("Pay USD ${money(p.total.toString())}", onClick = { ctx.go(CScreen.PayBills(p.bills.map { it.id })) })
                 }
             }
-            if (props.isNotEmpty() || rented.isNotEmpty() || leases.isNotEmpty()) item { SecondaryButton("Link a property", { ctx.go(CScreen.LinkProperty) }) }
+            if (props.isNotEmpty() || rented.isNotEmpty() || leases.isNotEmpty()) item { zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Link a property", { ctx.go(CScreen.LinkProperty) }) } }
         }
     }
 }
@@ -236,7 +236,7 @@ fun ProfileScreen(ctx: CCtx) {
                     busy = false
                 }
             })
-            SecondaryButton("Change password", { ctx.go(CScreen.ChangePassword) })
+            zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Change password", { ctx.go(CScreen.ChangePassword) }) }
         }
     }
 }
@@ -247,7 +247,7 @@ fun FeedbackScreen(ctx: CCtx) {
     val list by ctx.sdk.observe(Entities.COMPLAINTS, Complaint.serializer()).collectAsState(initial = emptyList())
     AppScreen("Feedback", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
-            item { PrimaryButton("Send feedback", onClick = { ctx.go(CScreen.NewFeedback) }) }
+            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Send feedback", onClick = { ctx.go(CScreen.NewFeedback) }) } }
             if (list.isEmpty()) item { Empty("No feedback.") }
             items(list.sortedByDescending { it.createdAt }, key = { it.id }) { c ->
                 RowCard(c.subject, "${c.reference} · ${prettyDate(c.createdAt)}" + if (c.resolution.isNotBlank()) "\nResponse: ${c.resolution}" else "",
@@ -419,7 +419,7 @@ fun PlansScreen(ctx: CCtx) {
     AppScreen("Building plans", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            item { PrimaryButton("Submit a building plan", onClick = { ctx.go(CScreen.NewPlan) }) }
+            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Submit a building plan", onClick = { ctx.go(CScreen.NewPlan) }) } }
             msg?.let { m -> item { InfoBox(m.first, if (m.second) CrdcColors.Success else CrdcColors.Danger) } }
             if (list.isEmpty()) item { Empty("No building plans.") }
             items(list.matching(listQuery), key = { it.id }) { p ->

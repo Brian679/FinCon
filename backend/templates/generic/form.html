@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load more %}
 {% block content %}
 <h1>{{ title }}</h1>
 <div id="content-main">
@@ -10,7 +10,7 @@
   {% block form_extra %}{% endblock %}
   <div class="submit-row">
     <input type="submit" value="{{ submit_label|default:"Save" }}" class="default">
-    <a href="javascript:history.back()" class="closelink">Cancel</a>
+    {% if object.pk %}{% delete_link object delete_next %}{% endif %}
   </div>
 </form>
 </div>

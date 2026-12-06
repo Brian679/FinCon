@@ -213,7 +213,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
                     }
                 }
             if (canRoute) {
-                PrimaryButton("Give task", onClick = { ctx.go(Screen.LetterAction(c.id, "task")) })
+                zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Give task", onClick = { ctx.go(Screen.LetterAction(c.id, "task")) }) }
             }
         }
     }

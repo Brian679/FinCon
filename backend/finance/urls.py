@@ -16,6 +16,7 @@ urlpatterns = [
     path("accounts/<uuid:pk>/edit/", v.AccountUpdate.as_view(), name="account_edit"),
     path("accounts/<uuid:pk>/property/", v.property_add, name="property_add"),
     path("stands/<uuid:pk>/business-type/", v.property_type, name="property_type"),
+    path("accounts/<uuid:pk>/business-types/", v.account_business_types, name="account_business_types"),
     path("accounts/<uuid:pk>/bill/", v.bill_add, name="bill_add"),
     path("accounts/<uuid:pk>/statement.csv", v.account_statement_csv, name="account_statement_csv"),
     path("bills/", v.BillList.as_view(), name="bills"),

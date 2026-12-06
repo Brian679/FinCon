@@ -432,7 +432,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                     }
                 }
             }
-            if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o)) SecondaryButton("Edit", { ctx.go(Screen.RegisterForm(key, id)) })
+            if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o)) zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Edit", { ctx.go(Screen.RegisterForm(key, id)) }) }
         }
     }
 }
@@ -631,7 +631,7 @@ fun CampfireSummary(ctx: Ctx) {
     }
 }
 
-/** The ⋮ menu on a record's own screen: Share, and Delete for any record the council's rules let this officer delete (``can_delete``). */
+/** The object-tools pills on a record's own screen: Share, and Delete for any record the council's rules let this officer delete (``can_delete``). */
 @Composable
 fun DeleteRow(ctx: Ctx, entity: String, id: String) {
     val raw by ctx.sdk.observeOne(entity, id, JsonObject.serializer()).collectAsState(initial = null)

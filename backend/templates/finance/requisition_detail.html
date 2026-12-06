@@ -1,27 +1,26 @@
 {% extends "generic/detail.html" %}
-{% block header_buttons %}{% if can_submit %}<li><a class="changelink" href="{% url "finance:requisition_edit" object.pk %}">Edit draft</a></li>{% endif %}{% endblock %}
-{% block tabs %}<ul class="nav nav-tabs mb-3">{% for key, label in tabs %}<li class="nav-item"><a class="nav-link{% if key == tab %} active{% endif %}" href="?tab={{ key }}">{{ label }}</a></li>{% endfor %}</ul>{% endblock %}
+{% block header_buttons %}{% if can_submit %}<a class="changelink" href="{% url "finance:requisition_edit" object.pk %}">Edit</a>{% endif %}{% endblock %}
 {% block below_details %}
-{% if tab == "track" %}<div class="module" id="track"><h2>Track requisition</h2>
-<p class="fw-bold mb-2 p-2">Now: {{ where }}</p>
-<table class="w-100 route"><thead><tr><th>Stage</th><th>Officer</th><th>Status</th><th>Date</th><th>Note</th></tr></thead>
-{% for s in route %}<tr class="route-{{ s.state }}"><td>{{ s.label }}</td><td>{{ s.who|default:"" }}</td>
-<td>{% if s.state == "done" %}<span class="badge text-bg-success">Done</span>{% elif s.state == "current" %}<span class="badge text-bg-warning">With them now</span>{% elif s.state == "rejected" %}<span class="badge text-bg-danger">Rejected</span>{% else %}<span class="quiet">Waiting</span>{% endif %}</td>
-<td class="small">{{ s.when|default:"" }}</td><td class="small">{{ s.note|default:"" }}</td></tr>{% endfor %}</table></div>{% endif %}
-{% if tab == "details" %}
-<div class="card shadow-sm mt-3"><div class="card-header">Items</div><table class="table table-sm mb-0"><thead><tr><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit cost</th><th class="text-end">Total</th></tr></thead>
+<div class="module"><h2>Items</h2><table class="w-100"><thead><tr><th>Description</th><th class="text-end">Qty</th><th class="text-end">Unit cost</th><th class="text-end">Total</th></tr></thead>
 {% for i in object.items.all %}<tr><td>{{ i.description }}</td><td class="text-end">{{ i.quantity }}</td><td class="text-end">{{ i.unit_cost }}</td><td class="text-end">{{ i.total }}</td></tr>{% endfor %}
 <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end">{{ object.total }}</td></tr></table></div>
-{% endif %}
-{% if po %}<div class="alert alert-success mt-3">Purchase order <a href="{% url 'finance:order' po.pk %}">{{ po.number }}</a> issued to {{ po.supplier.name }}.</div>{% endif %}
+<div class="module" id="track"><h2>Progress</h2>
+<p class="module-note"><strong>Now: {{ where }}</strong></p>
+<table class="w-100 route"><thead><tr><th>Stage</th><th>Officer</th><th>Status</th><th>Date</th><th>Note</th></tr></thead>
+{% for s in route %}<tr class="route-{{ s.state }}"><td>{{ s.label }}</td><td>{{ s.who|default:"" }}</td>
+<td>{% if s.state == "done" %}<img src="/static/admin/img/icon-yes.svg" alt=""> Done{% elif s.state == "current" %}<img src="/static/admin/img/icon-clock.svg" alt=""> With them now{% elif s.state == "rejected" %}<img src="/static/admin/img/icon-no.svg" alt=""> Rejected{% else %}<span class="quiet">Waiting</span>{% endif %}</td>
+<td class="small">{{ s.when|default:"" }}</td><td class="small">{{ s.note|default:"" }}</td></tr>{% endfor %}</table></div>
 {% endblock %}
 {% block actions %}
-
-{% if can_submit %}<form method="post" action="{% url 'finance:requisition_action' object.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-primary" name="action" value="submit">Submit for approval</button></form>{% endif %}
+{% if po %}<ul class="messagelist"><li class="success">Purchase order <a href="{% url 'finance:order' po.pk %}">{{ po.number }}</a> issued to {{ po.supplier.name }}.</li></ul>{% endif %}
+{% if can_submit %}<div class="module"><h2>Draft</h2><form method="post" action="{% url 'finance:requisition_action' object.pk %}">{% csrf_token %}<div class="submit-row"><button class="default" name="action" value="submit">Submit for approval</button></div></form></div>{% endif %}
 {% if next_action %}
-<div class="card shadow-sm mb-3 border-warning"><div class="card-header">Your decision: {{ next_action }}</div><div class="card-body"><form method="post" action="{% url 'finance:requisition_action' object.pk %}">{% csrf_token %}<textarea class="form-control mb-2" name="comment" placeholder="Comment (required when rejecting)"></textarea><button class="btn btn-success" name="action" value="approve">Approve</button> <button class="btn btn-outline-danger" name="action" value="reject">Reject</button></form></div></div>
+<div class="module"><h2>Your decision – {{ next_action }}</h2><form method="post" action="{% url 'finance:requisition_action' object.pk %}">{% csrf_token %}
+<div class="form-row"><label for="rq-comment">Comment:</label><textarea id="rq-comment" class="vLargeTextField" name="comment" rows="3"></textarea><div class="help">Required when rejecting.</div></div>
+<div class="submit-row"><button class="default" name="action" value="approve">Approve</button><button class="deletebutton" name="action" value="reject">Reject</button></div></form></div>
 {% endif %}
 {% if can_order %}
-<div class="card shadow-sm mb-3"><div class="card-header">Issue purchase order</div><div class="card-body"><form method="post" action="{% url 'finance:requisition_action' object.pk %}">{% csrf_token %}{% with form=po_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-primary mt-2" name="action" value="order">Issue PO</button></form></div></div>
+<div class="module"><h2>Issue purchase order</h2><form method="post" action="{% url 'finance:requisition_action' object.pk %}">{% csrf_token %}{% with form=po_form %}{% include "generic/_form_fields.html" %}{% endwith %}
+<div class="submit-row"><button class="default" name="action" value="order">Issue purchase order</button></div></form></div>
 {% endif %}
 {% endblock %}

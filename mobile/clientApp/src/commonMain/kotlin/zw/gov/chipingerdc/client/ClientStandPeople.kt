@@ -40,7 +40,7 @@ fun StandPeopleScreen(ctx: CCtx, propertyId: String, title: String) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             item { zw.gov.chipingerdc.shared.ui.Caption(title) }
-            item { PrimaryButton("Add a person", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) }
+            item { zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Add a person", onClick = { ctx.go(CScreen.StandPerson(propertyId, null)) }) } }
             if (list.isEmpty()) item { Empty("None.") }
             items(list.matching(listQuery), key = { it.id }) { b ->
                 RowCard(b.fullName, listOf(b.relationshipLabel, b.nationalId, b.phone, b.dateOfBirth?.let { "born ${prettyDate(it)}" } ?: "")

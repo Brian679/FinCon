@@ -1,8 +1,14 @@
 {% extends "base.html" %}{% load deletion %}
 {% block content %}
-<div class="d-flex justify-content-between mb-3"><h1 class="h3">Notifications</h1><form method="post">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Mark all as read</button></form></div>
-<div class="list-group shadow-sm">
-{% for n in page %}<div class="list-group-item d-flex justify-content-between align-items-start gap-2" data-more><a class="text-decoration-none text-reset {% if not n.is_read %}fw-semibold{% endif %}" href="{% url 'core:notification_open' n.pk %}">{{ n.title }}<div class="small text-muted fw-normal">{{ n.body }} · {{ n.created_at }}</div></a>{% delete_button n "" "Remove" %}</div>
-{% empty %}<div class="list-group-item text-muted">No notifications.</div>{% endfor %}
-</div>
+<h1>Notifications</h1>
+<ul class="object-tools no-print"><li><form method="post">{% csrf_token %}<button>Mark all as read</button></form></li></ul>
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<thead><tr><th>Notification</th><th>Received</th></tr></thead>
+{% for n in page %}{% url 'core:notification_open' n.pk as nurl %}<tr data-more data-href="{{ nurl }}"{% if not n.is_read %} class="unread"{% endif %}>
+<th class="field-first"><a href="{{ nurl }}">{% if not n.is_read %}<strong>{{ n.title }}</strong>{% else %}{{ n.title }}{% endif %}</a><div class="quiet">{{ n.body }}</div>
+<div class="row-menu" hidden><a href="{{ nurl }}" class="ctx-open">Open</a></div>{% delete_button n "" "Remove" %}</th>
+<td class="text-nowrap">{{ n.created_at|date:"d M Y H:i" }}</td></tr>
+{% empty %}<tr><td colspan="2" class="quiet">No notifications.</td></tr>{% endfor %}
+</table></div>
+<p class="paginator">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">&lsaquo; previous</a> {% endif %}{% if page.paginator.num_pages > 1 %}<span class="this-page">{{ page.number }}</span> of {{ page.paginator.num_pages }} {% endif %}{% if page.has_next %}<a href="?page={{ page.next_page_number }}">next &rsaquo;</a> {% endif %}· {{ page.paginator.count }} notification{{ page.paginator.count|pluralize }}</p></div>
 {% endblock %}

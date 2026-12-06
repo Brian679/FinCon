@@ -238,6 +238,11 @@ def contract_detail(request, pk):
         except (VE, PermissionDenied) as e:
             messages.error(request, " ".join(getattr(e, "messages", [str(e)])))
         return redirect("accounts:contract", pk=c.pk)
+    if request.GET.get("return"):
+        r = get_object_or_404(c.reports.filter(status="SUBMITTED"), pk=request.GET["return"])
+        if not ct.can_review(request.user, c):
+            raise PermissionDenied
+        return render(request, "accounts/report_return.html", {"title": "Return work report", "c": c, "r": r})
     shown = request.session.pop("contract_code", None)
     code = shown["code"] if shown and shown.get("id") == c.pk else None
     can_assign = manage and c.is_current and request.user.has_cap("tasks.assign_any", "tasks.assign_department")

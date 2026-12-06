@@ -1,30 +1,31 @@
-{% extends "base.html" %}{% load humanize %}
+{% extends "base.html" %}{% load humanize more admin_ui %}
 {% block content %}
 {% with prop=p.property %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-<div><h1 class="h3 mb-0">{{ prop }}</h1><div class="text-muted">{% if prop.business_name %}{{ prop.business_name }} · {% endif %}{{ p.role }}</div></div>
-<div class="text-end"><div class="small text-muted">Outstanding</div><div class="fs-4 fw-semibold {% if p.outstanding > 0 %}text-danger{% endif %}">USD {{ p.outstanding|floatformat:2|intcomma }}</div>
-{% if p.open_ids %}<a class="btn btn-primary btn-sm" href="{% url 'portal:pay_bills' %}?ids={{ p.open_ids }}">Pay</a>{% endif %}</div></div>
-<div class="row g-3">
-<div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-header">Details</div><div class="card-body"><dl class="row small mb-0">
-<dt class="col-5">Account</dt><dd class="col-7">{{ p.account.account_number }}<br>{{ p.account.name }}</dd>
-<dt class="col-5">Stand / farm</dt><dd class="col-7">{{ prop.stand_number }}</dd>
-<dt class="col-5">Location</dt><dd class="col-7">{{ prop.area.name|default:prop.location }}</dd>
-{% if prop.ward %}<dt class="col-5">Ward</dt><dd class="col-7">{{ prop.ward }}</dd>{% endif %}
-<dt class="col-5">Land use</dt><dd class="col-7">{{ prop.get_land_use_display }}</dd>
-{% if prop.hectares %}<dt class="col-5">Size</dt><dd class="col-7">{{ prop.hectares|floatformat:"-2" }} ha</dd>{% elif prop.size_sqm %}<dt class="col-5">Size</dt><dd class="col-7">{{ prop.size_sqm|floatformat:"-2"|intcomma }} m²</dd>{% endif %}
-{% if prop.monthly_rates %}<dt class="col-5">Monthly rates</dt><dd class="col-7">USD {{ prop.monthly_rates|floatformat:2 }}</dd>{% endif %}
-</dl></div><div class="card-footer bg-white"><a class="btn btn-sm btn-outline-primary" href="{% url 'portal:stand_people' %}#p{{ prop.pk }}">People on this property</a></div></div></div>
-<div class="col-lg-8"><div class="card shadow-sm mb-3"><div class="card-header">Bills</div><div class="table-responsive"><table class="table table-sm mb-0">
+<h1>{{ prop }}</h1>
+{% object_tools prop print=True %}{% if p.open_ids %}<a href="{% url 'portal:pay_bills' %}?ids={{ p.open_ids }}">Pay · USD {{ p.outstanding|floatformat:2|intcomma }}</a>{% endif %}<a href="{% url 'portal:stand_people' %}#p{{ prop.pk }}">People on this property</a>{% endobject_tools %}
+<div class="row g-4">
+<div class="col-xl-5"><fieldset class="module aligned"><h2>Details</h2>
+{% field "Outstanding" %}<strong{% if p.outstanding > 0 %} class="text-danger"{% endif %}>USD {{ p.outstanding|floatformat:2|intcomma }}</strong>{% endfield %}
+{% if prop.business_name %}{% field "Business" %}{{ prop.business_name }}{% endfield %}{% endif %}
+{% field "You are" %}{{ p.role }}{% endfield %}
+{% field "Account" %}{{ p.account.account_number }} · {{ p.account.name }}{% endfield %}
+{% field "Stand / farm" %}{{ prop.stand_number }}{% endfield %}
+{% field "Location" %}{{ prop.area.name|default:prop.location }}{% if prop.ward %}, ward {{ prop.ward }}{% endif %}{% endfield %}
+{% field "Land use" %}{{ prop.get_land_use_display }}{% endfield %}
+{% if prop.hectares %}{% field "Size" %}{{ prop.hectares|floatformat:"-2" }} ha{% endfield %}{% elif prop.size_sqm %}{% field "Size" %}{{ prop.size_sqm|floatformat:"-2"|intcomma }} m²{% endfield %}{% endif %}
+{% if prop.monthly_rates %}{% field "Monthly rates" %}USD {{ prop.monthly_rates|floatformat:2 }}{% endfield %}{% endif %}
+</fieldset></div>
+<div class="col-xl-7">
+<div class="module"><h2>Bills</h2><table class="w-100">
 <thead><tr><th>Bill</th><th>Date</th><th>Description</th><th class="text-end">Amount</th><th class="text-end">Outstanding</th><th>Status</th></tr></thead>
 {% for b in p.bills %}<tr><td>{{ b.number }}</td><td>{{ b.issue_date|date:"d M Y" }}</td><td>{{ b.description|default:b.revenue_head.name }}</td><td class="text-end">{{ b.amount|floatformat:2|intcomma }}</td><td class="text-end">{{ b.outstanding|floatformat:2|intcomma }}</td><td>{{ b.get_status_display }}</td></tr>
-{% empty %}<tr><td colspan="6" class="text-muted">No bills.</td></tr>{% endfor %}</table></div></div>
-<div class="card shadow-sm mb-3"><div class="card-header">Payments</div><div class="table-responsive"><table class="table table-sm mb-0">
+{% empty %}<tr><td colspan="6" class="quiet">No bills.</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Payments</h2><table class="w-100">
 <thead><tr><th>Receipt</th><th>Date</th><th>For</th><th>Method</th><th class="text-end">Amount</th></tr></thead>
-{% for r in p.receipts %}<tr><td><a href="{% url 'portal:receipt' r.pk %}">{{ r.number }}</a></td><td>{{ r.created_at|date:"d M Y" }}</td><td>{{ r.revenue_head.name }}</td><td>{{ r.get_method_display }}</td><td class="text-end">{{ r.currency }} {{ r.amount|floatformat:2|intcomma }}</td></tr>
-{% empty %}<tr><td colspan="5" class="text-muted">No payments.</td></tr>{% endfor %}</table></div></div>
-{% if licences %}<div class="card shadow-sm"><div class="card-header">Licences</div><ul class="list-group list-group-flush">
-{% for l in licences %}<li class="list-group-item d-flex justify-content-between flex-wrap gap-2"><span>{{ l.number }} · {{ l.get_licence_type_display }} · {{ l.business_name }}</span><span>{{ l.get_status_display }}{% if l.expiry_date %} · expires {{ l.expiry_date|date:"d M Y" }}{% endif %}</span></li>{% endfor %}</ul></div>{% endif %}
+{% for r in p.receipts %}{% url 'portal:receipt' r.pk as rurl %}<tr data-href="{{ rurl }}"><td><a href="{{ rurl }}">{{ r.number }}</a></td><td>{{ r.created_at|date:"d M Y" }}</td><td>{{ r.revenue_head.name }}</td><td>{{ r.get_method_display }}</td><td class="text-end">{{ r.currency }} {{ r.amount|floatformat:2|intcomma }}</td></tr>
+{% empty %}<tr><td colspan="5" class="quiet">No payments.</td></tr>{% endfor %}</table></div>
+{% if licences %}<div class="module"><h2>Licences</h2><table class="w-100">
+{% for l in licences %}<tr><td>{{ l.number }}</td><td>{{ l.get_licence_type_display }}</td><td>{{ l.business_name }}</td><td>{{ l.get_status_display }}{% if l.expiry_date %} · expires {{ l.expiry_date|date:"d M Y" }}{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 </div></div>
 {% endwith %}
 {% endblock %}

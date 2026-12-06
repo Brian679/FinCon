@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="h3 mb-3">Executive overview – all departments</h1>
+<h1>Executive overview – all departments</h1>
+<ul class="object-tools no-print"><li><a class="addlink" href="{% url 'workflow:task_new' %}">Assign a task</a></li></ul>
 {% include "core/_fin_kpis.html" %}
 <div class="row g-3 mb-3">
 {% for label, value, n in charter %}
@@ -21,7 +22,7 @@
     <div>Licence applications in progress: <strong>{{ licences_pending }}</strong></div>
     <div>Stand applications on waiting list: <strong>{{ stands_waiting }}</strong></div>
     <div>Staff on leave today: <strong>{{ staff_on_leave }}</strong></div>
-    <a class="btn btn-sm btn-primary mt-2" href="{% url 'workflow:task_new' %}">Assign a task / request</a>
+
   </div></div>
 </div>
 </div>

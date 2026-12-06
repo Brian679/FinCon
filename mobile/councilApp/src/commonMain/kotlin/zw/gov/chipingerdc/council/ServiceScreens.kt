@@ -86,7 +86,7 @@ fun TaskDetailScreen(ctx: Ctx, id: String) {
                 Text(task.description)
                 if (task.localNote != null) InfoBox(task.localNote!!)
             }
-            task.letter?.let { l -> SecondaryButton("Open the letter", { ctx.go(Screen.CorrespondenceDetail(l)) }) }
+            task.letter?.let { l -> zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Open the letter", { ctx.go(Screen.CorrespondenceDetail(l)) }) } }
             if (task.assignedTo == ctx.me.id && task.status in listOf("OPEN", "IN_PROGRESS") && task.localNote == null)
                 ActionPanel("Done?", listOf(FieldSpec("comment", "What was done", "multiline")), listOf("done" to "Mark as done")) { _, v ->
                     ctx.sdk.markPending(Entities.TASKS, task.id, "Processing")

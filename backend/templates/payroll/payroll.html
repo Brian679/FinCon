@@ -7,26 +7,25 @@
   <li><a href="{% url 'payroll:tax' %}">PAYE tax tables</a></li>
 </ul>
 {% if tax_unconfirmed %}<p class="errornote">&#9888; The PAYE table has not yet been checked against ZIMRA's published table – <a href="{% url 'payroll:tax' %}">check it before paying salaries</a>.</p>{% endif %}
-<form method="get" class="mb-2"><label>Month: <input type="month" name="period" value="{{ period }}" class="form-control d-inline-block" style="width:auto"></label> <button class="btn btn-sm btn-outline-primary">Show</button></form>
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-2"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Payslips</div><div class="value">{{ sum.count }}</div><div class="small">{{ sum.drafts }} draft</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Gross</div><div class="value">{{ sum.text.gross }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Net pay</div><div class="value">{{ sum.text.net }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid</div><div class="value text-success">{{ sum.text.paid }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi bad shadow-sm"><div class="card-body"><div class="small text-muted">Still owed</div><div class="value">{{ sum.text.owed }}</div></div></div></div>
-  <div class="col-6 col-lg-2"><div class="card kpi warn shadow-sm"><div class="card-body"><div class="small text-muted">PAYE / NSSA / pension</div><div class="value" style="font-size:1rem">{{ sum.paye|floatformat:2 }} / {{ sum.nssa|floatformat:2 }} / {{ sum.pension|floatformat:2 }}</div></div></div></div>
-</div>
-<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="period" value="{{ period }}">
-  {% if can_run %}<button class="btn btn-primary" name="action" value="run">Prepare payslips for {{ period_label }}</button>{% endif %}
-  {% if can_approve and sum.drafts %}<button class="btn btn-success" name="action" value="approve">Approve {{ sum.drafts }} draft payslip(s)</button>{% endif %}
-  
-</form>
-<div class="module" id="changelist"><div class="changelist-form-container"><div class="results"><table id="result_list" data-search="Search employee">
+<fieldset class="module aligned"><h2>{{ period_label }}</h2>
+<div class="form-row"><div class="flex-container"><label>Payslips:</label><div class="readonly">{{ sum.count }} ({{ sum.drafts }} draft)</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Gross:</label><div class="readonly">{{ sum.text.gross }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Net pay:</label><div class="readonly">{{ sum.text.net }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Paid:</label><div class="readonly">{{ sum.text.paid }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Still owed:</label><div class="readonly{% if sum.owed %} text-danger{% endif %}">{{ sum.text.owed }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>PAYE / NSSA / pension:</label><div class="readonly">{{ sum.paye|floatformat:2 }} / {{ sum.nssa|floatformat:2 }} / {{ sum.pension|floatformat:2 }}</div></div></div>
+{% if can_run or can_approve and sum.drafts %}<form method="post">{% csrf_token %}<input type="hidden" name="period" value="{{ period }}"><div class="submit-row">
+{% if can_approve and sum.drafts %}<button class="default" name="action" value="approve">Approve {{ sum.drafts }} draft payslip{{ sum.drafts|pluralize }}</button>{% endif %}
+{% if can_run %}<button name="action" value="run">Prepare payslips for {{ period_label }}</button>{% endif %}</div></form>{% endif %}
+</fieldset>
+<div class="module" id="changelist"><div class="changelist-form-container">
+<div id="toolbar"><form method="get"><div><label for="pr-period">Month:</label> <input id="pr-period" type="month" name="period" value="{{ period }}"> <input type="submit" value="Show"></div></form></div>
+<div class="results"><table id="result_list" data-search="Search employee">
 <thead><tr><th>Employee</th><th>Department</th><th class="text-end">Gross</th><th class="text-end">Deductions</th><th class="text-end">Net</th><th class="text-end">Paid</th><th class="text-end">Owed</th><th>Status</th></tr></thead>
-{% for s in slips %}<tr><th class="field-first"><a href="{% url 'payroll:payslip' s.pk %}">{{ s.employee.get_full_name }}</a><div class="small quiet">{{ s.reference }} · {{ s.grade }}</div></th><td>{{ s.employee.get_department_display }}</td>
+{% for s in slips %}{% url 'payroll:payslip' s.pk as surl %}<tr data-href="{{ surl }}"><th class="field-first"><a href="{% url 'payroll:payslip' s.pk %}">{{ s.employee.get_full_name }}</a><div class="small quiet">{{ s.reference }} · {{ s.grade }}</div></th><td>{{ s.employee.get_department_display }}</td>
 <td class="text-end">{{ s.gross|floatformat:2|intcomma }}</td><td class="text-end">{{ s.deductions|floatformat:2|intcomma }}</td><td class="text-end">{{ s.net|floatformat:2|intcomma }}</td>
 <td class="text-end">{{ s.amount_paid|floatformat:2|intcomma }}</td><td class="text-end{% if s.balance %} text-danger fw-bold{% endif %}">{{ s.balance|floatformat:2|intcomma }}</td>
-<td><span class="badge text-bg-{% if s.status == 'PAID' %}success{% elif s.status == 'DRAFT' %}secondary{% else %}warning{% endif %}">{{ s.get_status_display }}</span></td></tr>
+<td>{{ s.get_status_display }}</td></tr>
 {% empty %}<tr><td colspan="8" class="quiet">No payslips for this month yet.</td></tr>{% endfor %}
 </table></div></div></div>
 {% endblock %}

@@ -200,8 +200,8 @@ def account_detail(request, pk):
     return render(request, "finance/account_detail.html", {
         "title": str(account), "account": account, "bills": bills[:50], "receipts": receipts[:50], "statement": statement,
         "properties": account.properties.alive(), "licences": account.licences.alive(), "portal_users": account.portal_users.all(),
-        "property_form": forms.PropertyForm(), "bill_form": forms.BillForm(),
         "can_set_type": request.user.has_cap("licence.approve", "billing.run"),
+        "types_editable": request.user.has_cap("licence.approve", "billing.run") and account.properties.alive().exclude(business_name="").exists(),
         "business_types": __import__("finance.models", fromlist=["BusinessType"]).BusinessType.objects.alive().filter(is_active=True),
     })
 
@@ -210,23 +210,41 @@ def account_detail(request, pk):
 @require_POST
 def property_type(request, pk):
     """Treasury sets the kind of business at a stand (it decides the licence fee and the standard rates)."""
+    prop = get_object_or_404(Property.objects.alive(), pk=pk)
+    if _set_business_type(prop, request.POST.get("business_type")):
+        messages.success(request, f"Stand {prop.stand_number}: {prop.business_type or 'no business type'}.")
+    return redirect("finance:account", pk=prop.account_id)
+
+
+def _set_business_type(prop, value):
     from .models import BusinessType
 
-    prop = get_object_or_404(Property.objects.alive(), pk=pk)
-    t = BusinessType.objects.alive().filter(pk=request.POST.get("business_type") or None).first()
+    t = BusinessType.objects.alive().filter(pk=value or None).first()
+    if t == prop.business_type:
+        return False
     old = prop.business_type
     prop.business_type = t
     prop.save(update_fields=["business_type", "updated_at"])
     audit.log(AuditLog.Action.UPDATE, prop, message=f"Business type: {old or '—'} → {t or '—'}")
-    messages.success(request, f"Stand {prop.stand_number}: {t or 'no business type'}.")
-    return redirect("finance:account", pk=prop.account_id)
+    return True
+
+
+@cap_required("licence.approve", "billing.run")
+@require_POST
+def account_business_types(request, pk):
+    """The business types of every stand on an account, saved together (as an admin list with editable columns)."""
+    account = get_object_or_404(ClientAccount.objects.alive(), pk=pk)
+    changed = [p.stand_number for p in account.properties.alive() if f"type-{p.pk}" in request.POST and _set_business_type(p, request.POST[f"type-{p.pk}"])]
+    messages.success(request, f"Business type changed for stand{'s' if len(changed) != 1 else ''} {', '.join(changed)}." if changed else "No changes.")
+    return redirect("finance:account", pk=pk)
 
 
 @cap_required("accounts.manage")
-@require_POST
 def property_add(request, pk):
     account = get_object_or_404(ClientAccount.objects.alive(), pk=pk)
-    form = forms.PropertyForm(request.POST)
+    form = forms.PropertyForm(request.POST or None)
+    if request.method != "POST":
+        return render(request, "generic/form.html", {"form": form, "title": f"Add a stand to {account.name}"})
     if form.is_valid():
         prop = form.save(commit=False)
         prop.account = account
@@ -245,10 +263,13 @@ def property_add(request, pk):
 
 
 @cap_required("billing.run")
-@require_POST
 def bill_add(request, pk):
     account = get_object_or_404(ClientAccount.objects.alive(), pk=pk)
-    form = forms.BillForm(request.POST)
+    form = forms.BillForm(request.POST or None)
+    if request.method != "POST":
+        if "property" in form.fields:
+            form.fields["property"].queryset = Property.objects.alive().filter(account=account)
+        return render(request, "generic/form.html", {"form": form, "title": f"Raise a bill on {account.name}", "submit_label": "Raise the bill"})
     if form.is_valid():
         d = form.cleaned_data
         run_action(request, services.create_bill, account=account, revenue_head=d["revenue_head"], amount=d["amount"],
@@ -291,9 +312,13 @@ class BillList(GenericListView):
 
 
 @cap_required("billing.run")
-@require_POST
 def bill_cancel(request, pk):
     bill = get_object_or_404(Bill, pk=pk)
+    back = reverse("finance:account", args=[bill.account_id])
+    if request.method != "POST":
+        return render(request, "generic/confirm_action.html", {
+            "title": "Cancel bill", "question": f"Cancel bill {bill.number} – {bill.description} (USD {bill.amount:.2f}) on {bill.account.name}?",
+            "reason": "reason", "reason_help": "For example: billed twice, or the wrong account.", "back": back, "confirm": "Cancel the bill"})
     run_action(request, services.cancel_bill, bill, request.POST.get("reason", "Cancelled"), success="Bill cancelled.")
     return redirect("finance:account", pk=bill.account_id)
 
@@ -991,8 +1016,6 @@ def area_detail(request, pk):
     """Shop / stand board: who has paid and who has not."""
     area = get_object_or_404(TradingArea.objects.alive(), pk=pk)
     if area.parent_id:                       # a residential / industrial area opens on its centre's board, filtered to that section
-        from django.urls import reverse
-
         return redirect(f"{reverse('finance:area', args=[area.parent_id])}?section={area.pk}")
     sections = list(area.sections.alive().filter(is_active=True).order_by("kind", "name"))
     every = Property.objects.alive().filter(is_active=True, area__in=[area, *sections]).select_related("account", "area")
@@ -1020,15 +1043,33 @@ def area_detail(request, pk):
     elif show == "unregistered":
         rows = [r for r in rows if not r["registered"]]
     if request.method == "POST":
+        # admin-style actions on the ticked stands
+        ids = request.POST.getlist("selected")
+        action = request.POST.get("action")
+        back = request.get_full_path()
+        if not ids:
+            messages.warning(request, "Items must be selected in order to perform actions on them. No items have been changed.")
+            return redirect(back)
+        if action == "codes":
+            return redirect(reverse("finance:stand_codes") + "?ids=" + ",".join(ids))
+        if action != "remind":
+            messages.warning(request, "No action selected.")
+            return redirect(back)
         if not request.user.has_cap("reminders.send"):
             raise PermissionDenied
-        ids = request.POST.getlist("selected")
-        props = every.filter(pk__in=ids) if ids else every_shown
+        props = every.filter(pk__in=ids)
+        if "confirmed" not in request.POST:
+            return render(request, "generic/confirm_action.html", {
+                "title": "Send payment reminders",
+                "question": f"Send a payment reminder (app notification and SMS) to the owners of {len(ids)} stand{'s' if len(ids) != 1 else ''} in {area.name}? Accounts that are fully paid are skipped.",
+                "hidden": [("action", "remind"), ("confirmed", "1"), *[("selected", i) for i in ids]], "action": back, "back": back,
+                "reason": "extra", "reason_label": "Extra line", "reason_optional": True, "reason_maxlength": 160,
+                "reason_help": "Optional, for example: Licences must be renewed by 31 January.", "confirm": "Send reminders"})
         sent = run_action(request, services.send_compliance_reminders, props, campaign=f"Reminder – {area.name}",
                           extra=request.POST.get("extra", "").strip(), success="Reminders sent.")
         if sent is not None:
             messages.info(request, f"{sent} message(s) sent (app notification and SMS). Accounts that are fully paid were skipped.")
-        return redirect("finance:area", pk=pk)
+        return redirect(back)
     all_rows = [services.property_compliance(p) for p in every_shown]
     by_section = []
     for s in [None, *sections]:
@@ -1048,11 +1089,25 @@ def area_detail(request, pk):
     for r in rows:
         p = point(r["property"])
         r["map_link"] = maps_link(*p) if p else ""
-    return render(request, "finance/area_detail.html", {"title": area.name, "area": area, "rows": rows, "summary": summary, "show": show,
+    from urllib.parse import urlencode
+
+    current = {"section": request.GET.get("section", ""), "show": show or "", "type": btype or "", "q": q or ""}
+
+    def link(**change):
+        return "?" + urlencode({k: v for k, v in {**current, **change}.items() if v})
+    filters = [("By payment", [(lbl, link(show=key), (show or "") == key) for key, lbl in
+                               (("", "All"), ("owing", "Not paid up"), ("paid", "Paid up"), ("unregistered", "Not on the app"))])]
+    if sections:
+        filters.append(("By section", [("All", link(section=""), not current["section"])] +
+                        [(b["label"], link(section=b["key"]), current["section"] == b["key"]) for b in by_section]))
+    types = BusinessType.objects.alive().filter(properties__in=every).distinct().order_by("name")
+    if types:
+        filters.append(("By business type", [("All", link(type=""), not current["type"])] +
+                        [(t.name, link(type=str(t.pk)), current["type"] == str(t.pk)) for t in types]))
+    return render(request, "finance/area_detail.html", {"title": area.name, "filters": filters, "current": current, "area": area, "rows": rows, "summary": summary, "show": show,
                                                         "location": location_context(section or area),
-                                                        "can_receipt": request.user.has_cap("receipt.create"), "by_section": by_section if sections else [],
-                                                        "section": request.GET.get("section", ""), "section_obj": section, "q": q, "btype": btype,
-                                                        "types": BusinessType.objects.alive().filter(properties__in=every).distinct().order_by("name")})
+                                                        "can_receipt": request.user.has_cap("receipt.create"), "can_remind": request.user.has_cap("reminders.send"), "by_section": by_section if sections else [],
+                                                        "section": request.GET.get("section", ""), "section_obj": section, "q": q, "btype": btype})
 
 
 @cap_required("accounts.manage")
@@ -1214,7 +1269,10 @@ def billing_runs(request):
             messages.info(request, f"{result[0]} bill(s) raised; {result[1]} were already billed for that period.")
             return redirect("finance:bills")
     return render(request, "finance/billing_runs.html", {"title": "Billing runs", "rates_form": rates_form, "lease_form": lease_form, "levy_form": levy_form,
-                                                           "penalty_form": penalty_form})
+                                                           "penalty_form": penalty_form,
+        "runs": [("Monthly property rates", rates_form, "rates", "Raise rates bills"), ("Monthly lease rent", lease_form, "leases", "Raise rent bills"),
+                 ("Annual levies (development levy, unit tax …)", levy_form, "levy", "Raise levy bills"),
+                 ("Late payment penalties", penalty_form, "penalty", "Charge penalties")]})
 
 
 # --------------------------------------------------------- fines & penalties

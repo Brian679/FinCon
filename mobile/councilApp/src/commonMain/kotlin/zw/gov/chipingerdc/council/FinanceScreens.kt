@@ -247,7 +247,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Ward", acc.ward?.toString())
                 KeyValue("Balance owed", "USD ${money(acc.balance)}")
             }
-            if (ctx.me.can("receipt.create")) PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(acc.id, null)) })
+            if (ctx.me.can("receipt.create")) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(acc.id, null)) }) }
             SectionCard("Properties / stands") {
                 props.filter { it.account == acc.id }.forEach {
                     RowCard(if (it.hectares != null) "Farm ${it.standNumber}" else "Stand ${it.standNumber}",
@@ -313,7 +313,7 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
             }
             if (lic.stillToPay.isNotEmpty()) SectionCard("Still to pay") {
                 lic.stillToPay.forEach { KeyValue(it.label, "USD ${money(it.amount)}") }
-                if (ctx.me.can("receipt.create") && lic.bill != null) PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(lic.account, lic.bill)) })
+                if (ctx.me.can("receipt.create") && lic.bill != null) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(lic.account, lic.bill)) }) }
                 if (lic.status in listOf("ISSUED", "EXPIRED")) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
                     val scope = androidx.compose.runtime.rememberCoroutineScope()

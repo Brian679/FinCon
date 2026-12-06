@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-  <h1 class="h4 mb-0">{{ title }}</h1>
-  <form class="d-flex gap-1" method="get"><input class="form-control form-control-sm" style="width:6rem" type="number" name="year" value="{{ year }}"><button class="btn btn-sm btn-secondary">Show</button></form>
-</div>
+<h1>{{ title }}</h1>
+<div id="toolbar" class="no-print"><form method="get"><div><label for="cf-year">Year:</label> <input id="cf-year" class="vIntegerField" type="number" name="year" value="{{ year }}"> <input type="submit" value="Show"></div></form></div>
 <p class="small text-muted">Trophy fees from the CAMPFIRE quota by producer ward.</p>
 <div class="module"><h2>Revenue by ward</h2>
 <table class="table table-sm mb-0" data-search="Search"><thead><tr><th>Ward</th><th class="text-end">Hunts</th><th class="text-end">Fees billed</th><th class="text-end">Fees paid</th><th class="text-end">Community share</th><th class="text-end">Council share</th></tr></thead>

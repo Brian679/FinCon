@@ -110,7 +110,7 @@ fun PropertyScreen(ctx: CCtx, propertyId: String, accountId: String) {
             SectionCard("Outstanding") {
                 Text("USD ${money(owing.toString())}", fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     color = if (owing > 0) CrdcColors.Danger else CrdcColors.Green)
-                if (open.isNotEmpty()) PrimaryButton("Pay", onClick = { ctx.go(CScreen.PayBills(open.map { it.id })) })
+                if (open.isNotEmpty()) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Pay", onClick = { ctx.go(CScreen.PayBills(open.map { it.id })) }) }
             }
             SectionCard("Details") {
                 val p = h.property
@@ -125,7 +125,7 @@ fun PropertyScreen(ctx: CCtx, propertyId: String, accountId: String) {
                     if (p.businessName.isNotBlank()) KeyValue("Business", p.businessName)
                     if (p.monthlyRates.amt() > 0) KeyValue("Monthly rates", "USD ${money(p.monthlyRates)}")
                 } else KeyValue("Property", h.subtitle)
-                SecondaryButton("People on this property", { ctx.go(CScreen.StandPeople(propertyId, h.title)) })
+                zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("People on this property", { ctx.go(CScreen.StandPeople(propertyId, h.title)) }) }
             }
             SectionCard("Bills") {
                 if (mine.isEmpty()) Text("No bills.", color = CrdcColors.Muted)

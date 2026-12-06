@@ -1,16 +1,17 @@
 {% extends "generic/detail.html" %}
 {% block below_details %}
-{% for sec in sections %}<div class="card shadow-sm mt-3"><div class="card-header">{{ sec.title }}{% if sec.link %} <a class="small ms-2" href="{{ sec.link }}">Open</a>{% endif %}</div><ul class="list-group list-group-flush">{% for a, b in sec.rows %}<li class="list-group-item small"><strong>{{ a }}</strong><br>{{ b }}</li>{% empty %}<li class="list-group-item text-muted small">None yet.</li>{% endfor %}</ul></div>{% endfor %}
+{% for sec in sections %}<div class="module"><h2>{{ sec.title }}{% if sec.link %} · <a href="{{ sec.link }}">Open</a>{% endif %}</h2>
+<table class="w-100">{% for a, b in sec.rows %}<tr><td><strong>{{ a }}</strong><br>{{ b }}</td></tr>{% empty %}<tr><td class="quiet">None yet.</td></tr>{% endfor %}</table></div>{% endfor %}
 {% endblock %}
 {% block actions %}
 {% for act in actions %}
-<div class="card shadow-sm mb-3 border-warning"><div class="card-header">{{ act.title }}</div><div class="card-body">
+<div class="module"><h2>{{ act.title }}</h2>
 <form method="post" action="{{ action_url }}">{% csrf_token %}
-{% for name, label, kind, choices in act.fields %}<div class="mb-2"><label class="form-label small">{{ label }}</label>
-{% if kind == 'textarea' %}<textarea class="form-control" name="{{ name }}" rows="3"></textarea>
-{% elif kind == 'select' %}<select class="form-select" name="{{ name }}">{% for v, l in choices %}<option value="{{ v }}" {% if v == object.status or v == object.condition %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-{% else %}<input class="form-control" type="{{ kind }}" name="{{ name }}" {% if kind == 'number' %}step="any" min="0"{% endif %}>{% endif %}</div>{% endfor %}
-{% for value, label, css in act.buttons %}<button class="btn btn-{{ css }} me-1 mb-1" name="action" value="{{ value }}">{{ label }}</button>{% endfor %}
-</form></div></div>
+{% for name, label, kind, choices in act.fields %}<div class="form-row"><label for="ad-{{ forloop.parentloop.counter }}-{{ name }}">{{ label }}:</label>
+{% if kind == 'textarea' %}<textarea id="ad-{{ forloop.parentloop.counter }}-{{ name }}" class="vLargeTextField" name="{{ name }}" rows="3"></textarea>
+{% elif kind == 'select' %}<select id="ad-{{ forloop.parentloop.counter }}-{{ name }}" name="{{ name }}">{% for v, l in choices %}<option value="{{ v }}" {% if v == object.status or v == object.condition %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+{% else %}<input id="ad-{{ forloop.parentloop.counter }}-{{ name }}" class="{% if kind == 'number' %}vIntegerField{% else %}vTextField{% endif %}" type="{{ kind }}" name="{{ name }}" {% if kind == 'number' %}step="any" min="0"{% endif %}>{% endif %}</div>{% endfor %}
+<div class="submit-row">{% for value, label, css in act.buttons %}<button class="{% if css == 'primary' or css == 'success' %}default{% elif 'danger' in css %}deletebutton{% endif %}" name="action" value="{{ value }}">{{ label }}</button>{% endfor %}</div>
+</form></div>
 {% endfor %}
 {% endblock %}

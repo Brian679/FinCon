@@ -2,15 +2,16 @@
 {% block content %}
 <h1>{{ title }}</h1>
 <div class="row g-4"><div class="col-xl-7">
-<div class="module"><h2>Letter {{ object.reference }}</h2><p class="p-2 mb-0"><strong>{{ object.subject }}</strong><br><span class="quiet">From {{ object.sender }} · received {{ object.date_received|date:"d M Y" }}</span></p></div>
-<div class="module"><form method="post" action="{% url 'workflow:letter' object.pk %}" class="p-2">{% csrf_token %}
+<div class="module"><h2>Letter {{ object.reference }}</h2><p class="module-note"><strong>{{ object.subject }}</strong><br><span class="quiet">From {{ object.sender }} · received {{ object.date_received|date:"d M Y" }}</span></p></div>
+<form method="post" action="{% url 'workflow:letter' object.pk %}">{% csrf_token %}
 <input type="hidden" name="action" value="{{ action }}">
-<label class="form-label">Who will do it</label><select name="to_user" class="form-select mb-2" required><option value="">—</option>{% for s in staff %}<option value="{{ s.pk }}">{{ s.get_full_name }} – {{ s.get_role_display }}</option>{% endfor %}</select>
-<label class="form-label">What must be done</label><input name="title" class="form-control mb-2" value="{{ object.subject }}">
-<label class="form-label">Due date</label><input type="date" name="due_date" class="form-control mb-2">
-<label class="form-label">Instructions</label><textarea name="note" class="form-control mb-2" rows="3"></textarea>
-<div class="submit-row m-0"><button class="btn btn-primary">Give task</button></div>
-</form></div>
-<p><a href="{% url 'workflow:letter' object.pk %}">‹ Back to the letter</a></p>
+<fieldset class="module aligned"><h2>Task</h2>
+<div class="form-row"><div class="flex-container"><label class="required" for="la-user">Who will do it:</label><select id="la-user" name="to_user" required><option value="">---------</option>{% for s in staff %}<option value="{{ s.pk }}">{{ s.get_full_name }} – {{ s.get_role_display }}</option>{% endfor %}</select></div></div>
+<div class="form-row"><div class="flex-container"><label for="la-title">What must be done:</label><input id="la-title" name="title" class="vTextField" value="{{ object.subject }}"></div></div>
+<div class="form-row"><div class="flex-container"><label for="la-due">Due date:</label><input id="la-due" type="date" name="due_date"></div></div>
+<div class="form-row"><div class="flex-container"><label for="la-note">Instructions:</label><textarea id="la-note" name="note" class="vLargeTextField" rows="3"></textarea></div></div>
+</fieldset>
+<div class="submit-row"><input type="submit" class="default" value="Give task"><a href="{% url 'workflow:letter' object.pk %}" class="button cancel-link">Cancel</a></div>
+</form>
 </div></div>
 {% endblock %}

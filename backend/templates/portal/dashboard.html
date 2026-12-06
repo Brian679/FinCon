@@ -1,19 +1,17 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
-<h1 class="h3 mb-3">Home</h1>
-<div class="row g-3 mb-3">
-<div class="col-md-6 col-xl-4"><div class="card kpi {% if total_due > 0 %}bad{% endif %} shadow-sm"><div class="card-body"><div class="small text-muted">Outstanding</div><div class="value">USD {{ total_due|floatformat:2|intcomma }}</div>
-<a class="btn btn-sm btn-primary mt-2" href="{% url 'portal:bills' %}">My bills</a></div></div></div>
-<div class="col-md-6 col-xl-4"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Properties</div><div class="value">{{ places|length }}</div>
-<a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'portal:properties' %}">My properties</a></div></div></div>
-<div class="col-md-6 col-xl-4"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Licences</div><div class="value">{{ licences|length }}</div>
-<a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'portal:licences' %}">Licences</a></div></div></div>
+<h1>Home</h1>
+{% if not places %}<div class="module"><h2>Link a property</h2>{% include "portal/_link_form.html" %}</div>{% endif %}
+<div class="row g-4">
+<div class="col-lg-6">
+<div class="module"><h2>My bills</h2><table class="w-100">
+<tr data-href="{% url 'portal:bills' %}"><th><a href="{% url 'portal:bills' %}">Outstanding</a></th><td class="text-end{% if total_due > 0 %} text-danger{% endif %}"><strong>USD {{ total_due|floatformat:2|intcomma }}</strong></td></tr>
+<tr data-href="{% url 'portal:licences' %}"><th><a href="{% url 'portal:licences' %}">Licences</a></th><td class="text-end">{{ licences|length }}</td></tr></table></div>
+<div class="module"><h2><a href="{% url 'portal:properties' %}">My properties</a></h2><table class="w-100">{% for p in places %}{% url 'portal:property' p.property.pk as purl %}<tr data-href="{{ purl }}"><td><a href="{{ purl }}">{{ p.property }}</a>{% if p.property.business_name %}<div class="small quiet">{{ p.property.business_name }}</div>{% endif %}</td><td class="text-end">USD {{ p.outstanding|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td class="quiet">No linked properties.</td></tr>{% endfor %}</table></div>
 </div>
-{% if not places %}<div class="card shadow-sm mb-3"><div class="card-body"><h2 class="h6">Link a property</h2>{% include "portal/_link_form.html" %}</div></div>{% endif %}
-<div class="row g-3">
-<div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header">My properties</div><ul class="list-group list-group-flush">{% for p in places %}<a class="list-group-item list-group-item-action d-flex justify-content-between" href="{% url 'portal:property' p.property.pk %}"><span>{{ p.property }}{% if p.property.business_name %}<br><small class="text-muted">{{ p.property.business_name }}</small>{% endif %}</span><span>USD {{ p.outstanding|floatformat:2|intcomma }}</span></a>{% empty %}<li class="list-group-item text-muted">No linked properties.</li>{% endfor %}</ul></div></div>
-<div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header">Recent payments</div><ul class="list-group list-group-flush">{% for r in receipts %}<li class="list-group-item d-flex justify-content-between"><span><a href="{% url 'portal:receipt' r.pk %}">{{ r.number }}</a> · {{ r.revenue_head.name }}<br><small class="text-muted">{{ r.created_at|date:"d M Y" }}</small></span><span>{{ r.currency }} {{ r.amount|floatformat:2|intcomma }}</span></li>{% empty %}<li class="list-group-item text-muted">No payments.</li>{% endfor %}</ul></div></div>
-<div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header">Problems reported</div><ul class="list-group list-group-flush">{% for s in requests %}<li class="list-group-item d-flex justify-content-between"><span>{{ s.reference }} · {{ s.get_category_display }}</span><span class="badge text-bg-secondary align-self-center">{{ s.get_status_display }}</span></li>{% empty %}<li class="list-group-item text-muted">None.</li>{% endfor %}</ul></div></div>
-<div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-header">Feedback</div><ul class="list-group list-group-flush">{% for c in complaints %}<li class="list-group-item d-flex justify-content-between"><span>{{ c.reference }} · {{ c.subject }}</span><span class="badge text-bg-secondary align-self-center">{{ c.get_status_display }}</span></li>{% empty %}<li class="list-group-item text-muted">None.</li>{% endfor %}</ul></div></div>
-</div>
+<div class="col-lg-6">
+<div class="module"><h2>Recent payments</h2><table class="w-100">{% for r in receipts %}{% url 'portal:receipt' r.pk as rurl %}<tr data-href="{{ rurl }}"><td><a href="{{ rurl }}">{{ r.number }}</a> · {{ r.revenue_head.name }}<div class="small quiet">{{ r.created_at|date:"d M Y" }}</div></td><td class="text-end">{{ r.currency }} {{ r.amount|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td class="quiet">No payments.</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Problems reported</h2><table class="w-100">{% for s in requests %}<tr><td>{{ s.reference }} · {{ s.get_category_display }}</td><td class="text-end">{{ s.get_status_display }}</td></tr>{% empty %}<tr><td class="quiet">None.</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Feedback</h2><table class="w-100">{% for c in complaints %}<tr><td>{{ c.reference }} · {{ c.subject }}</td><td class="text-end">{{ c.get_status_display }}</td></tr>{% empty %}<tr><td class="quiet">None.</td></tr>{% endfor %}</table></div>
+</div></div>
 {% endblock %}

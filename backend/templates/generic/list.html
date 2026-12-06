@@ -24,15 +24,14 @@
     {% endif %}
     <div class="results">
       <table id="result_list">
-        <thead><tr>{% for h in headers %}<th scope="col"><div class="text"><span>{{ h }}</span></div><div class="clear"></div></th>{% endfor %}<th scope="col" class="no-print"><span class="visually-hidden">Options</span></th></tr></thead>
+        <thead><tr>{% for h in headers %}<th scope="col"><div class="text"><span>{{ h }}</span></div><div class="clear"></div></th>{% endfor %}</tr></thead>
         <tbody>
         {% for row in rows %}
-          <tr data-more>
-            {% for c in row.cells %}{% if forloop.first %}<th class="field-first">{% if row.url %}<a href="{{ row.url }}">{{ c.text }}</a>{% else %}{{ c.text }}{% endif %}</th>{% else %}<td class="{% if c.num %}text-end font-monospace{% endif %}">{% if c.badge %}<span class="badge text-bg-{{ c.badge }}">{{ c.text }}</span>{% else %}{{ c.text }}{% endif %}</td>{% endif %}{% endfor %}
-            <td class="text-end no-print">{% more_menu row.obj share=row.url %}{% if row.open_url %}<a class="dropdown-item" href="{{ row.open_url }}">Open</a>{% endif %}{% if row.edit_url %}<a class="dropdown-item" href="{{ row.edit_url }}">Edit</a>{% endif %}{% for label, url in row.actions %}<a class="dropdown-item" href="{{ url }}">{{ label }}</a>{% endfor %}{% endmore_menu %}</td>
+          <tr data-more{% if row.url %} data-href="{{ row.url }}"{% endif %}>
+            {% for c in row.cells %}{% if forloop.first %}<th class="field-first">{% if row.url %}<a href="{{ row.url }}">{{ c.text }}</a>{% else %}{{ c.text }}{% endif %}{% row_menu row.obj open=row.open_url edit=row.edit_url share=row.url %}{% for label, url in row.actions %}<a href="{{ url }}">{{ label }}</a>{% endfor %}{% endrow_menu %}</th>{% else %}<td class="{% if c.num %}text-end font-monospace{% endif %}">{% if c.badge %}<span class="badge text-bg-{{ c.badge }}">{{ c.text }}</span>{% else %}{{ c.text }}{% endif %}</td>{% endif %}{% endfor %}
           </tr>
         {% empty %}
-          <tr><td colspan="{{ headers|length|add:1 }}" class="quiet">No records.</td></tr>
+          <tr><td colspan="{{ headers|length }}" class="quiet">No records.</td></tr>
         {% endfor %}
         </tbody>
       </table>

@@ -353,6 +353,9 @@ class FundsList(GenericListView):
     detail_url_name = "workflow:fund"
     create_url_name = "workflow:fund_new"
 
+    def can_edit_row(self, obj):
+        return obj.requested_by_id == self.request.user.pk and obj.status in (FundsRequest.Status.DRAFT, FundsRequest.Status.RETURNED)
+
     def boxes(self):
         u = self.request.user
         b = [("mine", "My requests")]

@@ -1,39 +1,36 @@
 {% extends "generic/detail.html" %}
-{% block actions %}{% if object.letter_number %}
-<div class="card shadow-sm mb-3"><div class="card-header">Approval letter {{ object.letter_number }}</div><div class="card-body">
-{% if object.deposit_bill %}<p class="mb-2">Price USD {{ object.deposit_bill.amount|floatformat:2 }} · paid USD {{ object.deposit_bill.amount_paid|floatformat:2 }} ·
-required before a stand is allocated USD {{ required|floatformat:2 }} ({{ object.issue_percent }}%){% if object.status == 'APPROVED' %} · still to pay USD {{ still|floatformat:2 }} by {{ object.pay_by|date:"j M Y" }}{% endif %}</p>{% endif %}
-<a class="btn btn-outline-primary" href="{% url 'departments:stand_letter' object.pk %}" target="_blank">Print approval letter</a></div></div>{% endif %}
+{% block header_buttons %}{% if object.letter_number %}<a href="{% url 'departments:stand_letter' object.pk %}" target="_blank">Approval letter</a>{% endif %}{% endblock %}
+{% block actions %}{% if object.letter_number and object.deposit_bill %}
+<fieldset class="module aligned"><h2>Approval letter {{ object.letter_number }}</h2>
+<div class="form-row"><div class="flex-container"><label>Price:</label><div class="readonly">USD {{ object.deposit_bill.amount|floatformat:2 }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Paid:</label><div class="readonly">USD {{ object.deposit_bill.amount_paid|floatformat:2 }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Required first:</label><div class="readonly">USD {{ required|floatformat:2 }} ({{ object.issue_percent }}%)</div></div></div>
+{% if object.status == 'APPROVED' %}<div class="form-row"><div class="flex-container"><label>Still to pay:</label><div class="readonly">USD {{ still|floatformat:2 }} by {{ object.pay_by|date:"j M Y" }}</div></div></div>{% endif %}
+</fieldset>{% endif %}
 {% if 'stands.manage' in user.capabilities %}
 {% if object.status == 'RECEIVED' or object.status == 'SHORTLISTED' %}
-<div class="card shadow-sm mb-3"><div class="card-header">Process application</div><div class="card-body">
+<div class="module"><h2>Process application</h2>
 <form method="post" action="{% url 'departments:stand_action' object.pk %}">{% csrf_token %}
-<input class="form-control mb-2" name="note" placeholder="Note">
+<div class="form-row"><label for="sa-note">Note:</label><input id="sa-note" class="vTextField" name="note"></div>
 {% if 'stands.allocate' in user.capabilities %}
-{% if object.area %}<p class="mb-2">{{ object.get_stand_type_display }} stands that can still be approved in {{ object.area.name }}: <strong>{{ free_here }}</strong></p>
-{% else %}<select class="form-select mb-2" name="area"><option value="">Business centre…</option>
-{% for a, n in centres %}<option value="{{ a.pk }}">{{ a.name }} – {{ n }} {{ object.get_stand_type_display|lower }} stand{{ n|pluralize }} free</option>{% endfor %}</select>{% endif %}
-<input class="form-control mb-2" name="price" type="number" step="0.01" min="0" placeholder="Price (USD) – blank uses the register price">
-<div class="row g-2 mb-2"><div class="col"><label class="form-label small mb-0">Percentage to pay before a stand is allocated</label>
-<input class="form-control" name="percent" type="number" min="1" max="100" value="{{ default_percent }}"></div>
-<div class="col"><label class="form-label small mb-0">Days to pay</label><input class="form-control" name="pay_days" type="number" min="1" max="365" value="30"></div></div>
-
+{% if object.area %}<div class="form-row"><label>Still free:</label><div class="readonly">{{ free_here }} {{ object.get_stand_type_display|lower }} stand{{ free_here|pluralize }} in {{ object.area.name }}</div></div>
+{% else %}<div class="form-row"><label for="sa-area">Business centre:</label><select id="sa-area" name="area"><option value="">---------</option>
+{% for a, n in centres %}<option value="{{ a.pk }}">{{ a.name }} – {{ n }} {{ object.get_stand_type_display|lower }} stand{{ n|pluralize }} free</option>{% endfor %}</select></div>{% endif %}
+<div class="form-row"><label for="sa-price">Price (USD):</label><input id="sa-price" name="price" type="number" step="0.01" min="0" class="vIntegerField"><div class="help">Leave blank to use the register price.</div></div>
+<div class="form-row"><label for="sa-pct">Percentage first:</label><input id="sa-pct" name="percent" type="number" min="1" max="100" value="{{ default_percent }}" class="vIntegerField"><div class="help">Paid before a stand is allocated.</div></div>
+<div class="form-row"><label for="sa-days">Days to pay:</label><input id="sa-days" name="pay_days" type="number" min="1" max="365" value="30" class="vIntegerField"></div>
 {% endif %}
-{% if object.status == 'RECEIVED' %}<button class="btn btn-outline-primary" name="action" value="shortlist">Shortlist</button>{% endif %}
-{% if 'stands.allocate' in user.capabilities %}<button class="btn btn-success" name="action" value="approve">Approve – send the approval letter</button>{% endif %}
-<button class="btn btn-outline-danger" name="action" value="reject">Reject</button></form></div></div>
+<div class="submit-row">{% if 'stands.allocate' in user.capabilities %}<button class="default" name="action" value="approve">Approve – send the approval letter</button>{% endif %}{% if object.status == 'RECEIVED' %}<button name="action" value="shortlist">Shortlist</button>{% endif %}<button class="deletebutton" name="action" value="reject">Reject</button></div>
+</form></div>
 {% elif object.status == 'APPROVED' %}
-<div class="card shadow-sm mb-3"><div class="card-header">Waiting for payment</div><div class="card-body">
+<div class="module"><h2>Waiting for payment</h2>
 <form method="post" action="{% url 'departments:stand_action' object.pk %}">{% csrf_token %}
 {% if still <= 0 and 'stands.allocate' in user.capabilities %}
-<p class="mb-2">The required amount is paid but no stand was available to allocate. Choose one:</p>
-<select class="form-select mb-2" name="stand" required>{% for s in free_stands %}<option value="{{ s.stand_number }}">{{ s.stand_number }} – {{ s.area.name }} · {{ s.get_stand_type_display }}</option>{% empty %}<option value="">No stands available – add stands to the register</option>{% endfor %}</select>
-<button class="btn btn-success" name="action" value="issue">Allocate this stand</button>
+<div class="form-row"><label class="required" for="sa-stand">Stand:</label><select id="sa-stand" name="stand" required>{% for s in free_stands %}<option value="{{ s.stand_number }}">{{ s.stand_number }} – {{ s.area.name }} · {{ s.get_stand_type_display }}</option>{% empty %}<option value="">No stands available</option>{% endfor %}</select><div class="help">The required amount is paid but no stand was free to allocate.</div></div>
+<div class="submit-row"><button class="default" name="action" value="issue">Allocate this stand</button></div>
 {% else %}
-<input class="form-control mb-2" name="note" placeholder="Note">
-<div class="row g-2 mb-2 align-items-end"><div class="col"><label class="form-label small mb-0">More days to pay</label>
-<input class="form-control" name="pay_days" type="number" min="1" max="365" value="30"></div>
-<div class="col-auto"><button class="btn btn-outline-primary" name="action" value="extend">Extend</button></div></div>
-{% if overdue %}<button class="btn btn-outline-danger" name="action" value="lapse">Approval lapsed – offer the place to the next applicant</button>{% endif %}
-{% endif %}</form></div></div>
+<div class="form-row"><label for="sa-note2">Note:</label><input id="sa-note2" class="vTextField" name="note"></div>
+<div class="form-row"><label for="sa-more">More days to pay:</label><input id="sa-more" name="pay_days" type="number" min="1" max="365" value="30" class="vIntegerField"></div>
+<div class="submit-row"><button name="action" value="extend">Extend</button>{% if overdue %}<button class="deletebutton" name="action" value="lapse">Lapse – offer the place to the next applicant</button>{% endif %}</div>
+{% endif %}</form></div>
 {% endif %}{% endif %}{% endblock %}

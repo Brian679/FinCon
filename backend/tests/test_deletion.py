@@ -44,7 +44,7 @@ class DeletionTests(CouncilTestCase):
         self.assertTrue(p.is_deleted)
         self.assertEqual(bill.status, Bill.Status.CANCELLED)
         page = c.get("/portal/permits/")
-        self.assertContains(page, f"Deleted: {p}")                    # the confirmation message
+        self.assertContains(page, f"“{p}” was deleted.")                    # the confirmation message
         self.assertNotContains(page, f"/delete/social.ResourcePermit/{p.pk}/")
         self.assertNotIn(p, page.context["items"])
         self.assertTrue(AuditLog.objects.filter(action=AuditLog.Action.DELETE, object_id=str(p.pk)).exists())
@@ -77,11 +77,11 @@ class DeletionTests(CouncilTestCase):
         eng = next(u for u in self.u.values() if u.is_active and u.has_cap("roads.manage"))
         road = Road.objects.create(name="Test road", ward=3, length_km=2)
         c = self.web(eng.username)
-        detail = c.get(f"/staff/technical/roads/{road.pk}/")
-        self.assertContains(detail, f"/delete/departments.Road/{road.pk}/")
+        edit = c.get(f"/staff/technical/roads/{road.pk}/edit/")     # as in the admin, Delete sits on the change form
+        self.assertContains(edit, f"/delete/departments.Road/{road.pk}/")
         WorkOrder.objects.create(title="Grade it", road=road, location="x")
         self.assertIn("work order", deletion.why_not(eng, road))
-        self.assertNotContains(c.get(f"/staff/technical/roads/{road.pk}/"), "/delete/departments.Road/")
+        self.assertNotContains(c.get(f"/staff/technical/roads/{road.pk}/edit/"), "/delete/departments.Road/")
         WorkOrder.objects.filter(road=road).update(is_deleted=True)
         r = c.post(f"/delete/departments.Road/{road.pk}/", {"next": f"/staff/technical/roads/{road.pk}/", "reason": "Duplicate entry"})
         self.assertRedirects(r, "/staff/technical/roads/", fetch_redirect_response=False)

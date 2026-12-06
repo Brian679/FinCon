@@ -120,7 +120,7 @@ class GenericListView(CapRequiredMixin, ListView):
     create_url_name = None
     create_caps = ()
     detail_url_name = None
-    edit_url_name = None   # rows get Edit in their ⋮ menu when the user may change them
+    edit_url_name = None   # rows get Edit in their options when the user may change them
     edit_caps = ()
     extra_buttons = []  # [(label, url_name, caps)]
 
@@ -225,8 +225,12 @@ class GenericListView(CapRequiredMixin, ListView):
         return self._edit_ok
 
     def row_actions(self, obj):
-        """Extra [(label, url)] for a row's ⋮ menu."""
+        """Extra [(label, url)] for a row's options (long press / right-click)."""
         return []
+
+    def can_edit_row(self, obj):
+        """Whether this record may still be changed (e.g. only drafts); Edit is offered only then."""
+        return True
 
     def row_url(self, obj):
         if not self.detail_url_name or not self._detail_allowed():
@@ -254,7 +258,7 @@ class GenericListView(CapRequiredMixin, ListView):
                 row["edit_url"], row["open_url"] = url, None
             else:
                 row["open_url"] = url
-                if self._edit_name():
+                if self._edit_name() and self.can_edit_row(obj):
                     row["edit_url"] = reverse(self._edit_name(), args=[obj.pk])
             rows.append(row)
         user = self.request.user
@@ -343,6 +347,8 @@ class GenericUpdateView(CapRequiredMixin, UpdateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["title"] = self.title or f"Edit {self.object}"
+        path = self.request.path
+        ctx["delete_next"] = path.split(str(self.object.pk))[0] if str(self.object.pk) in path else "/staff/"
         return ctx
 
     def form_valid(self, form):

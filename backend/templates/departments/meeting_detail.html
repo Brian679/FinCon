@@ -5,4 +5,4 @@
 {% empty %}<tr><td class="text-muted p-3">No resolutions recorded.</td></tr>{% endfor %}</table></div>
 {% endblock %}
 {% block actions %}{% if 'meetings.manage' in user.capabilities %}
-<div class="card shadow-sm mb-3"><div class="card-header">Record a resolution</div><div class="card-body"><form method="post" action="{% url 'departments:resolution_add' object.pk %}">{% csrf_token %}{% with form=res_form %}{% include "generic/_form_fields.html" %}{% endwith %}<button class="btn btn-primary mt-2">Add resolution</button></form></div></div>{% endif %}{% endblock %}
+<div class="module"><h2>Record a resolution</h2><form method="post" action="{% url 'departments:resolution_add' object.pk %}">{% csrf_token %}{% with form=res_form %}{% include "generic/_form_fields.html" %}{% endwith %}<div class="submit-row"><input type="submit" class="default" value="Add resolution"></div></form></div>{% endif %}{% endblock %}

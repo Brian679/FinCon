@@ -22,7 +22,7 @@ NSSA = rate × pay up to the insurable earnings ceiling. Payroll uses the table 
 <label class="form-label">Gross pay a month</label><input class="form-control mb-2" name="gross" value="{{ calc.gross }}" inputmode="decimal">
 <label class="form-label">Pension contribution</label><input class="form-control mb-2" name="pension" value="{{ calc.pension }}" inputmode="decimal">
 <label class="form-label">Tax credits</label><input class="form-control mb-2" name="credits" value="{{ calc.credits }}" inputmode="decimal">
-<div class="submit-row m-0"><button class="btn btn-primary">Work out PAYE</button></div></form>
+<div class="submit-row"><input type="submit" class="default" value="Work out PAYE"></div></form>
 {% if result %}<table class="w-100">
 <tr><td>Gross pay</td><td class="text-end">{{ result.gross|floatformat:2|intcomma }}</td></tr>
 <tr><td>− Pension allowed</td><td class="text-end">{{ result.pension_allowed|floatformat:2 }}</td></tr>

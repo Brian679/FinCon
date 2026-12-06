@@ -1,21 +1,19 @@
 {% extends "base.html" %}{% load more deletion humanize %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><h1 class="h3">Stand applications</h1>
-<a class="btn btn-primary" href="{% url 'portal:stand_new' %}">Apply for a stand</a></div>
-{% for i in items %}<div class="card shadow-sm mb-2" data-more><div class="card-body">
+<h1>Stand applications</h1>
+<ul class="object-tools"><li><a href="{% url 'portal:stand_new' %}" class="addlink">Apply for a stand</a></li></ul>
+{% for i in items %}<div class="card mb-2" data-more{% if i.letter_number %} data-href="{% url 'portal:stand_letter' i.pk %}" data-target="_blank"{% endif %}><div class="card-body">
 <div class="d-flex justify-content-between flex-wrap gap-2"><div><strong>{{ i.reference }}</strong> · {{ i.get_stand_type_display }} stand · {{ i.area|default:i.preferred_location }}</div>
 <span class="badge text-bg-{% if i.status == 'ALLOCATED' %}success{% elif i.status == 'APPROVED' or i.status == 'FEE_DUE' %}warning{% elif i.status == 'REJECTED' %}danger{% else %}secondary{% endif %}">{{ i.get_status_display }}</span></div>
 <dl class="row small mb-0 mt-2">
 {% if i.waiting_position %}<dt class="col-sm-4">Waiting list position</dt><dd class="col-sm-8">{{ i.waiting_position }}</dd>{% endif %}
-{% if i.status == 'FEE_DUE' and i.fee_bill and i.fee_bill.status != 'PAID' %}<dt class="col-sm-4">Application fee due</dt><dd class="col-sm-8">USD {{ i.fee_bill.outstanding|floatformat:2|intcomma }}</dd>{% endif %}
+{% if i.status == 'FEE_DUE' and i.fee_bill and i.fee_bill.status != 'PAID' %}<dt class="col-sm-4">Application fee due</dt><dd class="col-sm-8">USD {{ i.fee_bill.outstanding|floatformat:2|intcomma }} · <a href="{% url 'portal:pay_bills' %}?ids={{ i.fee_bill_id }}">Pay now</a></dd>{% endif %}
 {% if i.deposit_bill %}<dt class="col-sm-4">Price</dt><dd class="col-sm-8">USD {{ i.deposit_bill.amount|floatformat:2|intcomma }}</dd>
 <dt class="col-sm-4">Paid</dt><dd class="col-sm-8">USD {{ i.deposit_bill.amount_paid|floatformat:2|intcomma }}</dd>
-{% if i.status == 'APPROVED' %}<dt class="col-sm-4">To pay before a stand is allocated</dt><dd class="col-sm-8">USD {{ i.still_to_issue|floatformat:2|intcomma }}{% if i.pay_by %} by {{ i.pay_by|date:"j F Y" }}{% endif %} ({{ i.issue_percent|default:60 }}% of the price)</dd>{% endif %}
+{% if i.status == 'APPROVED' %}<dt class="col-sm-4">To pay before a stand is allocated</dt><dd class="col-sm-8">USD {{ i.still_to_issue|floatformat:2|intcomma }}{% if i.pay_by %} by {{ i.pay_by|date:"j F Y" }}{% endif %} ({{ i.issue_percent|default:60 }}% of the price){% if i.deposit_bill and i.still_to_issue > 0 %} · <a href="{% url 'portal:pay_bills' %}?ids={{ i.deposit_bill_id }}">Pay now</a>{% endif %}</dd>{% endif %}
 {% if i.deposit_bill.outstanding > 0 %}<dt class="col-sm-4">Balance</dt><dd class="col-sm-8">USD {{ i.deposit_bill.outstanding|floatformat:2|intcomma }}</dd>{% endif %}{% endif %}
 {% if i.status == 'ALLOCATED' %}<dt class="col-sm-4">Stand number</dt><dd class="col-sm-8"><strong>{{ i.allocated_stand }}</strong></dd>{% endif %}
 </dl>
-<div class="mt-2 d-flex justify-content-end gap-2">
-{% if i.status == 'APPROVED' and i.deposit_bill and i.still_to_issue > 0 %}<a class="btn btn-sm btn-primary" href="{% url 'portal:pay_bills' %}?ids={{ i.deposit_bill_id }}">Pay for the stand</a>{% endif %}
-{% more_menu i %}{% if i.letter_number %}<a class="dropdown-item" href="{% url 'portal:stand_letter' i.pk %}" target="_blank">Approval letter</a>{% endif %}{% if i.status == 'FEE_DUE' and i.fee_bill and i.fee_bill.status != 'PAID' %}<a class="dropdown-item" href="{% url 'portal:pay_bills' %}?ids={{ i.fee_bill_id }}">Pay the application fee</a>{% endif %}{% endmore_menu %}</div>
+{% row_menu i %}{% if i.letter_number %}<a href="{% url 'portal:stand_letter' i.pk %}" target="_blank" class="ctx-open">Approval letter</a>{% endif %}{% if i.status == 'APPROVED' and i.deposit_bill and i.still_to_issue > 0 %}<a href="{% url 'portal:pay_bills' %}?ids={{ i.deposit_bill_id }}">Pay for the stand</a>{% endif %}{% if i.status == 'FEE_DUE' and i.fee_bill and i.fee_bill.status != 'PAID' %}<a href="{% url 'portal:pay_bills' %}?ids={{ i.fee_bill_id }}">Pay the application fee</a>{% endif %}{% endrow_menu %}
 </div></div>{% empty %}<p class="text-muted">No stand applications.</p>{% endfor %}
 {% endblock %}

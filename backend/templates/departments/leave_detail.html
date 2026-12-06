@@ -1,10 +1,12 @@
 {% extends "generic/detail.html" %}
 {% block below_details %}
-<div class="card shadow-sm mt-3"><div class="card-header">Approval route – Head of Department → HR / Administration Officer → CEO</div>
-<ul class="list-group list-group-flush">{% for r in route %}
-<li class="list-group-item small d-flex justify-content-between"><span><strong>{{ r.stage }}</strong>{% if r.who %} – {{ r.who }}{% endif %}{% if r.comment %}<br><span class="text-muted">{{ r.comment }}</span>{% endif %}</span>
-<span class="{% if r.state == 'done' %}text-success{% elif r.state == 'rejected' %}text-danger{% else %}text-warning{% endif %}">{% if r.state == 'done' %}Done{% elif r.state == 'rejected' %}Not approved{% else %}Waiting{% endif %} {% if r.when %}{{ r.when|date:"d M Y H:i" }}{% endif %}</span></li>
-{% endfor %}</ul></div>
+<div class="module"><h2>Approval route</h2>
+<table class="w-100"><thead><tr><th>Stage</th><th>Officer</th><th>Status</th><th>Date</th></tr></thead>
+{% for r in route %}<tr><td>{{ r.stage }}</td><td>{{ r.who|default:"" }}{% if r.comment %}<div class="quiet">{{ r.comment }}</div>{% endif %}</td>
+<td>{% if r.state == 'done' %}<img src="/static/admin/img/icon-yes.svg" alt=""> Done{% elif r.state == 'rejected' %}<img src="/static/admin/img/icon-no.svg" alt=""> Not approved{% else %}<span class="quiet">Waiting</span>{% endif %}</td>
+<td class="small">{% if r.when %}{{ r.when|date:"d M Y H:i" }}{% endif %}</td></tr>{% endfor %}</table></div>
+{% if can_cancel %}<form method="post" action="{% url 'departments:leave_decide' object.pk %}" class="no-print" onsubmit="return confirm('Cancel your leave application?')">{% csrf_token %}<div class="submit-row"><button class="deletebutton" name="decision" value="cancel">Cancel my application</button></div></form>{% endif %}
 {% endblock %}
-{% block actions %}{% if can_decide %}<div class="card shadow-sm mb-3 border-warning"><div class="card-header">Your decision ({{ stage_label }})</div><div class="card-body"><form method="post" action="{% url 'departments:leave_decide' object.pk %}">{% csrf_token %}<input class="form-control mb-2" name="comment" placeholder="Comment (needed if not approving)"><button class="btn btn-success" name="decision" value="approve">Approve</button> <button class="btn btn-outline-danger" name="decision" value="reject">Do not approve</button></form></div></div>{% endif %}
-{% if can_cancel %}<form method="post" action="{% url 'departments:leave_decide' object.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" name="decision" value="cancel">Cancel my application</button></form>{% endif %}{% endblock %}
+{% block actions %}{% if can_decide %}<div class="module"><h2>Your decision – {{ stage_label }}</h2><form method="post" action="{% url 'departments:leave_decide' object.pk %}">{% csrf_token %}
+<div class="form-row"><label for="lv-comment">Comment:</label><input id="lv-comment" class="vTextField" name="comment"><div class="help">Required when not approving.</div></div>
+<div class="submit-row"><button class="default" name="decision" value="approve">Approve</button><button class="deletebutton" name="decision" value="reject">Do not approve</button></div></form></div>{% endif %}{% endblock %}

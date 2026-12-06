@@ -1,12 +1,10 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-<div><h1 class="h3 mb-0">Statement</h1><div class="text-muted">{{ account.account_number }} · {{ account.name }}</div></div>
-<div class="text-end"><div class="small text-muted">Balance</div><div class="fs-4 fw-semibold">USD {{ account.balance|floatformat:2|intcomma }}</div></div></div>
-<div class="card shadow-sm"><div class="table-responsive"><table class="table table-sm mb-0">
+<h1>Statement – {{ account.account_number }}</h1>
+<ul class="object-tools no-print"><li><a href="#" data-print>Print</a></li></ul>
+<div class="module"><h2>{{ account.name }} · balance USD {{ account.balance|floatformat:2|intcomma }}</h2><table class="w-100">
 <thead><tr><th>Date</th><th>Reference</th><th>Description</th><th class="text-end">Charges</th><th class="text-end">Payments</th><th class="text-end">Balance</th></tr></thead>
 {% for e in entries %}<tr><td>{{ e.date|date:"d M Y" }}</td><td>{% if e.receipt %}<a href="{% url 'portal:receipt' e.receipt.pk %}">{{ e.ref }}</a>{% else %}{{ e.ref }}{% endif %}</td><td>{{ e.text }}</td>
 <td class="text-end">{% if e.debit %}{{ e.debit|floatformat:2|intcomma }}{% endif %}</td><td class="text-end">{% if e.credit %}{{ e.credit|floatformat:2|intcomma }}{% endif %}</td><td class="text-end">{{ e.balance|floatformat:2|intcomma }}</td></tr>
-{% empty %}<tr><td colspan="6" class="text-muted">No transactions.</td></tr>{% endfor %}</table></div></div>
-<div class="text-end mt-3 no-print"><button class="btn btn-outline-primary btn-sm" onclick="window.print()">Print</button></div>
+{% empty %}<tr><td colspan="6" class="quiet">No transactions.</td></tr>{% endfor %}</table></div>
 {% endblock %}

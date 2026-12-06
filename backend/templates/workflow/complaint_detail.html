@@ -1,26 +1,38 @@
-{% extends "base.html" %}{% load more deletion %}
+{% extends "base.html" %}{% load more deletion admin_ui %}
 {% block content %}
-<h1 class="h4">{{ c.reference }} – {{ c.subject }} <span class="badge text-bg-secondary">{{ c.get_status_display }}</span>{% if c.ack_breached %} <span class="badge text-bg-danger">48h standard breached</span>{% endif %} <span class="float-end">{% more_menu c print=True share=request.path next="/staff/complaints/" label="Options" %}{% endmore_menu %}</span></h1>
-<div class="row g-3"><div class="col-lg-7"><div class="card shadow-sm"><div class="card-body">
-<dl class="row mb-0">
-<dt class="col-sm-4 fw-normal text-muted">Type / channel</dt><dd class="col-sm-8">{{ c.get_kind_display }} via {{ c.get_channel_display }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">From</dt><dd class="col-sm-8">{{ c.name|default:"Anonymous" }} {{ c.phone }} {{ c.email }}{% if c.ward %} · Ward {{ c.ward }}{% endif %}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Department</dt><dd class="col-sm-8">{{ c.get_department_display }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Received</dt><dd class="col-sm-8">{{ c.created_at }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Acknowledge by</dt><dd class="col-sm-8">{{ c.acknowledge_due }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Acknowledged</dt><dd class="col-sm-8">{{ c.acknowledged_at|default:"Not yet" }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Feedback due</dt><dd class="col-sm-8">{{ c.response_due }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Assigned to</dt><dd class="col-sm-8">{{ c.assigned_to|default:"–" }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Resolution</dt><dd class="col-sm-8">{{ c.resolution|default:"–"|linebreaksbr }}</dd>
-</dl><hr><p class="mb-0">{{ c.details|linebreaksbr }}</p></div></div></div>
-<div class="col-lg-5">
+<h1>{{ c.reference }} – {{ c.subject }} <span class="badge text-bg-secondary">{{ c.get_status_display }}</span>{% if c.ack_breached %} <span class="badge text-bg-danger">48h standard breached</span>{% endif %}</h1>
+{% object_tools c print=True share=request.path %}{% endobject_tools %}
+<div class="row g-4"><div class="col-xl-7">
+<fieldset class="module aligned"><h2>{{ c.get_kind_display }}</h2>
+{% field "Channel" %}{{ c.get_channel_display }}{% endfield %}
+{% field "From" %}{{ c.name|default:"Anonymous" }} {{ c.phone }} {{ c.email }}{% if c.ward %} · Ward {{ c.ward }}{% endif %}{% endfield %}
+{% field "Department" %}{{ c.get_department_display }}{% endfield %}
+{% field "Received" %}{{ c.created_at }}{% endfield %}
+{% field "Acknowledge by" %}{{ c.acknowledge_due }}{% endfield %}
+{% field "Acknowledged" %}{{ c.acknowledged_at|default:"Not yet" }}{% endfield %}
+{% field "Feedback due" %}{{ c.response_due }}{% endfield %}
+{% field "Assigned to" %}{{ c.assigned_to|default:"–" }}{% endfield %}
+{% field "Details" %}{{ c.details|linebreaksbr }}{% endfield %}
+{% field "Resolution" %}{{ c.resolution|default:"–"|linebreaksbr }}{% endfield %}
+</fieldset>
+{% delete_link c "/staff/complaints/" as del %}{% if del %}<div class="submit-row no-print">{{ del }}</div>{% endif %}
+</div>
+<div class="col-xl-5 no-print">
 {% if c.status != 'CLOSED' %}
-<div class="card shadow-sm mb-3"><div class="card-header">Actions</div><div class="card-body">
-{% if not c.acknowledged_at %}<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="acknowledge"><input class="form-control mb-2" name="note" placeholder="Message to client (optional)"><button class="btn btn-warning">Acknowledge</button></form>{% endif %}
-<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="assign"><select class="form-select mb-2" name="assignee">{% for o in officers %}<option value="{{ o.pk }}">{{ o }}</option>{% endfor %}</select><button class="btn btn-outline-primary">Assign officer</button></form>
-<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="transfer"><select class="form-select mb-2" name="department">{% for v, l in departments %}<option value="{{ v }}" {% if v == c.department %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="btn btn-outline-secondary">Transfer department</button></form>
-<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="resolve"><textarea class="form-control mb-2" name="note" placeholder="Resolution / feedback to client" required></textarea><button class="btn btn-success">Mark resolved</button></form>
-{% if c.status == 'RESOLVED' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="close"><button class="btn btn-outline-dark">Close</button></form>{% endif %}
-</div></div>{% endif %}
+{% if not c.acknowledged_at %}<div class="module"><h2>Acknowledge</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="acknowledge">
+<div class="form-row"><label for="ack-note">Message to the client (optional):</label><input id="ack-note" class="vTextField" name="note"></div>
+<div class="submit-row"><input type="submit" class="default" value="Acknowledge"></div></form></div>{% endif %}
+<div class="module"><h2>Assign an officer</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="assign">
+<div class="form-row"><select name="assignee" aria-label="Officer">{% for o in officers %}<option value="{{ o.pk }}">{{ o }}</option>{% endfor %}</select></div>
+<div class="submit-row"><input type="submit" value="Assign"></div></form></div>
+<div class="module"><h2>Transfer to another department</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="transfer">
+<div class="form-row"><select name="department" aria-label="Department">{% for v, l in departments %}<option value="{{ v }}" {% if v == c.department %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div class="submit-row"><input type="submit" value="Transfer"></div></form></div>
+<div class="module"><h2>Resolve</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve">
+<div class="form-row"><label class="required" for="res-note">Resolution / feedback to the client:</label><textarea id="res-note" name="note" rows="3" class="vLargeTextField" required></textarea></div>
+<div class="submit-row"><input type="submit" class="default" value="Mark resolved"></div></form></div>
+{% if c.status == 'RESOLVED' %}<div class="module"><h2>Close</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="close">
+<div class="submit-row"><input type="submit" class="default" value="Close"></div></form></div>{% endif %}
+{% endif %}
 </div></div>
 {% endblock %}

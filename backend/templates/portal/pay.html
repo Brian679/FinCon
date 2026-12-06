@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="row justify-content-center"><div class="col-lg-7">
-<h1 class="h3">Pay</h1>
-<div class="card shadow-sm"><div class="card-body"><form method="post">{% csrf_token %}{% if bill %}<input type="hidden" name="bill" value="{{ bill.pk }}"><p class="fw-semibold">{{ bill.number }} · {{ bill.description }}</p>{% endif %}
-{% include "generic/_form_fields.html" %}<button class="btn btn-primary btn-lg mt-3">Pay</button></form></div></div>
-</div></div>
+<h1>Pay</h1>
+<form method="post">{% csrf_token %}{% if bill %}<input type="hidden" name="bill" value="{{ bill.pk }}"><p class="help">{{ bill.number }} · {{ bill.description }}</p>{% endif %}
+{% include "generic/_form_fields.html" %}
+<div class="submit-row"><input type="submit" class="default" value="Pay"></div></form>
 {% endblock %}

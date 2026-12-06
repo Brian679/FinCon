@@ -4,6 +4,6 @@
 {% endblock %}
 {% block actions %}
 {% if object.status == 'SUBMITTED' and 'cashup.verify' in user.capabilities and object.cashier_id != user.pk %}
-<div class="card shadow-sm mb-3"><div class="card-header">Verify cash-up</div><div class="card-body"><form method="post" action="{% url 'finance:cashup_verify' object.pk %}">{% csrf_token %}<textarea class="form-control mb-2" name="comment" placeholder="Comment"></textarea><button class="btn btn-success" name="decision" value="verify">Verify – cash banked</button> <button class="btn btn-outline-danger" name="decision" value="query">Query</button></form></div></div>
+<div class="module"><h2>Verify cash-up</h2><form method="post" action="{% url 'finance:cashup_verify' object.pk %}">{% csrf_token %}<div class="form-row"><label for="cu-comment">Comment:</label><textarea id="cu-comment" class="vLargeTextField" name="comment" rows="2"></textarea></div><div class="submit-row"><button class="default" name="decision" value="verify">Verify – cash banked</button><button class="deletebutton" name="decision" value="query">Query</button></div></form></div>
 {% endif %}
 {% endblock %}

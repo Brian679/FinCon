@@ -152,9 +152,9 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
                     val mine = deptTasks.filter { it.assignedToName == s.fullName }
                     KeyValue(s.fullName, "${s.roleLabel} · ${mine.size} open task(s)")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.weight(1f)) { PrimaryButton("Assign task", onClick = { ctx.go(Screen.NewTask) }) }
-                    Row(Modifier.weight(1f)) { PrimaryButton("New requisition", color = CrdcColors.Blue, onClick = { ctx.go(Screen.NewRequisition) }) }
+                zw.gov.chipingerdc.shared.ui.ObjectTools {
+                    PrimaryButton("+ Assign task", onClick = { ctx.go(Screen.NewTask) })
+                    PrimaryButton("+ New requisition", onClick = { ctx.go(Screen.NewRequisition) })
                 }
             }
             SectionCard("Budget ${budget.firstOrNull()?.financialYear ?: ""}") {

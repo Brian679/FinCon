@@ -89,9 +89,9 @@ fun StandRecordScreen(ctx: Ctx, id: String) {
                         null, if (b.livesHere) "Lives here" else null, if (b.livesHere) "ACTIVE" else null,
                         onClick = if (ctx.canEditStands()) ({ ctx.go(Screen.StandPersonForm(p.id, b.id)) }) else null)
                 }
-                if (ctx.canEditStands()) PrimaryButton("+ Add a beneficiary", onClick = { ctx.go(Screen.StandPersonForm(p.id, null)) })
+                if (ctx.canEditStands()) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("+ Add a beneficiary", onClick = { ctx.go(Screen.StandPersonForm(p.id, null)) }) }
             }
-            if (owner != null) SecondaryButton("Owner's account", { ctx.go(Screen.AccountDetail(owner.id)) })
+            if (owner != null) zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Owner's account", { ctx.go(Screen.AccountDetail(owner.id)) }) }
         }
     }
 }

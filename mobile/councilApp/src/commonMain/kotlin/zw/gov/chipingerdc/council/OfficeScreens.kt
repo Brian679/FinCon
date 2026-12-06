@@ -282,7 +282,7 @@ fun OrderDetailScreen(ctx: Ctx, id: String) {
                     ctx.sdk.enqueue("po.receive", "Goods received ${o.number}", Entities.PURCHASE_ORDERS, o.id) { put("po", o.id); put("notes", v["notes"] ?: "") }
                 }
             }
-            if (o.status == "DELIVERED" && ctx.me.can("voucher.prepare")) PrimaryButton("Prepare payment voucher for this order", onClick = { ctx.go(Screen.NewVoucher(o.id)) })
+            if (o.status == "DELIVERED" && ctx.me.can("voucher.prepare")) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Prepare payment voucher for this order", onClick = { ctx.go(Screen.NewVoucher(o.id)) }) }
         }
     }
 }

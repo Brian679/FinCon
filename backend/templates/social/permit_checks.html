@@ -1,47 +1,40 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="h3">{{ title }}</h1>
-
-<form method="get" class="mb-3" style="max-width:520px"><div class="input-group">
-  <input class="form-control" name="number" value="{{ number }}" placeholder="Permit number, e.g. NRP-2026-00012" aria-label="Permit number" autofocus>
-  <button class="btn btn-primary">Verify</button></div></form>
+<h1>{{ title }}</h1>
+<div class="module"><h2>Verify a permit</h2>
+<form method="get"><div class="form-row"><label for="pc-number">Permit number:</label><input id="pc-number" class="vTextField" name="number" value="{{ number }}" placeholder="NRP-2026-00012" autofocus></div>
+<div class="submit-row"><input type="submit" class="default" value="Verify"></div></form></div>
 
 {% if number %}
   {% if permit %}
-  <div class="card shadow-sm mb-3"><div class="card-header d-flex justify-content-between flex-wrap gap-2">
-    <strong>{{ permit.reference }} – {{ permit.get_permit_type_display }}</strong>
-    {% if problem %}<span class="badge text-bg-danger">NOT VALID</span>{% else %}<span class="badge text-bg-success">VALID – PAID</span>{% endif %}</div>
-    <div class="card-body small">
-      <div><strong>Holder:</strong> {{ permit.holder.name }}{% if permit.holder.id_number %} · ID {{ permit.holder.id_number }}{% endif %}</div>
-      <div><strong>Site:</strong> {{ permit.location }}{% if permit.ward %}, ward {{ permit.ward }}{% endif %}</div>
-      <div><strong>Collection date:</strong> {{ permit.collection_date|default:permit.valid_from|date:"d M Y" }} · valid {{ permit.valid_from|date:"d M Y" }} – {{ permit.valid_to|date:"d M Y" }}</div>
-      <div><strong>Permitted:</strong> {{ permit.quantity_allowed|floatformat:"-2" }} {{ permit.get_unit_display }} · collected {{ permit.quantity_extracted|floatformat:"-2" }} · <strong>left {{ permit.quantity_left|floatformat:"-2" }}</strong></div>
-      {% if problem %}<div class="alert alert-danger mt-2 mb-0">{{ problem }}</div>
-      {% else %}
-      <form method="post" class="row g-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="check_in"><input type="hidden" name="number" value="{{ permit.reference }}">
-        <div class="col-sm-5"><input class="form-control" name="vehicle_reg" placeholder="Vehicle registration (or collector's name)" aria-label="Vehicle registration"></div>
-        <div class="col-sm-4"><input class="form-control" name="notes" placeholder="Notes (optional)" aria-label="Notes"></div>
-        <div class="col-sm-3"><button class="btn btn-success w-100">Check in</button></div>
-      </form>{% endif %}
-    </div></div>
-  {% else %}<div class="alert alert-danger">{{ problem }}</div>{% endif %}
+  <fieldset class="module aligned"><h2>{{ permit.reference }} – {{ permit.get_permit_type_display }}</h2>
+  {% if problem %}<p class="errornote">Not valid: {{ problem }}</p>{% else %}<ul class="messagelist"><li class="success">Valid – paid</li></ul>{% endif %}
+  <div class="form-row"><div class="flex-container"><label>Holder:</label><div class="readonly">{{ permit.holder.name }}{% if permit.holder.id_number %} · ID {{ permit.holder.id_number }}{% endif %}</div></div></div>
+  <div class="form-row"><div class="flex-container"><label>Site:</label><div class="readonly">{{ permit.location }}{% if permit.ward %}, ward {{ permit.ward }}{% endif %}</div></div></div>
+  <div class="form-row"><div class="flex-container"><label>Collection date:</label><div class="readonly">{{ permit.collection_date|default:permit.valid_from|date:"d M Y" }} · valid {{ permit.valid_from|date:"d M Y" }} – {{ permit.valid_to|date:"d M Y" }}</div></div></div>
+  <div class="form-row"><div class="flex-container"><label>Permitted:</label><div class="readonly">{{ permit.quantity_allowed|floatformat:"-2" }} {{ permit.get_unit_display }} · collected {{ permit.quantity_extracted|floatformat:"-2" }} · <strong>left {{ permit.quantity_left|floatformat:"-2" }}</strong></div></div></div>
+  </fieldset>
+  {% if not problem %}<div class="module"><h2>Check in</h2>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="check_in"><input type="hidden" name="number" value="{{ permit.reference }}">
+  <div class="form-row"><label for="pc-veh">Vehicle registration:</label><input id="pc-veh" class="vTextField" name="vehicle_reg"><div class="help">Or the collector's name.</div></div>
+  <div class="form-row"><label for="pc-notes">Notes:</label><input id="pc-notes" class="vTextField" name="notes"></div>
+  <div class="submit-row"><input type="submit" class="default" value="Check in"></div></form></div>{% endif %}
+  {% else %}<p class="errornote">{{ problem }}</p>{% endif %}
 {% endif %}
 
-<div class="card shadow-sm mb-3"><div class="card-header">On site now – check out</div>
-<ul class="list-group list-group-flush">
-{% for v in open_visits %}<li class="list-group-item">
-  <div class="small"><strong>{{ v.vehicle_reg|default:"—" }}</strong> · {{ v.permit.reference }} · {{ v.permit.holder.name }} · {{ v.permit.get_permit_type_display }} · in {{ v.checked_in_at|time:"H:i" }} · {{ v.permit.quantity_left|floatformat:"-2" }} {{ v.permit.get_unit_display }} left</div>
-  <form method="post" class="row g-2 mt-1 align-items-center">{% csrf_token %}<input type="hidden" name="action" value="check_out"><input type="hidden" name="visit" value="{{ v.pk }}">
-    <div class="col-sm-3"><input class="form-control form-control-sm" name="quantity" type="number" step="0.01" min="0" placeholder="Quantity ({{ v.permit.get_unit_display }})" aria-label="Quantity loaded"></div>
-    <div class="col-sm-3"><input class="form-control form-control-sm" name="destination" placeholder="Destination" aria-label="Destination"></div>
-    <div class="col-sm-3"><div class="form-check"><input class="form-check-input" type="checkbox" name="collected" id="c{{ v.pk }}" checked><label class="form-check-label" for="c{{ v.pk }}">Collected</label></div></div>
-    <div class="col-sm-3"><button class="btn btn-sm btn-primary w-100">Check out</button></div>
-  </form></li>
-{% empty %}<li class="list-group-item text-muted small">No vehicle is checked in.</li>{% endfor %}
-</ul></div>
+<div class="module"><h2>On site now</h2>
+<table class="w-100"><thead><tr><th>Vehicle</th><th>Permit</th><th>In</th><th>Left</th><th>Check out</th></tr></thead>
+{% for v in open_visits %}<tr><td><strong>{{ v.vehicle_reg|default:"—" }}</strong><div class="small quiet">{{ v.permit.holder.name }}</div></td><td>{{ v.permit.reference }}<div class="small quiet">{{ v.permit.get_permit_type_display }}</div></td><td>{{ v.checked_in_at|time:"H:i" }}</td><td>{{ v.permit.quantity_left|floatformat:"-2" }} {{ v.permit.get_unit_display }}</td>
+<td><form method="post" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="action" value="check_out"><input type="hidden" name="visit" value="{{ v.pk }}">
+<input name="quantity" type="number" step="0.01" min="0" class="vIntegerField" placeholder="{{ v.permit.get_unit_display }}" aria-label="Quantity loaded">
+<input name="destination" class="vTextField" style="width:10em" placeholder="Destination" aria-label="Destination">
+<label><input type="checkbox" name="collected" checked> Collected</label>
+<input type="submit" value="Check out"></form></td></tr>
+{% empty %}<tr><td colspan="5" class="quiet">No vehicle is checked in.</td></tr>{% endfor %}
+</table></div>
 
-<div class="card shadow-sm"><div class="card-header">Today's register</div>
-<table class="table table-sm mb-0" data-search="Search the register"><thead><tr><th>Permit</th><th>Holder</th><th>Vehicle</th><th>In</th><th>Out</th><th>Quantity</th><th>Collected</th><th>Monitor</th></tr></thead>
-{% for v in register %}<tr><td>{{ v.permit.reference }}</td><td>{{ v.permit.holder.name }}</td><td>{{ v.vehicle_reg|default:"—" }}</td><td>{{ v.checked_in_at|time:"H:i"|default:"" }}</td><td>{{ v.checked_out_at|time:"H:i"|default:"" }}</td><td>{% if v.quantity %}{{ v.quantity|floatformat:"-2" }} {{ v.permit.get_unit_display }}{% endif %}</td><td>{% if v.checked_out_at %}{% if v.collected %}&#10004;{% else %}No{% endif %}{% else %}On site{% endif %}</td><td>{{ v.checked_in_by.get_full_name|default:"" }}</td></tr>
-{% empty %}<tr><td colspan="8" class="text-muted">No checks today.</td></tr>{% endfor %}</table></div>
+<div class="module" id="changelist"><h2>Today's register</h2>
+<div class="results"><table id="result_list" class="w-100" data-search="Search the register"><thead><tr><th>Permit</th><th>Holder</th><th>Vehicle</th><th>In</th><th>Out</th><th>Quantity</th><th>Collected</th><th>Monitor</th></tr></thead>
+{% for v in register %}<tr><td>{{ v.permit.reference }}</td><td>{{ v.permit.holder.name }}</td><td>{{ v.vehicle_reg|default:"—" }}</td><td>{{ v.checked_in_at|time:"H:i"|default:"" }}</td><td>{{ v.checked_out_at|time:"H:i"|default:"" }}</td><td>{% if v.quantity %}{{ v.quantity|floatformat:"-2" }} {{ v.permit.get_unit_display }}{% endif %}</td><td>{% if v.checked_out_at %}{% if v.collected %}<img src="/static/admin/img/icon-yes.svg" alt="Yes">{% else %}<img src="/static/admin/img/icon-no.svg" alt="No">{% endif %}{% else %}On site{% endif %}</td><td>{{ v.checked_in_by.get_full_name|default:"" }}</td></tr>
+{% empty %}<tr><td colspan="8" class="quiet">No checks today.</td></tr>{% endfor %}</table></div></div>
 {% endblock %}

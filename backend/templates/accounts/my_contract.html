@@ -38,7 +38,7 @@
 <label class="form-label mt-2" for="r-qty">{{ c.unit|capfirst }}</label>
 <input class="form-control mb-1" id="r-qty" name="quantity" inputmode="decimal" value="{{ post.quantity|default:'1' }}">
 {% if errors.quantity %}<div class="text-danger small">{{ errors.quantity|join:" " }}</div>{% endif %}
-<div class="submit-row m-0 mt-2"><button class="btn btn-primary">Submit report</button></div></form></div>
+<div class="submit-row"><input type="submit" class="default" value="Submit report"></div></form></div>
 {% endif %}
 </div></div>
 {% endblock %}

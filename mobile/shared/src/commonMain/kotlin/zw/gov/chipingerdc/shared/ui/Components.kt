@@ -217,7 +217,7 @@ fun Caption(title: String, color: Color = CrdcColors.Green) {
         modifier = Modifier.fillMaxWidth().background(color).padding(horizontal = 8.dp, vertical = 8.dp))
 }
 
-/** One row of a Django admin results table. Long-press it to get its [actions] (edit, delete, …) in a ⋮ menu. */
+/** One row of a Django admin results table. Tap opens it; a long press pops up its [actions] (edit, delete, …). */
 @Composable
 fun RowCard(
     title: String,
@@ -245,13 +245,12 @@ fun RowCard(
                 if (trailing != null) Text(trailing, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Body)
                 if (status != null) StatusChip(status, statusCode ?: status)
             }
-            if (selected) Spacer(Modifier.width(30.dp))   // room for the ⋮ button
         }
     }
 }
 
 /**
- * Something a user can do to an item, offered in its long-press (⋮) menu. [confirm] names the item and asks first;
+ * Something a user can do to an item, offered when it is long-pressed (or as a pill on its record screen). [confirm] names the item and asks first;
  * [onReason] asks for a reason as well and passes it on; [shareText] makes it a "Share" item.
  */
 data class ItemAction(val label: String, val danger: Boolean = false, val confirm: String? = null,
@@ -267,52 +266,65 @@ fun removeAction(what: String, onRemove: () -> Unit) = ItemAction("Remove", dang
 fun shareAction(text: String) = ItemAction("Share", shareText = text)
 
 /**
- * An item that a tap opens and a long press selects: the item is highlighted, a ⋮ button appears on it and the menu of
- * [actions] opens. Tapping the item again (or picking an action) clears the selection. With no actions it is a plain tap target.
+ * A list item, as a row of the admin's results table: a tap opens it; a long press pops its [actions] up beside it
+ * (no menu icon). The item stays highlighted while its options are showing. With no actions it is a plain tap target.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LongPressItem(actions: List<ItemAction>, onClick: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable (selected: Boolean) -> Unit) {
-    var selected by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val press = when {
         actions.isEmpty() && onClick == null -> Modifier
         actions.isEmpty() -> Modifier.clickable { onClick?.invoke() }
         else -> Modifier.combinedClickable(
-            onClick = { if (selected) { selected = false; menu = false } else onClick?.invoke() },
+            onClick = { onClick?.invoke() },
             onLongClick = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                selected = true; menu = true
+                menu = true
             },
         )
     }
     Box(modifier.fillMaxWidth().then(press)) {
-        content(selected)
-        if (selected && actions.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)) {
-            MenuDots { menu = true }
-            ActionsMenu(actions, menu, onDismiss = { menu = false }, onDone = { selected = false })
-        }
-    }
-}
-
-/** A ⋮ button that opens [actions] – for detail screens, where there is no list row to long-press. Shows nothing when there are none. */
-@Composable
-fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
-    if (actions.isEmpty()) return
-    var menu by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-        Box {
-            MenuDots { menu = true }
+        content(menu)
+        if (actions.isNotEmpty()) Box(Modifier.align(Alignment.BottomStart).padding(start = 24.dp)) {
             ActionsMenu(actions, menu, onDismiss = { menu = false }, onDone = {})
         }
     }
 }
 
+/**
+ * The admin's object-tools: grey pills at the top of a record screen (Edit, Print, Share …). A danger action
+ * (Delete, Withdraw) is a red pill at the end. Shows nothing when there are none.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MenuDots(onClick: () -> Unit) {
-    Box(Modifier.width(32.dp).height(36.dp).clickable { onClick() }, contentAlignment = Alignment.Center) {
-        Text("⋮", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CrdcColors.Medium)
+fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
+    if (actions.isEmpty()) return
+    var asking by remember { mutableStateOf<ItemAction?>(null) }
+    val share = zw.gov.chipingerdc.shared.rememberShareText()
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        actions.forEach { a ->
+            Box(
+                Modifier.background(if (a.danger) CrdcColors.Danger else Color(0xFF999999), RoundedCornerShape(15.dp))
+                    .clickable {
+                        when {
+                            a.shareText != null -> share(a.shareText)
+                            a.confirm != null -> asking = a
+                            else -> a.onClick()
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 6.dp),
+            ) { Text(a.label.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp) }
+        }
+    }
+    asking?.let { a ->
+        val withReason = a.onReason
+        if (withReason != null) ReasonDialog("${a.label} ${a.confirm}?", a.label, onConfirm = { r -> withReason(r) }) { asking = null }
+        else ConfirmDialog("${a.label} ${a.confirm}?", "Do you want to continue?", a.label, onConfirm = { a.onClick() }) { asking = null }
     }
 }
 
@@ -463,6 +475,7 @@ fun ChoicePicker(label: String, choices: List<Pair<String, String>>, selected: S
 /** Square admin button. Danger -> red, Blue (secondary) -> grey, everything else -> council green. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, color: Color = CrdcColors.Green) {
+    if (LocalObjectTools.current) return ToolPill(text, onClick, if (color == CrdcColors.Danger) CrdcColors.Danger else Color(0xFF999999))
     val bg = when (color) {
         CrdcColors.Danger -> CrdcColors.Danger
         CrdcColors.Blue -> CrdcColors.CloseButton
@@ -472,8 +485,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, bu
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) =
-    AdminButton(text, onClick, CrdcColors.CloseButton, true, false, modifier)
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) {
+    if (LocalObjectTools.current) ToolPill(text, onClick) else AdminButton(text, onClick, CrdcColors.CloseButton, true, false, modifier)
+}
 
 @Composable
 fun AdminButton(text: String, onClick: () -> Unit, bg: Color, enabled: Boolean, busy: Boolean, modifier: Modifier) {
@@ -656,10 +670,33 @@ fun ActionPanel(title: String, fields: List<FieldSpec>, buttons: List<Pair<Strin
     }
 }
 
-/** A screen's main action button above its list, with the same side margins as the list. */
+/** True inside [ObjectTools]: buttons there are drawn as the admin's grey object-tools pills. */
+val LocalObjectTools = compositionLocalOf { false }
+
+/**
+ * The admin's object-tools: the screen's own links ("+ Add …", "Edit", "Open the letter") as small grey pills on the
+ * right, above the content. Any PrimaryButton / SecondaryButton inside is drawn as a pill.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ObjectTools(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalObjectTools provides true) {
+        androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    }
+}
+
+@Composable
+private fun ToolPill(text: String, onClick: () -> Unit, bg: Color = Color(0xFF999999)) {
+    Box(Modifier.background(bg, RoundedCornerShape(15.dp)).clickable { onClick() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Text(text.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp)
+    }
+}
+
+/** A list screen's own links ("+ Add …") as object-tools pills above the list, with the list's side margins. */
 @Composable
 fun TopAction(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) { content() }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { ObjectTools { content() } }
 }
 
 

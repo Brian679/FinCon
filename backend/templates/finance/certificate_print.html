@@ -34,5 +34,5 @@ who died on <strong>{{ c.event_date|date:"d F Y" }}</strong>, at <strong>{{ c.pl
 <div class="row mt-5"><div class="col"><hr>{{ c.decided_by.get_full_name }}<br><small>{{ c.decided_by.get_role_display }}</small></div><div class="col"><hr>Council stamp</div></div>
 <p class="small mt-4 text-muted">Verify with the council quoting number {{ c.number }}.</p>
 </div></div>
-<div class="text-center mt-3 no-print"><button class="btn btn-primary" onclick="window.print()">Print</button></div>
+<div class="submit-row no-print"><a href="#" class="button default" data-print>Print</a></div>
 {% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div class="delete-confirmation">
+<p>Return the work report of {{ r.date|date:"d M Y" }} to {{ c.user.get_full_name }}: “{{ r.work_done|truncatechars:120 }}”?</p>
+<form method="post" action="{% url 'accounts:contract' c.pk %}">{% csrf_token %}<input type="hidden" name="report" value="{{ r.pk }}"><input type="hidden" name="action" value="return">
+<fieldset class="module aligned"><div class="form-row"><div class="flex-container"><label class="required" for="rt-note">Reason:</label>
+<textarea id="rt-note" name="note" rows="2" cols="60" class="vLargeTextField" required></textarea></div></div></fieldset>
+<div><input type="submit" value="Return the report"> <a href="{% url 'accounts:contract' c.pk %}" class="button cancel-link">No, take me back</a></div>
+</form></div>
+{% endblock %}

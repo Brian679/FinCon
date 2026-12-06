@@ -1,44 +1,46 @@
-{% extends "base.html" %}{% load more %}
+{% extends "base.html" %}{% load more admin_ui %}
 {% block content %}
 <h1>{{ p }}</h1>
-<div class="module"><h2>Stand</h2><table class="table table-sm">
-<tr><th>Stand number</th><td>{{ p.stand_number }}</td></tr>
-<tr><th>Place</th><td>{{ p.area|default:p.location }}{% if p.ward %}, ward {{ p.ward }}{% endif %}</td></tr>
-<tr><th>Use</th><td>{{ p.get_land_use_display }}{% if p.hectares %} · {{ p.hectares }} ha{% endif %}</td></tr>
-{% if p.business_name %}<tr><th>Shop / business</th><td>{{ p.business_name }}</td></tr>{% endif %}
-<tr><th>Owner</th><td><a href="{% url 'finance:account' p.account.pk %}">{{ p.account.name }}</a> · {{ p.account.account_number }} · {{ p.account.phone }}</td></tr>
-<tr><th>Property code</th><td><strong style="font-size:1.2em;letter-spacing:1px">{{ p.link_code_display }}</strong>
- <a class="btn btn-sm btn-outline-primary ms-2" target="_blank" href="{% url 'finance:stand_codes' %}?ids={{ p.pk }}">Print code letter</a>
- {% if can_edit %}<form method="post" class="d-inline" onsubmit="return confirm('Issue a new code?')">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" name="new_code" value="1">Issue new code</button></form>{% endif %}
- <div class="small text-muted">Linked accounts:
- {% for u in linked_users %}{{ u.get_full_name|default:u.username }}{% if u.phone %} ({{ u.phone }}){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}nobody yet{% endfor %}.</div></td></tr>
-{% for t in tenants %}<tr><th>Rented by</th><td>{{ t.tenant.name }} · {{ t.tenant.account_number }}{% if t.business_name %} · {{ t.business_name }}{% endif %}</td></tr>{% endfor %}
-</table></div>
+<ul class="object-tools no-print"><li><a target="_blank" href="{% url 'finance:stand_codes' %}?ids={{ p.pk }}">Print code letter</a></li>
+{% if can_edit %}<li><form method="post" onsubmit="return confirm('Issue a new property code? The current code stops working.')">{% csrf_token %}<button name="new_code" value="1">Issue new code</button></form></li>{% endif %}
+<li><a href="#" data-print>Print</a></li></ul>
+<fieldset class="module aligned"><h2>Stand</h2>
+{% field "Stand number" %}{{ p.stand_number }}{% endfield %}
+{% field "Place" %}{{ p.area|default:p.location }}{% if p.ward %}, ward {{ p.ward }}{% endif %}{% endfield %}
+{% field "Use" %}{{ p.get_land_use_display }}{% if p.hectares %} · {{ p.hectares }} ha{% endif %}{% endfield %}
+{% if p.business_name %}{% field "Shop / business" %}{{ p.business_name }}{% endfield %}{% endif %}
+{% field "Owner" %}<a href="{% url 'finance:account' p.account.pk %}">{{ p.account.name }}</a> · {{ p.account.account_number }} · {{ p.account.phone }}{% endfield %}
+{% field "Property code" %}<strong style="font-size:1.2em;letter-spacing:1px">{{ p.link_code_display }}</strong>{% endfield %}
+{% field "Linked accounts" %}{% for u in linked_users %}{{ u.get_full_name|default:u.username }}{% if u.phone %} ({{ u.phone }}){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}Nobody yet{% endfor %}{% endfield %}
+{% for t in tenants %}{% field "Rented by" %}{{ t.tenant.name }} · {{ t.tenant.account_number }}{% if t.business_name %} · {{ t.business_name }}{% endif %}{% endfield %}{% endfor %}
+</fieldset>
 
 <div class="module"><h2>Beneficiaries ({{ beneficiaries|length }})</h2>
-<table class="table table-sm"><tr><th>Name</th><th>Relationship</th><th>National ID</th><th>Date of birth</th><th>Phone</th><th>Lives / works here</th><th>Added by</th>{% if can_edit %}<th></th>{% endif %}</tr>
-{% for b in beneficiaries %}<tr><td>{{ b.full_name }}</td><td>{{ b.get_relationship_display }}</td><td>{{ b.national_id }}</td><td>{{ b.date_of_birth|default:"" }}</td>
-<td>{{ b.phone }}</td><td>{{ b.lives_here|yesno:"Yes,No" }}</td><td>{{ b.added_by.get_full_name|default:"" }}</td>
-{% if can_edit %}<td class="text-end">{% more_menu b %}<form method="post" class="m-0">{% csrf_token %}<button class="dropdown-item" name="remove" value="{{ b.pk }}">No longer on this stand</button></form>{% endmore_menu %}</td>{% endif %}</tr>
-{% empty %}<tr><td colspan="8" class="text-muted">None recorded.</td></tr>{% endfor %}</table>
-{% if former %}<p class="small text-muted">Removed: {% for b in former %}{{ b.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<table class="w-100"><thead><tr><th>Name</th><th>Relationship</th><th>National ID</th><th>Date of birth</th><th>Phone</th><th>Lives / works here</th><th>Added by</th></tr></thead>
+{% for b in beneficiaries %}<tr{% if can_edit %} data-more{% endif %}><td>{{ b.full_name }}{% if can_edit %}{% row_menu b %}<form method="post">{% csrf_token %}<button name="remove" value="{{ b.pk }}">No longer on this stand</button></form>{% endrow_menu %}{% endif %}</td><td>{{ b.get_relationship_display }}</td><td>{{ b.national_id }}</td><td>{{ b.date_of_birth|default:"" }}</td>
+<td>{{ b.phone }}</td><td>{{ b.lives_here|yesno:"Yes,No" }}</td><td>{{ b.added_by.get_full_name|default:"" }}</td></tr>
+{% empty %}<tr><td colspan="7" class="quiet">None recorded.</td></tr>{% endfor %}</table>
+{% if former %}<p class="module-note">Removed: {% for b in former %}{{ b.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 </div>
 
 {% if can_edit %}
-<div class="module"><h2>Add a beneficiary</h2>
-<form method="post" class="row g-2">{% csrf_token %}
-<div class="col-md-4"><input class="form-control" name="full_name" placeholder="Full name" required></div>
-<div class="col-md-3"><select class="form-select" name="relationship">{% for v, l in relationships %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
-<div class="col-md-2"><input class="form-control" name="national_id" placeholder="National ID"></div>
-<div class="col-md-3"><input class="form-control" name="phone" placeholder="Phone"></div>
-<div class="col-md-3"><input class="form-control" type="date" name="date_of_birth"></div>
-<div class="col-md-5"><input class="form-control" name="notes" placeholder="Notes"></div>
-<div class="col-md-2"><label><input type="checkbox" name="lives_here" checked> Lives / works here</label></div>
-<div class="col-md-2"><button class="btn btn-primary">Save</button></div>
+<div class="module no-print"><h2>Add a beneficiary</h2>
+<form method="post">{% csrf_token %}
+<fieldset class="aligned">
+<div class="form-row"><div class="flex-container"><label class="required" for="b-name">Full name:</label><input id="b-name" class="vTextField" name="full_name" required></div></div>
+<div class="form-row"><div class="flex-container"><label for="b-rel">Relationship:</label><select id="b-rel" name="relationship">{% for v, l in relationships %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div></div>
+<div class="form-row"><div class="flex-container"><label for="b-nid">National ID:</label><input id="b-nid" class="vTextField" name="national_id"></div></div>
+<div class="form-row"><div class="flex-container"><label for="b-ph">Phone:</label><input id="b-ph" class="vTextField" name="phone"></div></div>
+<div class="form-row"><div class="flex-container"><label for="b-dob">Date of birth:</label><input id="b-dob" type="date" name="date_of_birth"></div></div>
+<div class="form-row"><div class="flex-container"><label for="b-notes">Notes:</label><input id="b-notes" class="vTextField" name="notes"></div></div>
+<div class="form-row"><div class="flex-container checkbox-row"><input id="b-lives" type="checkbox" name="lives_here" checked><label class="vCheckboxLabel" for="b-lives">Lives / works here</label></div></div>
+</fieldset>
+<div class="submit-row"><input type="submit" class="default" value="Save"></div>
 </form></div>
 {% endif %}
 
-{% if letters %}<div class="module"><h2>Letters & certificates for this stand</h2><table class="table table-sm">
+{% if letters %}<div class="module"><h2>Letters &amp; certificates for this stand</h2><table class="w-100">
+<thead><tr><th>Reference</th><th>Kind</th><th>Name</th><th>Number</th><th>Status</th></tr></thead>
 {% for c in letters %}<tr><td>{{ c.reference }}</td><td>{{ c.get_kind_display }}</td><td>{{ c.subject_name|default:c.applicant_name }}</td><td>{{ c.number }}</td><td>{{ c.get_status_display }}</td></tr>{% endfor %}
 </table></div>{% endif %}
 {% endblock %}

@@ -425,7 +425,7 @@ class AreaBoardLinkTests(CouncilTestCase):
         c.login(username="cashier", password=PW)
         area = TradingArea.objects.get(name="Checheche Growth Point")
         page = c.get(f"/staff/finance/areas/{area.pk}/")
-        self.assertContains(page, "Record payment")
+        self.assertContains(page, "Receive payment")     # in each owing stand's options
         self.assertContains(page, "/staff/finance/receipts/new/?account=")
 
 

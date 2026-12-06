@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="h3 mb-3">Receipting counter</h1>
+<h1>Receipting counter</h1>
 <div class="row g-3"><div class="col-lg-8">
 <div class="card shadow-sm"><div class="card-body">
 <form method="post">{% csrf_token %}
 {% include "generic/_form_fields.html" %}
-<div class="mt-4"><button class="btn btn-primary btn-lg">Issue receipt</button></div>
+<div class="submit-row"><input type="submit" class="default" value="Issue receipt"></div>
 </form></div></div></div>
 <div class="col-lg-4"><div class="card shadow-sm"><div class="card-body small">
 <h2 class="h6">Receipting rules</h2>
