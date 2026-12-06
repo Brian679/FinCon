@@ -120,6 +120,8 @@ class GenericListView(CapRequiredMixin, ListView):
     create_url_name = None
     create_caps = ()
     detail_url_name = None
+    edit_url_name = None   # rows get Edit in their ⋮ menu when the user may change them
+    edit_caps = ()
     extra_buttons = []  # [(label, url_name, caps)]
 
     def scope(self, qs):
@@ -187,14 +189,44 @@ class GenericListView(CapRequiredMixin, ListView):
             from django.urls import resolve
 
             self._detail_ok = True
+            self._detail_is_edit = False
             try:
+                from django.views.generic.edit import UpdateView
+
                 view = resolve(reverse(self.detail_url_name, args=[uuid.uuid4()])).func
-                caps = getattr(getattr(view, "view_class", None), "required_caps", ())
+                vc = getattr(view, "view_class", None)
+                caps = getattr(vc, "required_caps", ())
                 if caps and not self.request.user.has_cap(*caps):
                     self._detail_ok = False
+                self._detail_is_edit = bool(vc and issubclass(vc, UpdateView))
             except Exception:
                 pass
         return self._detail_ok
+
+    def _edit_name(self):
+        """The edit page for rows (declared, or "<detail>_edit" when it exists) if this user may use it."""
+        if not hasattr(self, "_edit_ok"):
+            import uuid
+
+            from django.urls import NoReverseMatch, resolve
+
+            name, caps = self.edit_url_name, self.edit_caps
+            if not name and self.detail_url_name:
+                name = self.detail_url_name + "_edit"
+            self._edit_ok = None
+            if name:
+                try:
+                    vc = getattr(resolve(reverse(name, args=[uuid.uuid4()])).func, "view_class", None)
+                    caps = caps or getattr(vc, "required_caps", ())
+                    if not caps or self.request.user.has_cap(*caps):
+                        self._edit_ok = name
+                except (NoReverseMatch, Exception):
+                    pass
+        return self._edit_ok
+
+    def row_actions(self, obj):
+        """Extra [(label, url)] for a row's ⋮ menu."""
+        return []
 
     def row_url(self, obj):
         if not self.detail_url_name or not self._detail_allowed():
@@ -216,7 +248,15 @@ class GenericListView(CapRequiredMixin, ListView):
                 else:
                     val = resolve(raw, accessor)
                     cells.append({"text": fmt(val), "num": isinstance(val, Decimal)})
-            rows.append({"cells": cells, "url": self.row_url(obj), "obj": obj})
+            url = self.row_url(obj)
+            row = {"cells": cells, "url": url, "obj": obj, "edit_url": None, "actions": self.row_actions(obj)}
+            if url and getattr(self, "_detail_is_edit", False):
+                row["edit_url"], row["open_url"] = url, None
+            else:
+                row["open_url"] = url
+                if self._edit_name():
+                    row["edit_url"] = reverse(self._edit_name(), args=[obj.pk])
+            rows.append(row)
         user = self.request.user
         ctx.update(
             title=self.title or self.model._meta.verbose_name_plural.title(),

@@ -118,3 +118,12 @@ actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> 
         else launcher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 }
+
+@Composable
+actual fun rememberShareText(): (String) -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return { text ->
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }
+        context.startActivity(android.content.Intent.createChooser(send, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

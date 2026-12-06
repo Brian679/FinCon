@@ -1,6 +1,6 @@
-{% extends "base.html" %}{% load deletion %}
+{% extends "base.html" %}{% load more deletion %}
 {% block content %}
-<h1 class="h4">{{ c.reference }} – {{ c.subject }} <span class="badge text-bg-secondary">{{ c.get_status_display }}</span>{% if c.ack_breached %} <span class="badge text-bg-danger">48h standard breached</span>{% endif %} {% delete_button c "/staff/complaints/" %}</h1>
+<h1 class="h4">{{ c.reference }} – {{ c.subject }} <span class="badge text-bg-secondary">{{ c.get_status_display }}</span>{% if c.ack_breached %} <span class="badge text-bg-danger">48h standard breached</span>{% endif %} <span class="float-end">{% more_menu c print=True share=request.path next="/staff/complaints/" label="Options" %}{% endmore_menu %}</span></h1>
 <div class="row g-3"><div class="col-lg-7"><div class="card shadow-sm"><div class="card-body">
 <dl class="row mb-0">
 <dt class="col-sm-4 fw-normal text-muted">Type / channel</dt><dd class="col-sm-8">{{ c.get_kind_display }} via {{ c.get_channel_display }}</dd>

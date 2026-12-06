@@ -360,15 +360,26 @@ def may_offer(user, obj):
     return ok and not _paid(obj)
 
 
+NO_REASON_NEEDED = {"core.Notification"}      # clearing a notification needs no explanation
+
+
+def needs_reason(obj):
+    return _label(obj) not in NO_REASON_NEEDED
+
+
 @transaction.atomic
-def delete(user, obj):
-    """Delete ``obj`` for ``user`` (raises PermissionDenied / ValidationError with a plain message)."""
+def delete(user, obj, reason=None):
+    """Delete ``obj`` for ``user`` (raises PermissionDenied / ValidationError with a plain message).
+    ``reason`` is why it is being deleted; screens must ask for one (``None`` is only for internal callers)."""
     obj = type(obj).objects.select_for_update().get(pk=obj.pk)
-    reason = why_not(user, obj)
-    if reason:
-        if reason.startswith(("You cannot", "Only the", "Sign in")):
-            raise PermissionDenied(reason)
-        raise ValidationError(reason)
+    why = why_not(user, obj)
+    if why:
+        if why.startswith(("You cannot", "Only the", "Sign in")):
+            raise PermissionDenied(why)
+        raise ValidationError(why)
+    reason = (reason or "").strip() if reason is not None else None
+    if reason == "" and needs_reason(obj):
+        raise ValidationError("Give the reason for deleting this.")
     # its unpaid bills are cancelled so the resident no longer owes them
     for bill in _bills(obj):
         if bill.status == "UNPAID":
@@ -391,8 +402,17 @@ def delete(user, obj):
     if label_of_parent := {"departments.PlanFile": "plan"}.get(_label(obj)):
         parent = getattr(obj, label_of_parent)
         type(parent).objects.filter(pk=parent.pk).update(updated_at=timezone.now())     # the apps re-sync the parent's file list
-    audit.log(AuditLog.Action.DELETE, obj, user=user, message=f"Deleted {obj._meta.verbose_name}: {obj}")
+    msg = f"Deleted {obj._meta.verbose_name}: {obj}"
+    audit.log(AuditLog.Action.DELETE, obj, user=user, message=f"{msg}{REASON_MARK}{reason}" if reason else msg)
     return obj
+
+
+REASON_MARK = " – reason: "
+
+
+def reason_of(entry):
+    """The reason given when the record was deleted (from its audit entry)."""
+    return entry.message.split(REASON_MARK, 1)[1] if REASON_MARK in (entry.message or "") else ""
 
 
 # ------------------------------------------------------------------ the record behind a delete link
@@ -492,5 +512,6 @@ def deleted_records(user, q="", model=""):
             continue                                   # restored since (or not a council record)
         e.record, e.restore_why = obj, why_not_restore(user, obj, e)
         e.kind = obj._meta.verbose_name.capitalize()
+        e.reason = reason_of(e)
         out.append(e)
     return out

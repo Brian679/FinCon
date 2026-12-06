@@ -1,7 +1,11 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load more %}
 {% block content %}
-<h1>{{ title }} &nbsp;<span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% elif c.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ c.status_label }}</span></h1>
-<ul class="object-tools no-print">{% if not c.revoked_at %}<li><a href="{% url 'accounts:contract_edit' c.pk %}" class="changelink">Change</a></li>{% endif %}<li><a href="javascript:window.print()">Print</a></li></ul>
+<div class="page-head"><h1>{{ title }} &nbsp;<span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% elif c.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ c.status_label }}</span></h1>
+{% if manage and not c.revoked_at %}{% url 'accounts:contract_edit' c.pk as edit_url %}{% endif %}
+{% more_menu edit=edit_url print=True share=request.path label="Options" %}
+{% if assign_url %}<a class="dropdown-item" href="{{ assign_url }}">Assign a task</a>{% endif %}
+{% if manage and not c.revoked_at %}<form method="post" class="m-0">{% csrf_token %}<button class="dropdown-item" name="action" value="new_code" onclick="return confirm('Issue a new code? The current code stops working.')">Issue new access code</button></form>{% endif %}
+{% endmore_menu %}</div>
 {% if code %}<div class="module"><h2>Access code</h2>
 <p class="p-2 mb-0"><span class="font-monospace fs-3 fw-bold">{{ code }}</span></p>
 <p class="p-2 mb-0 small">Shown once only. Hand it to {{ c.user.get_full_name }} in person. It is entered in the username box with the password left empty.</p></div>{% endif %}
@@ -12,11 +16,16 @@
 <div class="form-row"><div class="flex-container"><label>National ID:</label><div class="readonly">{{ c.user.national_id }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Mobile number:</label><div class="readonly">{{ c.user.phone }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Email:</label><div class="readonly">{{ c.user.email|default:"–" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Engaged as:</label><div class="readonly">{{ c.engagement_label|default:c.position }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Position / assignment:</label><div class="readonly">{{ c.position }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Supervisor:</label><div class="readonly">{{ c.supervisor.get_full_name|default:"Head of department" }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Contracting firm:</label><div class="readonly">{{ c.firm|default:"–" }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Department:</label><div class="readonly">{{ c.get_department_display }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Contract period:</label><div class="readonly">{{ c.start_date|date:"d M Y" }} – {{ c.end_date|date:"d M Y" }}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Scope of work:</label><div class="readonly">{{ c.scope_of_work|default:"–"|linebreaksbr }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Deliverables / targets:</label><div class="readonly">{{ c.deliverables|default:"–"|linebreaksbr }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Rate:</label><div class="readonly">{% if c.rate is not None %}{{ c.currency }} {{ c.rate|floatformat:2 }} {{ c.get_rate_basis_display|lower }}{% else %}–{% endif %}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Contract value:</label><div class="readonly">{% if c.contract_value is not None %}{{ c.currency }} {{ c.contract_value|floatformat:2 }}{% else %}–{% endif %}</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Access code:</label><div class="readonly">ending …{{ c.code_hint }} (issued {{ c.code_issued_at|date:"d M Y H:i" }})</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Issued by:</label><div class="readonly">{{ c.issued_by.get_full_name }}, {{ c.issued_at|date:"d M Y" }}</div></div></div>
 {% if c.revoked_at %}<div class="form-row"><div class="flex-container"><label>Revoked:</label><div class="readonly">{{ c.revoked_at|date:"d M Y H:i" }} by {{ c.revoked_by.get_full_name }} – {{ c.revoke_reason }}</div></div></div>{% endif %}
@@ -25,11 +34,25 @@
 <thead><tr><th>Currency</th><th class="text-end">Receipts</th><th class="text-end">Total collected</th><th class="text-end">Not yet cashed up</th></tr></thead>
 {% for r in collections %}<tr><td>{{ r.currency }}</td><td class="text-end">{{ r.count }}</td><td class="text-end">{{ r.total|floatformat:2 }}</td>
 <td class="text-end{% if r.outstanding %} text-danger fw-bold{% endif %}">{{ r.outstanding|floatformat:2 }}</td></tr>{% endfor %}</table></div>{% endif %}
-<div class="module"><h2>Features they may use</h2><table class="w-100">{% for f in feature_labels %}<tr><td>{{ f }}</td></tr>{% endfor %}</table></div>
-<div class="module"><h2>Activity</h2><table class="w-100">
+<div class="module"><h2>Duties</h2><table class="w-100">{% for f in feature_labels %}<tr><td>{{ f }}</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Work reports</h2>
+<p class="p-2 mb-0 small">Confirmed: {{ earnings.confirmed|floatformat:-2 }} {{ c.unit }}{% if earnings.earned is not None %} · Earned: {{ c.currency }} {{ earnings.earned|floatformat:2 }}{% endif %}{% if earnings.balance is not None %} · Contract balance: {{ c.currency }} {{ earnings.balance|floatformat:2 }}{% endif %}{% if earnings.pending %} · <span class="text-warning-emphasis fw-bold">{{ earnings.pending }} awaiting confirmation</span>{% endif %}</p>
+<table class="w-100"><thead><tr><th>Date</th><th>Work done</th><th class="text-end">{{ c.unit|capfirst }}</th><th>Status</th>{% if can_review %}<th class="no-print"></th>{% endif %}</tr></thead>
+{% for r in reports %}<tr><td class="text-nowrap">{{ r.date|date:"d M Y" }}</td><td>{{ r.work_done|linebreaksbr }}{% if r.location %}<div class="small text-muted">{{ r.location }}</div>{% endif %}</td>
+<td class="text-end">{{ r.quantity|floatformat:-2 }}</td>
+<td>{{ r.get_status_display }}{% if r.reviewed_by %}<div class="small text-muted">{{ r.reviewed_by.get_full_name }}{% if r.review_note %} – {{ r.review_note }}{% endif %}</div>{% endif %}</td>
+{% if can_review %}<td class="no-print text-end">{% if r.status == "SUBMITTED" %}<div class="dropdown more-menu d-inline-block"><button class="btn btn-sm btn-light border more-btn" type="button" data-bs-toggle="dropdown" aria-label="More options">&#8942;</button>
+<div class="dropdown-menu dropdown-menu-end shadow p-2" style="min-width:16rem"><form method="post">{% csrf_token %}<input type="hidden" name="report" value="{{ r.pk }}">
+<button class="dropdown-item" name="action" value="confirm">Confirm</button><div class="dropdown-divider"></div>
+<input class="form-control form-control-sm mb-1" name="note" placeholder="Reason for returning"><button class="dropdown-item text-danger" name="action" value="return">Return</button></form></div></div>{% endif %}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="5" class="quiet">No work reports.</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Tasks</h2><table class="w-100"><thead><tr><th>Ref.</th><th>Task</th><th>Due</th><th>Status</th></tr></thead>
+{% for t in tasks %}<tr><td><a href="{% url 'workflow:task' t.pk %}">{{ t.reference }}</a></td><td>{{ t.title }}</td><td>{{ t.due_date|date:"d M Y"|default:"–" }}</td><td>{{ t.get_status_display }}</td></tr>
+{% empty %}<tr><td colspan="4" class="quiet">No tasks.</td></tr>{% endfor %}</table></div>
+{% if manage %}<div class="module"><h2>Activity</h2><table class="w-100">
 <thead><tr><th>Date</th><th>Action</th><th>Record</th><th>Details</th><th>Channel</th></tr></thead>
 {% for a in activity %}<tr><td class="small text-nowrap">{{ a.timestamp|date:"d M Y H:i" }}</td><td>{{ a.get_action_display }}</td><td class="small">{{ a.model }} {{ a.object_repr }}</td><td class="small">{{ a.message }}</td><td class="small">{{ a.channel }}</td></tr>
-{% empty %}<tr><td colspan="5" class="quiet">No activity.</td></tr>{% endfor %}</table></div>
+{% empty %}<tr><td colspan="5" class="quiet">No activity.</td></tr>{% endfor %}</table></div>{% endif %}
 </div>
 <div class="col-xl-5 no-print">
 {% if can_cashup %}
@@ -39,9 +62,7 @@
 <input class="form-control mb-2" name="notes" placeholder="Notes">
 <div class="submit-row m-0"><button class="btn btn-primary" name="action" value="cashup">Record cash-up</button></div></form></div>
 {% endif %}
-{% if not c.revoked_at %}
-<div class="module"><h2>New access code</h2><form method="post" class="p-2">{% csrf_token %}
-<div class="submit-row m-0"><button class="btn btn-primary" name="action" value="new_code" onclick="return confirm('Issue a new code? The current code stops working.')">Issue new code</button></div></form></div>
+{% if manage and not c.revoked_at %}
 <div class="module"><h2>Revoke access</h2><form method="post" class="p-2">{% csrf_token %}
 <input class="form-control mb-2" name="reason" placeholder="Reason" required>
 <div class="submit-row m-0"><button class="btn btn-danger" name="action" value="revoke">Revoke</button></div></form></div>

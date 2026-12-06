@@ -17,7 +17,7 @@ required before a stand is allocated USD {{ required|floatformat:2 }} ({{ object
 <div class="row g-2 mb-2"><div class="col"><label class="form-label small mb-0">Percentage to pay before a stand is allocated</label>
 <input class="form-control" name="percent" type="number" min="1" max="100" value="{{ default_percent }}"></div>
 <div class="col"><label class="form-label small mb-0">Days to pay</label><input class="form-control" name="pay_days" type="number" min="1" max="365" value="30"></div></div>
-<p class="small text-muted mb-2">The stand number is allocated automatically from the register once the applicant has paid the percentage above.</p>
+
 {% endif %}
 {% if object.status == 'RECEIVED' %}<button class="btn btn-outline-primary" name="action" value="shortlist">Shortlist</button>{% endif %}
 {% if 'stands.allocate' in user.capabilities %}<button class="btn btn-success" name="action" value="approve">Approve – send the approval letter</button>{% endif %}

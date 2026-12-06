@@ -137,9 +137,12 @@ fun PermitsScreen(ctx: CCtx) {
                 val status = p.s("status")
                 val active = status == "ACTIVE"
                 val issued = status in listOf("ACTIVE", "COLLECTED", "EXPIRED", "SUSPENDED")
-                val actions = if (p.s("can_delete") == "true") listOf(zw.gov.chipingerdc.shared.ui.deleteAction("permit application ${p.s("reference")}") {
-                    ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}")
-                }) else emptyList()
+                val actions = buildList {
+                    add(zw.gov.chipingerdc.shared.ui.shareAction("${p.s("permit_type_label")} permit ${p.s("reference")} – ${p.s("status_label")}\nChipinge Rural District Council"))
+                    if (p.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction("permit application ${p.s("reference")}") {
+                        ctx.sdk.deleteRecord(Entities.RESOURCE_PERMITS, p.s("id"), "Delete permit ${p.s("reference")}", it)
+                    })
+                }
                 zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard("${p.s("permit_type_label")} – ${p.s("reference")}") {
                     if (issued) KeyValue("Permit number", p.s("reference"))
                     if (p.s("collection_date").isNotBlank()) KeyValue("Collection date", prettyDate(p.s("collection_date")))

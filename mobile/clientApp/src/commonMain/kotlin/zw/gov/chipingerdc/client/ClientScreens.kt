@@ -306,8 +306,11 @@ fun ProblemsScreen(ctx: CCtx) {
             if (list.isEmpty()) item { Empty("No reports.") }
             items(list.matching(listQuery), key = { it.id }) { s ->
                 RowCard(s.categoryLabel, "${s.reference} · ${s.location}\n${s.resolution}", null, s.statusLabel, s.status, s.localNote,
-                    actions = if (s.canDelete) listOf(zw.gov.chipingerdc.shared.ui.deleteAction("report ${s.reference}") {
-                        ctx.sdk.deleteRecord(Entities.SERVICE_REQUESTS, s.id, "Delete report ${s.reference}") }) else emptyList())
+                    actions = buildList {
+                        add(zw.gov.chipingerdc.shared.ui.shareAction("${s.reference} – ${s.categoryLabel} – ${s.statusLabel}\nChipinge Rural District Council"))
+                        if (s.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("report ${s.reference}") {
+                            ctx.sdk.deleteRecord(Entities.SERVICE_REQUESTS, s.id, "Delete report ${s.reference}", it) })
+                    })
             }
         }
     }
@@ -361,7 +364,7 @@ fun NotificationsScreen(ctx: CCtx) {
                 val actions = buildList {
                     add(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(CScreen.NotificationDetail(n.id)) })
                     if (!n.isRead) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as read") { markNotificationRead(ctx, n) })
-                    add(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") { ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification") })
+                    add(zw.gov.chipingerdc.shared.ui.removeAction("this notification") { ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification") })
                 }
                 RowCard(n.title, n.body + "\n" + prettyDate(n.createdAt), null, if (n.isRead) null else "New", "PENDING", actions = actions) {
                     ctx.go(CScreen.NotificationDetail(n.id))
@@ -383,7 +386,7 @@ fun NotificationDetailScreen(ctx: CCtx, id: String) {
     val n by ctx.sdk.observeOne(Entities.NOTIFICATIONS, id, AppNotification.serializer()).collectAsState(initial = null)
     androidx.compose.runtime.LaunchedEffect(n?.id, n?.isRead) { n?.let { markNotificationRead(ctx, it) } }
     AppScreen("Notification", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
+        zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.removeAction("this notification") {
             ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, id, "Delete notification")
             ctx.back()
         }))

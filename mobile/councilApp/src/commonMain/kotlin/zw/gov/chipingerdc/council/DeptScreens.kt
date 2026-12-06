@@ -206,7 +206,7 @@ fun NotificationsScreen(ctx: Ctx) {
                 val actions = buildList {
                     add(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(Screen.NotificationDetail(n.id)) })
                     if (!n.isRead) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as read") { markRead() })
-                    add(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
+                    add(zw.gov.chipingerdc.shared.ui.removeAction("this notification") {
                         ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, n.id, "Delete notification")
                     })
                 }
@@ -327,7 +327,7 @@ fun NotificationDetailScreen(ctx: Ctx, id: String) {
         }
     }
     AppScreen("Notification", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.deleteAction("this notification") {
+        zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.removeAction("this notification") {
             ctx.sdk.deleteRecord(Entities.NOTIFICATIONS, id, "Delete notification")
             ctx.back()
         }))

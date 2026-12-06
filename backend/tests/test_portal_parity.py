@@ -39,7 +39,7 @@ class ClientWebsiteParityTests(CouncilTestCase):
         # no approval needed: the letter is ready straight away, and only its owner can open it
         self.assertEqual(req.status, CertificateRequest.Status.ISSUED)
         self.assertRedirects(r, "/portal/letters/", fetch_redirect_response=False)
-        self.assertContains(c.get("/portal/letters/"), "Print")
+        self.assertContains(c.get("/portal/letters/"), "View / print")
         self.assertContains(c.get(f"/portal/letters/{req.pk}/"), "Tsitsi Mapfumo")
         self.assertEqual(self.web("resident").get(f"/portal/letters/{req.pk}/").status_code, 404)
 

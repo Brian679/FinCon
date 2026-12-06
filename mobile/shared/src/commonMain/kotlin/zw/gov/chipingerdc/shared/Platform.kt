@@ -49,3 +49,7 @@ internal fun fmt6(v: Double): String {
  *  [onResult] gets the position, or null and the reason it could not be found. */
 @Composable
 expect fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> Unit
+
+/** Share a short text (a record's reference and details): the phone's share sheet; on computers it is copied to the clipboard. */
+@Composable
+expect fun rememberShareText(): (String) -> Unit

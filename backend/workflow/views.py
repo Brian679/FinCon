@@ -38,7 +38,8 @@ class TaskList(GenericListView):
 
 @cap_required("tasks.assign_any", "tasks.assign_department")
 def task_new(request):
-    form = forms.TaskForm(request.POST or None, user=request.user)
+    initial = {k: request.GET[k] for k in ("assigned_to", "department", "title", "kind") if k in request.GET}
+    form = forms.TaskForm(request.POST or None, user=request.user, initial=initial)
     if request.method == "POST" and form.is_valid():
         task = run_action(request, services.create_task, success="Task sent.", **form.cleaned_data)
         if task:
@@ -413,7 +414,7 @@ def fund_form(request, pk=None):
             formset.save()
             obj.recalc_total()
         if "submit" in request.POST:
-            run_action(request, fr.submit, obj, success="Request submitted – you will be notified at every stage.")
+            run_action(request, fr.submit, obj, success="Request submitted.")
         else:
             messages.success(request, "Saved as draft.")
         return redirect("workflow:fund", pk=obj.pk)
@@ -476,7 +477,7 @@ def fund_action(request, pk):
     a = request.POST.get("action")
     note = request.POST.get("comment", "").strip()
     if a == "submit":
-        run_action(request, fr.submit, req, success="Submitted – you will be notified at every stage.")
+        run_action(request, fr.submit, req, success="Submitted.")
     elif a in ("approve", "reject", "return"):
         run_action(request, fr.decide, req, a, note, success={"approve": "Approved – sent to the next stage.", "reject": "Rejected.",
                                                               "return": "Returned to the requester."}[a])
@@ -485,10 +486,10 @@ def fund_action(request, pk):
     elif a == "cancel":
         run_action(request, fr.cancel, req, note, success="Request cancelled.")
     elif a == "confirm":
-        run_action(request, fr.confirm_purchase, req, note, success="Purchase confirmed – Finance now prepares the payment.")
+        run_action(request, fr.confirm_purchase, req, note, success="Purchase confirmed.")
     elif a == "pay":
         v = run_action(request, fr.prepare_payment, req, method=request.POST.get("method") or None,
-                       success="Payment voucher prepared – it now goes through payment approval.")
+                       success="Payment voucher prepared.")
         if v:
             return redirect("finance:voucher", pk=v.pk)
     return redirect("workflow:fund", pk=pk)

@@ -59,9 +59,10 @@ fun CertificatesScreen(ctx: CCtx) {
             if (list.isEmpty()) item { Empty("No letters or certificates.") }
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { c ->
                 val actions = buildList {
-                    if (c.status == "ISSUED") add(zw.gov.chipingerdc.shared.ui.ItemAction("Print") { ctx.go(CScreen.CertificateView(c.id)) })
+                    if (c.status == "ISSUED") add(zw.gov.chipingerdc.shared.ui.ItemAction("View / print") { ctx.go(CScreen.CertificateView(c.id)) })
+                    add(zw.gov.chipingerdc.shared.ui.shareAction("${c.kindLabel} ${c.reference} – ${c.statusLabel}\nChipinge Rural District Council"))
                     if (c.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("request ${c.reference}") {
-                        ctx.sdk.deleteRecord(Entities.CERTIFICATES, c.id, "Delete ${c.kindLabel} ${c.reference}")
+                        ctx.sdk.deleteRecord(Entities.CERTIFICATES, c.id, "Delete ${c.kindLabel} ${c.reference}", it)
                     })
                 }
                 zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard(c.kindLabel.ifBlank { c.kind }) {

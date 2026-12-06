@@ -121,6 +121,8 @@ sealed interface Screen {
     data object Contracts : Screen
     data object NewContract : Screen
     data class ContractDetail(val id: Int) : Screen
+    data object MyContract : Screen
+    data class NewTaskFor(val userId: Long) : Screen
     // finance & administration registers (same as the staff website)
     data object Vouchers : Screen
     data class NewVoucher(val poId: String?) : Screen
@@ -341,6 +343,8 @@ private fun CouncilScreens(ctx: Ctx) {
         Screen.Contracts -> ContractsScreen(ctx)
         Screen.NewContract -> ContractFormScreen(ctx)
         is Screen.ContractDetail -> ContractDetailScreen(ctx, s.id)
+        Screen.MyContract -> MyContractScreen(ctx)
+        is Screen.NewTaskFor -> NewTaskScreen(ctx, s.userId)
         Screen.Vouchers -> VouchersScreen(ctx)
         is Screen.NewVoucher -> NewVoucherScreen(ctx, s.poId)
         Screen.CashUps -> CashUpsScreen(ctx)

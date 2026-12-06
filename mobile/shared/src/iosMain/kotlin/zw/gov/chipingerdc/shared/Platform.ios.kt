@@ -144,3 +144,9 @@ actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> 
 
 /** iOS: decided from the kind of failure instead (see userError). */
 actual fun deviceHasNetwork(): Boolean? = null
+
+@Composable
+actual fun rememberShareText(): (String) -> Unit {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    return { text -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }
+}

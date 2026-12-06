@@ -28,6 +28,7 @@ urlpatterns = [
     path("ceo/awaiting/", v.CeoAwaitingView.as_view(), name="ceo_awaiting"),
     path("map/", v.MapView.as_view(), name="map"),
     path("contracts/<int:pk>/", v.ContractView.as_view(), name="contract"),
+    path("my-contract/", v.MyContractView.as_view(), name="my_contract"),
     path("sync/pull/", v.PullView.as_view(), name="pull"),
     path("sync/push/", v.PushView.as_view(), name="push"),
     path("client/link-account/", v.LinkAccountView.as_view(), name="link_account"),

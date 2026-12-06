@@ -80,7 +80,7 @@ class User(AbstractUser):
             return set(roles.CLIENT_CAPS)
         if self.role == "CONTRACTOR":
             contract = getattr(self, "contract", None) if self.pk else None
-            return set(contract.caps) | {"dashboard", "tasks.view"} if contract is not None and contract.is_current else set()
+            return set(contract.caps) | {"dashboard", "tasks.view", "contracts.report"} if contract is not None and contract.is_current else set()
         caps = roles.capabilities_for(self.role)
         if self.is_superuser:
             caps |= {"users.manage", "audit.view_trail", "audit.view_all", "system.settings"}
@@ -162,10 +162,28 @@ class ContractAccess(models.Model):
     revoked_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     revoke_reason = models.CharField(max_length=255, blank=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+    engagement = models.CharField(max_length=40, blank=True)
+    supervisor = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="contracts_supervised")
+    rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    rate_basis = models.CharField(max_length=6, blank=True, choices=[("DAY", "Per day"), ("HOUR", "Per hour"), ("MONTH", "Per month"),
+                                                                     ("JOB", "Per job / item"), ("LUMP", "Lump sum")])
+    currency = models.CharField(max_length=3, default="USD")
+    contract_value = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    deliverables = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-issued_at"]
         verbose_name = "contracted personnel access"
+
+    @property
+    def engagement_label(self):
+        from .contracts import engagement_label
+
+        return engagement_label(self.department, self.engagement) if self.engagement else ""
+
+    @property
+    def unit(self):
+        return {"DAY": "days", "HOUR": "hours", "MONTH": "months", "JOB": "jobs", "LUMP": "milestones"}.get(self.rate_basis, "units")
 
     def __str__(self):
         return f"{self.reference} {self.user.get_full_name()}"
@@ -188,6 +206,32 @@ class ContractAccess(models.Model):
     @property
     def is_current(self):
         return self.status == "ACTIVE" and self.user.is_active
+
+
+class ContractReport(models.Model):
+    """Work done by contracted personnel, confirmed (or returned) by the supervisor or head of department."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "SUBMITTED", "Awaiting confirmation"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        RETURNED = "RETURNED", "Returned"
+
+    contract = models.ForeignKey(ContractAccess, on_delete=models.PROTECT, related_name="reports")
+    date = models.DateField()
+    work_done = models.TextField()
+    location = models.CharField(max_length=150, blank=True)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED, db_index=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-date", "-submitted_at"]
+
+    def __str__(self):
+        return f"{self.contract.reference} {self.date}"
 
 
 def safe_reverse(name, *args):

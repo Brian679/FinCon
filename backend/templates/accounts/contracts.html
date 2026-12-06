@@ -1,17 +1,19 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load more %}
 {% block content %}
 <h1>{{ title }}</h1>
-<ul class="object-tools"><li><a href="{% url 'accounts:contract_new' %}" class="addlink">Add</a></li></ul>
+{% if can_issue %}<ul class="object-tools"><li><a href="{% url 'accounts:contract_new' %}" class="addlink">Add</a></li></ul>{% endif %}
 <div class="module" id="changelist"><div class="results">
 <table id="result_list" data-search="Search name, reference or position">
-<thead><tr><th>Reference</th><th>Name</th><th>Position / assignment</th><th>Department</th><th>Contract period</th><th>Status</th><th>Last login</th></tr></thead>
+<thead><tr><th>Reference</th><th>Name</th><th>Engaged as</th><th>Department</th><th>Contract period</th><th>Status</th><th>Last login</th><th class="no-print"></th></tr></thead>
 <tbody>
-{% for c in contracts %}<tr>
-<th class="field-first"><a href="{% url 'accounts:contract' c.pk %}">{{ c.reference }}</a></th>
-<td>{{ c.user.get_full_name }}</td><td>{{ c.position }}{% if c.firm %} ({{ c.firm }}){% endif %}</td><td>{{ c.get_department_display }}</td>
+{% for c in contracts %}{% url 'accounts:contract' c.pk as open_url %}<tr data-more>
+<th class="field-first"><a href="{{ open_url }}">{{ c.reference }}</a></th>
+<td>{{ c.user.get_full_name }}</td><td>{{ c.engagement_label|default:c.position }}{% if c.engagement_label and c.position != c.engagement_label %}<div class="small text-muted">{{ c.position }}</div>{% endif %}{% if c.firm %}<div class="small text-muted">{{ c.firm }}</div>{% endif %}</td><td>{{ c.get_department_display }}</td>
 <td>{{ c.start_date|date:"d M Y" }} – {{ c.end_date|date:"d M Y" }}</td>
 <td><span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% elif c.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ c.status_label }}</span></td>
-<td>{{ c.last_used_at|date:"d M Y H:i"|default:"–" }}</td></tr>
-{% empty %}<tr><td colspan="7" class="quiet">No contracted personnel.</td></tr>{% endfor %}
+<td>{{ c.last_used_at|date:"d M Y H:i"|default:"–" }}</td>
+<td class="text-end no-print">
+{% more_menu share=open_url %}<a class="dropdown-item" href="{{ open_url }}">Open</a>{% if can_issue and not c.revoked_at %}{% if c.department == request.user.department or request.user.is_ceo %}<a class="dropdown-item" href="{% url 'accounts:contract_edit' c.pk %}">Edit</a>{% if c.is_current %}<a class="dropdown-item" href="{% url 'workflow:task_new' %}?assigned_to={{ c.user_id }}&department={{ c.department }}">Assign a task</a>{% endif %}{% endif %}{% endif %}{% endmore_menu %}</td></tr>
+{% empty %}<tr><td colspan="8" class="quiet">No contracted personnel.</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}

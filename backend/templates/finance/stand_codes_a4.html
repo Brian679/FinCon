@@ -44,7 +44,7 @@
   </table>
   <div class="code"><div class="lbl">PROPERTY CODE</div><div class="num">{{ p.link_code_display }}</div></div>
   <p>This code links the property above to an online account in the {{ COUNCIL.SHORT_NAME|default:"council" }} app and at {{ site }} (My properties › Link a property).</p>
-  <p class="warn">This code is confidential. A lost code is replaced on request; the previous code is then cancelled.</p>
+  <p class="warn">This code is confidential.</p>
   <div class="foot">{{ COUNCIL.NAME }} · Property code letter · {{ p.account.account_number }} / {{ p.stand_number }}</div>
 </div>
 {% endfor %}

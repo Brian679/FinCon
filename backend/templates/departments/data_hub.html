@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ title }}</h1>
-<p class="small quiet">Figures for every register in the system and the records that need fixing. Generated {{ generated|date:"d M Y H:i" }}.</p>
+<p class="small quiet">Generated {{ generated|date:"d M Y H:i" }}.</p>
 <div class="row g-3">
 {% for dept, items in registers %}
 <div class="col-md-6 col-xl-4"><div class="module"><h2>{{ dept }}</h2><table class="table table-sm mb-0" data-search="Search">

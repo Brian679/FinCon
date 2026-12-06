@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }} <span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% else %}secondary{% endif %}">{{ c.status_label }}</span></h1>
+<div class="row g-4">
+<div class="col-xl-7">
+<fieldset class="module aligned"><h2>{{ c.reference }} – {{ c.engagement_label|default:c.position }}</h2>
+<div class="form-row"><div class="flex-container"><label>Department:</label><div class="readonly">{{ c.get_department_display }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Position / assignment:</label><div class="readonly">{{ c.position }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Supervisor:</label><div class="readonly">{{ c.supervisor.get_full_name|default:c.issued_by.get_full_name }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Contract period:</label><div class="readonly">{{ c.start_date|date:"d M Y" }} – {{ c.end_date|date:"d M Y" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Scope of work:</label><div class="readonly">{{ c.scope_of_work|default:"–"|linebreaksbr }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Deliverables / targets:</label><div class="readonly">{{ c.deliverables|default:"–"|linebreaksbr }}</div></div></div>
+{% if c.rate is not None %}<div class="form-row"><div class="flex-container"><label>Rate:</label><div class="readonly">{{ c.currency }} {{ c.rate|floatformat:2 }} {{ c.get_rate_basis_display|lower }}</div></div></div>{% endif %}
+<div class="form-row"><div class="flex-container"><label>Duties:</label><div class="readonly">{{ feature_labels|join:"; " }}</div></div></div>
+</fieldset>
+<div class="module"><h2>Tasks</h2><table class="w-100"><thead><tr><th>Ref.</th><th>Task</th><th>Due</th><th>Status</th></tr></thead>
+{% for t in tasks %}<tr><td><a href="{% url 'workflow:task' t.pk %}">{{ t.reference }}</a></td><td>{{ t.title }}</td><td>{{ t.due_date|date:"d M Y"|default:"–" }}</td><td>{{ t.get_status_display }}</td></tr>
+{% empty %}<tr><td colspan="4" class="quiet">No tasks.</td></tr>{% endfor %}</table></div>
+<div class="module"><h2>Work reports</h2>
+<p class="p-2 mb-0 small">Confirmed: {{ earnings.confirmed|floatformat:-2 }} {{ c.unit }}{% if earnings.earned is not None %} · Earned: {{ c.currency }} {{ earnings.earned|floatformat:2 }}{% endif %}</p>
+<table class="w-100"><thead><tr><th>Date</th><th>Work done</th><th class="text-end">{{ c.unit|capfirst }}</th><th>Status</th></tr></thead>
+{% for r in reports %}<tr><td class="text-nowrap">{{ r.date|date:"d M Y" }}</td><td>{{ r.work_done|linebreaksbr }}{% if r.location %}<div class="small text-muted">{{ r.location }}</div>{% endif %}</td><td class="text-end">{{ r.quantity|floatformat:-2 }}</td>
+<td>{{ r.get_status_display }}{% if r.review_note %}<div class="small text-muted">{{ r.review_note }}</div>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="quiet">No work reports.</td></tr>{% endfor %}</table></div>
+</div>
+<div class="col-xl-5">
+{% if c.is_current %}
+<div class="module"><h2>Report work done</h2><form method="post" class="p-2" novalidate>{% csrf_token %}
+{% if errors.general %}<div class="alert alert-danger py-2">{{ errors.general|join:" " }}</div>{% endif %}
+<label class="form-label" for="r-date">Date</label>
+<input class="form-control mb-1" type="date" id="r-date" name="date" value="{{ post.date|default:today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required>
+{% if errors.date %}<div class="text-danger small">{{ errors.date|join:" " }}</div>{% endif %}
+<label class="form-label mt-2" for="r-work">Work done</label>
+<textarea class="form-control mb-1" id="r-work" name="work_done" rows="3" required>{{ post.work_done }}</textarea>
+{% if errors.work_done %}<div class="text-danger small">{{ errors.work_done|join:" " }}</div>{% endif %}
+<label class="form-label mt-2" for="r-loc">Location</label>
+<input class="form-control mb-1" id="r-loc" name="location" value="{{ post.location }}">
+<label class="form-label mt-2" for="r-qty">{{ c.unit|capfirst }}</label>
+<input class="form-control mb-1" id="r-qty" name="quantity" inputmode="decimal" value="{{ post.quantity|default:'1' }}">
+{% if errors.quantity %}<div class="text-danger small">{{ errors.quantity|join:" " }}</div>{% endif %}
+<div class="submit-row m-0 mt-2"><button class="btn btn-primary">Submit report</button></div></form></div>
+{% endif %}
+</div></div>
+{% endblock %}

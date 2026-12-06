@@ -250,11 +250,21 @@ fun RowCard(
     }
 }
 
-/** Something a user can do to an item, offered in its long-press (⋮) menu. [confirm] names the item and asks first. */
-data class ItemAction(val label: String, val danger: Boolean = false, val confirm: String? = null, val onClick: () -> Unit)
+/**
+ * Something a user can do to an item, offered in its long-press (⋮) menu. [confirm] names the item and asks first;
+ * [onReason] asks for a reason as well and passes it on; [shareText] makes it a "Share" item.
+ */
+data class ItemAction(val label: String, val danger: Boolean = false, val confirm: String? = null,
+                      val onReason: ((String) -> Unit)? = null, val shareText: String? = null, val onClick: () -> Unit = {})
 
-/** "Delete" for a long-press menu: asks "Delete [what]?" before [onDelete]. */
-fun deleteAction(what: String, onDelete: () -> Unit) = ItemAction("Delete", danger = true, confirm = what, onClick = onDelete)
+/** "Delete" for a long-press menu: asks "Delete [what]?" and the reason, then [onDelete] with that reason. */
+fun deleteAction(what: String, onDelete: (reason: String) -> Unit) = ItemAction("Delete", danger = true, confirm = what, onReason = onDelete)
+
+/** "Remove" for things that need no reason (e.g. a notification). */
+fun removeAction(what: String, onRemove: () -> Unit) = ItemAction("Remove", danger = true, confirm = what, onClick = onRemove)
+
+/** "Share" for a long-press menu: the record's reference and details, through the phone's share sheet. */
+fun shareAction(text: String) = ItemAction("Share", shareText = text)
 
 /**
  * An item that a tap opens and a long press selects: the item is highlighted, a ⋮ button appears on it and the menu of
@@ -309,19 +319,27 @@ private fun MenuDots(onClick: () -> Unit) {
 @Composable
 private fun ActionsMenu(actions: List<ItemAction>, expanded: Boolean, onDismiss: () -> Unit, onDone: () -> Unit) {
     var asking by remember { mutableStateOf<ItemAction?>(null) }
+    val share = zw.gov.chipingerdc.shared.rememberShareText()
     DropdownMenu(expanded, onDismiss, containerColor = Color.White) {
         actions.forEachIndexed { i, a ->
             if (a.danger && i > 0) HorizontalDivider(color = CrdcColors.Hairline)
             DropdownMenuItem(
                 text = { Text(a.label, fontSize = 15.sp, color = if (a.danger) CrdcColors.Danger else CrdcColors.Body) },
-                onClick = { onDismiss(); if (a.confirm != null) asking = a else { onDone(); a.onClick() } },
+                onClick = {
+                    onDismiss()
+                    when {
+                        a.shareText != null -> { onDone(); share(a.shareText) }
+                        a.confirm != null -> asking = a
+                        else -> { onDone(); a.onClick() }
+                    }
+                },
             )
         }
     }
     asking?.let { a ->
-        ConfirmDialog("${a.label} ${a.confirm}?",
-            if (a.danger) "This cannot be undone." else "Do you want to continue?",
-            a.label, onConfirm = { onDone(); a.onClick() }) { asking = null }
+        val withReason = a.onReason
+        if (withReason != null) ReasonDialog("${a.label} ${a.confirm}?", a.label, onConfirm = { r -> onDone(); withReason(r) }) { asking = null }
+        else ConfirmDialog("${a.label} ${a.confirm}?", "Do you want to continue?", a.label, onConfirm = { onDone(); a.onClick() }) { asking = null }
     }
 }
 
@@ -526,13 +544,19 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onCo
     )
 }
 
-/** A red "Delete" button that asks first. [what] names the item, e.g. "complaint CMP-2026-00012". */
+/** Asks for the reason before a delete; [confirm] stays disabled until one is typed. */
 @Composable
-fun DeleteButton(what: String, label: String = "Delete", modifier: Modifier = Modifier.fillMaxWidth(), onDelete: () -> Unit) {
-    var asking by remember { mutableStateOf(false) }
-    AdminButton(label, { asking = true }, CrdcColors.Danger, true, false, modifier)
-    if (asking) ConfirmDialog("Delete $what?", "This cannot be undone.",
-        "Delete", onDelete) { asking = false }
+fun ReasonDialog(title: String, confirm: String = "Delete", onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var reason by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = Radius4,
+        containerColor = Color.White,
+        title = { Text(title, fontSize = 18.sp, color = CrdcColors.Body) },
+        text = { Field("Reason", reason, { reason = it }, singleLine = false, minLines = 2) },
+        confirmButton = { AdminButton(confirm, { onConfirm(reason.trim()); onDismiss() }, CrdcColors.Danger, reason.isNotBlank(), false, Modifier) },
+        dismissButton = { AdminButton("Cancel", onDismiss, CrdcColors.CloseButton, true, false, Modifier) },
+    )
 }
 
 /** Approve / reject panel (submit-row with a default and a delete-style button). */

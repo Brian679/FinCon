@@ -51,7 +51,7 @@ def payroll_home(request):
             if n is not None:
                 messages.info(request, f"{n} new payslip(s) created as drafts.")
         elif action == "approve":
-            run_action(request, services.approve_payroll, y, m, success="Payroll approved – staff can see their payslips.")
+            run_action(request, services.approve_payroll, y, m, success="Payroll approved.")
         return redirect(f"{request.path}?period={y}-{m:02d}")
     slips = Payslip.objects.alive().filter(year=y, month=m).select_related("employee").order_by("employee__department", "employee__first_name")
     return render(request, "payroll/payroll.html", {
@@ -70,7 +70,7 @@ def payslip_detail(request, pk):
 
         bank = BankAccount.objects.filter(pk=request.POST.get("bank_account") or None).first()
         run_action(request, services.pay_payslip, slip, amount=request.POST.get("amount") or "0", method=request.POST.get("method", "EFT"),
-                   reference=request.POST.get("reference", "").strip(), bank_account=bank, success="Payment recorded – the employee is notified.")
+                   reference=request.POST.get("reference", "").strip(), bank_account=bank, success="Payment saved.")
         return redirect("payroll:payslip", pk=pk)
     from finance.models import BankAccount
 
@@ -96,7 +96,7 @@ def salary_edit(request, user_id):
     profile = getattr(emp, "salary", None)
     form = forms.SalaryForm(request.POST or None, instance=profile)
     if request.method == "POST" and form.is_valid():
-        if run_action(request, services.update_salary, emp, success="Salary saved (recorded in the audit trail).", **form.cleaned_data):
+        if run_action(request, services.update_salary, emp, success="Salary saved.", **form.cleaned_data):
             return redirect("payroll:salaries")
     return render(request, "generic/form.html", {"form": form, "title": f"Salary – {emp.get_full_name()} ({emp.role_label})"})
 

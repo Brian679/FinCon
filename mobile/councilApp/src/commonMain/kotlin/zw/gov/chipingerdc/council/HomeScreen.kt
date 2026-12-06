@@ -119,6 +119,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (full || me.can("calls.log")) add(Tile("Telephone Messages", Screen.PhoneMessages, openCalls, if (me.can("calls.log")) Screen.NewPhoneMessage else null))
     }
     val workflow = buildList {
+        if (me.can("contracts.report")) add(Tile("My contract", Screen.MyContract))
         add(Tile("Tasks", Screen.Tasks, myTasks, if (me.can("tasks.assign_any", "tasks.assign_department")) Screen.NewTask else null))
         if (me.can("leave.approve")) add(Tile("Leave Approvals", Screen.Leave))
         if (me.can("contracts.issue")) add(Tile("Contracted Personnel", Screen.Contracts, add = Screen.NewContract))

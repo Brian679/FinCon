@@ -9,7 +9,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from accounts.forms import ClientRegistrationForm
 from core import audit
-from core.models import AuditLog
+from core.models import AuditLog, Department
 from finance import services as fin
 from finance.models import Bill, ClientAccount, OnlinePayment, RevenueHead
 from portal.services import link_account
@@ -582,10 +582,17 @@ class ContractsView(AuditActorMixin, APIView):
     def get(self, request):
         from accounts import contracts as ct
 
-        if not ct.can_manage(request.user):
+        qs = ct.visible(request.user)
+        manage = ct.can_manage(request.user)
+        if not manage and not qs.exists():
             return Response({"detail": "Only the head of the department can manage contracted personnel."}, status=403)
-        return Response({"contracts": [ct.as_dict(c) for c in ct.scope(request.user)],
-                         "features": [{"key": k, "label": label} for k, label in ct.feature_choices(request.user)]})
+        dept = ct.issue_department(request.user, request.query_params.get("department")) if manage else request.user.department
+        return Response({"contracts": [ct.as_dict(c) for c in qs], "can_issue": manage, "department": dept,
+                         "features": [{"key": k, "label": label} for k, label in ct.feature_choices(department=dept)],
+                         "engagements": ct.engagement_options(dept),
+                         "rate_bases": [{"key": k, "label": label} for k, label in ct.RateBasis.CHOICES],
+                         "supervisors": [{"id": u.pk, "name": f"{u.get_full_name()} – {u.role_label}"} for u in ct.supervisor_choices(dept)],
+                         "departments": [{"key": k, "label": label} for k, label in Department.choices] if request.user.is_ceo else []})
 
     def post(self, request):
         from accounts import contracts as ct
@@ -595,42 +602,99 @@ class ContractsView(AuditActorMixin, APIView):
             c, code = ct.issue(request.user, first_name=d.get("first_name", ""), last_name=d.get("last_name", ""),
                                national_id=d.get("national_id", ""), phone=d.get("phone", ""), email=d.get("email", ""),
                                position=d.get("position", ""), firm=d.get("firm", ""), scope_of_work=d.get("scope_of_work", ""),
-                               start_date=_date(d.get("start_date")), end_date=_date(d.get("end_date")), features=list(d.get("features") or []))
+                               start_date=_date(d.get("start_date")), end_date=_date(d.get("end_date")), features=list(d.get("features") or []),
+                               **_contract_terms(d, request.user))
         except (ValidationError, PermissionDenied) as e:
             return _contract_error(e)
         return Response({**ct.as_dict(c), "code": code}, status=201)
+
+
+def _money(v, field):
+    from decimal import Decimal, InvalidOperation
+
+    if v in (None, ""):
+        return None
+    try:
+        return Decimal(str(v))
+    except InvalidOperation:
+        raise ValidationError({field: ["Enter a number."]})
+
+
+def _contract_terms(d, user, department=None):
+    from accounts import contracts as ct
+
+    dept = department or ct.issue_department(user, d.get("department") or None)
+    sup = None
+    if d.get("supervisor"):
+        sup = ct.supervisor_choices(dept).filter(pk=d.get("supervisor")).first()
+        if sup is None:
+            raise ValidationError({"supervisor": ["The supervisor must be a member of staff in this department."]})
+    terms = {"engagement": d.get("engagement", ""), "supervisor": sup, "rate": _money(d.get("rate"), "rate"),
+             "rate_basis": d.get("rate_basis", ""), "currency": d.get("currency") or "USD",
+             "contract_value": _money(d.get("contract_value"), "contract_value"), "deliverables": d.get("deliverables", "")}
+    if department is None:
+        terms["department"] = dept
+    return terms
 
 
 class ContractView(AuditActorMixin, APIView):
     def _get(self, request, pk):
         from accounts import contracts as ct
 
-        return get_object_or_404(ct.scope(request.user), pk=pk)
+        return get_object_or_404(ct.visible(request.user), pk=pk)
 
     def get(self, request, pk):
         from accounts import contracts as ct
 
-        return Response(ct.as_dict(self._get(request, pk), with_activity=True))
+        return Response(ct.as_dict(self._get(request, pk), with_activity=True, viewer=request.user))
 
     def post(self, request, pk):
-        """action: update | new_code | revoke"""
+        """action: update | new_code | revoke | confirm_report | return_report"""
         from accounts import contracts as ct
 
         c = self._get(request, pk)
         d = request.data
         action = d.get("action")
         try:
+            if action in ("confirm_report", "return_report"):
+                r = get_object_or_404(c.reports.all(), pk=d.get("report"))
+                ct.review_report(request.user, r, confirm=action == "confirm_report", note=d.get("note", ""))
+                return Response(ct.as_dict(c, with_activity=True, viewer=request.user))
             if action == "new_code":
                 code = ct.reissue_code(request.user, c)
                 return Response({**ct.as_dict(c), "code": code})
             if action == "revoke":
                 ct.revoke(request.user, c, d.get("reason", ""))
             elif action == "update":
+                terms = _contract_terms(d, request.user, department=c.department) if "engagement" in d else {}
                 ct.update(request.user, c, position=d.get("position"), firm=d.get("firm"), scope_of_work=d.get("scope_of_work"),
-                          end_date=_date(d.get("end_date")), features=d.get("features"), phone=d.get("phone"), email=d.get("email"))
+                          end_date=_date(d.get("end_date")), features=d.get("features"), phone=d.get("phone"), email=d.get("email"), **terms)
             else:
                 return Response({"detail": "Unknown action."}, status=400)
         except (ValidationError, PermissionDenied) as e:
             return _contract_error(e)
         c.refresh_from_db()
-        return Response(ct.as_dict(c, with_activity=True))
+        return Response(ct.as_dict(c, with_activity=True, viewer=request.user))
+
+
+class MyContractView(AuditActorMixin, APIView):
+    """Contracted personnel: their contract, tasks and work reports; POST submits a work report."""
+
+    def get(self, request):
+        from accounts import contracts as ct
+
+        c = getattr(request.user, "contract", None)
+        if c is None:
+            return Response({"detail": "Not found."}, status=404)
+        return Response(ct.as_dict(c, viewer=request.user))
+
+    def post(self, request):
+        from accounts import contracts as ct
+
+        d = request.data
+        try:
+            ct.submit_report(request.user, date=_date(d.get("date")), work_done=d.get("work_done", ""), quantity=d.get("quantity"),
+                             location=d.get("location", ""))
+        except (ValidationError, PermissionDenied) as e:
+            return _contract_error(e)
+        return Response(ct.as_dict(request.user.contract, viewer=request.user), status=201)

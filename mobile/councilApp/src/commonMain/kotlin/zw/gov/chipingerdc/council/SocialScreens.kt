@@ -383,8 +383,9 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
                 val actions = buildList {
                     if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o))
                         add(zw.gov.chipingerdc.shared.ui.ItemAction("Edit") { ctx.go(Screen.RegisterForm(key, rid)) })
+                    add(zw.gov.chipingerdc.shared.ui.shareAction(shareText(o)))
                     if (o.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
-                        ctx.sdk.deleteRecord(spec.entity, rid, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}")
+                        ctx.sdk.deleteRecord(spec.entity, rid, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}", it)
                     })
                 }.let { if (it.isEmpty()) it else listOf(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(Screen.RegisterItem(key, rid)) }) + it }
                 RowCard(t, sub, spec.amount(o), status.ifBlank { null }, spec.tone(o), o.s("local_note").ifBlank { null }, actions) {
@@ -595,7 +596,7 @@ fun NewFineScreen(ctx: Ctx) {
             Picker("Offence", offences.filter { it.s("is_active") == "true" }, offence, { "${it.s("code")} – ${it.s("name")} (USD ${money(it.s("default_fine"))})" },
                 { offence = it; amount = it.s("default_fine") })
             Field("Offender (person or business) *", name, { name = it }); Field("National ID / company reg.", nid, { nid = it })
-            Field("Phone (the fine is sent by SMS)", phone, { phone = it }); Field("Vehicle registration", reg, { reg = it })
+            Field("Phone", phone, { phone = it }); Field("Vehicle registration", reg, { reg = it })
             Field("Where *", place, { place = it }); Field("Ward", wardNo, { wardNo = it }, number = true)
             Field("Amount (USD)", amount, { amount = it }, number = true); Field("Notes", notes, { notes = it }, singleLine = false, minLines = 2)
             PrimaryButton("Issue fine", color = CrdcColors.Danger, enabled = offence != null && name.isNotBlank() && place.isNotBlank(), onClick = {
@@ -630,18 +631,27 @@ fun CampfireSummary(ctx: Ctx) {
     }
 }
 
-/** The ⋮ menu on a record's own screen: Delete, for any record the council's rules let this officer delete (the server sends ``can_delete``). */
+/** The ⋮ menu on a record's own screen: Share, and Delete for any record the council's rules let this officer delete (``can_delete``). */
 @Composable
 fun DeleteRow(ctx: Ctx, entity: String, id: String) {
     val raw by ctx.sdk.observeOne(entity, id, JsonObject.serializer()).collectAsState(initial = null)
     val o = raw ?: return
-    if (o.s("can_delete") != "true") return
     val what = recordName(o)
-    zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.deleteAction(what) {
-        ctx.sdk.deleteRecord(entity, id, "Delete $what")
-        ctx.back()
-    }))
+    zw.gov.chipingerdc.shared.ui.MoreActions(buildList {
+        add(zw.gov.chipingerdc.shared.ui.shareAction(shareText(o)))
+        if (o.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction(what) {
+            ctx.sdk.deleteRecord(entity, id, "Delete $what", it)
+            ctx.back()
+        })
+    })
 }
+
+/** What "Share" sends for a record: its reference, title and status. */
+fun shareText(o: JsonObject): String = listOf(
+    listOf(o.s("reference"), o.s("number")).firstOrNull { it.isNotBlank() } ?: "",
+    listOf(o.s("title"), o.s("name"), o.s("subject"), o.s("full_name"), o.s("deceased_name"), o.s("description")).firstOrNull { it.isNotBlank() } ?: "",
+    o.s("status_label"),
+).filter { it.isNotBlank() }.joinToString(" – ") + "\nChipinge Rural District Council"
 
 private fun recordName(o: JsonObject) =
     listOf(o.s("reference"), o.s("number"), o.s("title"), o.s("name"), o.s("subject")).firstOrNull { it.isNotBlank() } ?: "this record"
@@ -686,9 +696,10 @@ fun rowActions(ctx: Ctx, open: Screen, edit: Screen? = null): List<zw.gov.chipin
     val list = buildList {
         add(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(open) })
         edit?.let { e -> add(zw.gov.chipingerdc.shared.ui.ItemAction("Edit") { ctx.go(e) }) }
+        o?.let { add(zw.gov.chipingerdc.shared.ui.shareAction(shareText(it))) }
         if (o?.s("can_delete") == "true") {
             val what = recordName(o)
-            add(zw.gov.chipingerdc.shared.ui.deleteAction(what) { ctx.sdk.deleteRecord(entity, id, "Delete $what") })
+            add(zw.gov.chipingerdc.shared.ui.deleteAction(what) { ctx.sdk.deleteRecord(entity, id, "Delete $what", it) })
         }
     }
     return if (list.size > 1) list else emptyList()

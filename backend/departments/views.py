@@ -89,7 +89,7 @@ def leave_decide(request, pk):
         run_action(request, leave.cancel, request.user, lv, success="Leave application cancelled.")
     else:
         run_action(request, leave.decide, request.user, lv, request.POST.get("decision") == "approve", request.POST.get("comment", ""),
-                   success="Decision recorded – the next approver has been notified.")
+                   success="Decision saved.")
     return redirect("departments:leave_detail", pk=pk)
 
 
@@ -178,7 +178,7 @@ def stand_action(request, pk):
     run_action(request, services.stand_action, st, request.POST.get("action"), stand=request.POST.get("stand", ""),
                note=request.POST.get("note", ""), price=request.POST.get("price") or None, percent=request.POST.get("percent") or None,
                pay_days=request.POST.get("pay_days") or None, area=request.POST.get("area") or None,
-               success="Updated – the applicant has been notified.")
+               success="Updated.")
     return redirect("departments:stand", pk=pk)
 
 
@@ -354,7 +354,7 @@ class IncidentList(GenericListView):
 def incident_new(request):
     form = forms.IncidentForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        inc = run_action(request, services.report_incident, success="Incident reported – HOD and CEO notified.", **form.cleaned_data)
+        inc = run_action(request, services.report_incident, success="Incident reported.", **form.cleaned_data)
         if inc:
             return redirect("departments:incident", pk=inc.pk)
     return render(request, "generic/form.html", {"form": form, "title": "Report incident / disaster", "offline_capable": False})
@@ -440,9 +440,9 @@ def activity_action(request, pk):
     a = request.POST.get("action")
     if a == "report":
         run_action(request, services.report_activity, act, report=request.POST.get("report", ""), participants=request.POST.get("participants") or 0,
-                   success="Report submitted to the head of department.")
+                   success="Report submitted.")
     elif a in ("verify", "return"):
-        run_action(request, services.verify_activity, act, a == "verify", request.POST.get("note", ""), success="Decision recorded.")
+        run_action(request, services.verify_activity, act, a == "verify", request.POST.get("note", ""), success="Decision saved.")
     return redirect("departments:activity", pk=pk)
 
 
@@ -742,7 +742,7 @@ class TicketList(GenericListView):
 def ticket_new(request):
     form = forms.TicketForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        t = run_action(request, services.raise_ticket, success="Ticket raised – ICT notified.", **form.cleaned_data)
+        t = run_action(request, services.raise_ticket, success="Ticket raised.", **form.cleaned_data)
         if t:
             return redirect("departments:ticket", pk=t.pk)
     return render(request, "generic/form.html", {"form": form, "title": "Raise ICT support ticket"})

@@ -1,9 +1,9 @@
-{% extends "base.html" %}{% load humanize %}
+{% extends "base.html" %}{% load humanize more %}
 {% block content %}
 <p class="no-print mb-1"><a href="{% url 'finance:areas' %}">&lsaquo; Business Centres – Revenue Compliance</a></p>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
   <div><h1 class="h4 mb-0">{{ area.name }}{% if section_obj %} – {{ section_obj.name }}{% endif %}</h1><div class="text-muted">{{ area.get_kind_display }}{% if area.ward %} · Ward {{ area.ward }}{% endif %}</div></div>
-  <div class="d-flex gap-2 no-print">{% if 'areas.manage' in user.capabilities %}<a class="btn btn-outline-primary" href="{% url 'finance:area_edit' area.pk %}">Edit area</a>{% endif %}<button class="btn btn-outline-secondary" onclick="window.print()">Print list</button></div>
+  <div class="d-flex gap-2 no-print">{% if 'areas.manage' in user.capabilities %}{% url 'finance:area_edit' area.pk as edit %}{% endif %}{% more_menu area edit=edit print=True share=request.get_full_path label="Options" %}{% endmore_menu %}</div>
 </div>
 {% if location %}<details class="card shadow-sm mb-3 no-print location-card"><summary class="card-header">Location – {{ location.text }}</summary>
   <iframe class="map-frame" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="{{ location.embed }}"></iframe>
@@ -52,13 +52,13 @@
 {% if 'reminders.send' in user.capabilities %}
 <div class="card shadow-sm mt-3 no-print"><div class="card-body">
 <h2 class="h6">Send payment reminders</h2>
-<p class="small text-muted mb-2">Each selected stand (or all, if none selected) that is not fully paid up gets its own statement by app notification and SMS. Owners not yet on the app are invited to register with their account number.</p>
+
 <input class="form-control mb-2" name="extra" maxlength="160" placeholder="Optional extra line, e.g. 'Licences must be renewed by 31 January.'">
 <button class="btn btn-warning">Send reminders</button>
 </div></div>{% endif %}
 <div class="card shadow-sm mt-3 no-print"><div class="card-body">
 <h2 class="h6">Property codes</h2>
-<p class="small text-muted mb-2">Print a code letter (one A4 page per stand) to hand to each owner. They type the 12-digit code in the app or website and the stand, its bills and licences are added to their account straight away.</p>
+
 <button class="btn btn-outline-primary" formaction="{% url 'finance:stand_codes' %}" formmethod="get" formtarget="_blank">Print code letters for ticked stands</button>
 <a class="btn btn-outline-primary" target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}&show=unregistered">… for all not yet on the app</a>
 <a class="btn btn-outline-secondary" target="_blank" href="{% url 'finance:stand_codes' %}?area={{ area.pk }}">… for every stand here</a>

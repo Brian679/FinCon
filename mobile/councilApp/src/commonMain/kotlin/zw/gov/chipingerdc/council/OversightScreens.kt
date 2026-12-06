@@ -173,7 +173,7 @@ fun DepartmentScreen(ctx: Ctx, deptArg: String?) {
 }
 
 @Composable
-fun NewTaskScreen(ctx: Ctx) {
+fun NewTaskScreen(ctx: Ctx, presetUserId: Long? = null) {
     val staff by ctx.sdk.observe(Entities.STAFF, StaffMember.serializer()).collectAsState(initial = emptyList())
     val me = ctx.me
     val choices = staff.filter { it.isActive && it.userId != me.id && (me.can("tasks.assign_any") || it.department == me.department) }
@@ -181,6 +181,9 @@ fun NewTaskScreen(ctx: Ctx) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var assignee by remember { mutableStateOf<StaffMember?>(null) }
+    androidx.compose.runtime.LaunchedEffect(staff) {
+        if (assignee == null && presetUserId != null) assignee = choices.firstOrNull { it.userId == presetUserId }
+    }
     var priority by remember { mutableStateOf("NORMAL") }
     var due by remember { mutableStateOf("") }
     AppScreen("Assign task / request / memo", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {

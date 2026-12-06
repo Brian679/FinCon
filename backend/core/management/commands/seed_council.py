@@ -746,16 +746,33 @@ class Command(BaseCommand):
         from datetime import timedelta
 
         from accounts import contracts as ct
-        from accounts.models import ContractAccess
+        from accounts.models import ContractAccess, ContractReport
 
         today = timezone.localdate()
+        from decimal import Decimal
+
         c, _code = ct.issue(u["treasurer"], first_name="Tendai", last_name="Moyo", national_id="63-2214587 T 63", phone="0772410998",
-                            position="Revenue collector – Checheche growth point", firm="", scope_of_work="Collect levies, rentals and licence fees at Checheche.",
-                            start_date=today - timedelta(days=20), end_date=today + timedelta(days=70), features=["revenue", "fines"])
+                            engagement="revenue_collector", position="Revenue collector – Checheche growth point", firm="",
+                            scope_of_work="Collect levies, rentals and licence fees at Checheche.", deliverables="USD 3,000 collected each month.",
+                            supervisor=u["accountant"], rate=Decimal("15.00"), rate_basis="DAY", contract_value=Decimal("1350.00"),
+                            start_date=today - timedelta(days=20), end_date=today + timedelta(days=70), features=["revenue", "reminders", "fines"])
         ContractAccess.objects.filter(pk=c.pk).update(code_hash=ct.code_hash(self.DEMO_CONTRACT_CODE), code_hint=ct.normalise(self.DEMO_CONTRACT_CODE)[-4:])
-        ct.issue(u["engineer"], first_name="Farai", last_name="Chikwanha", national_id="75-881204 F 75", phone="0715223344",
-                 position="Road works supervisor", firm="Manica Civils (Pvt) Ltd", scope_of_work="Supervise the Chipinge–Checheche road regravelling.",
-                 start_date=today - timedelta(days=5), end_date=today + timedelta(days=120), features=["works", "projects"])
+        c.refresh_from_db()
+        for days, work, place in ((3, "Collected market fees and shop rentals; 14 receipts issued.", "Checheche market"),
+                                  (2, "Followed up arrears with 9 shop owners; 4 paid.", "Checheche business centre"),
+                                  (1, "Collected levies from vendors at the bus terminus.", "Checheche bus terminus")):
+            r = ContractReport.objects.create(contract=c, date=today - timedelta(days=days), work_done=work, location=place, quantity=Decimal("1"))
+            if days > 1:
+                ct.review_report(u["treasurer"], r, confirm=True)
+        w, _ = ct.issue(u["engineer"], first_name="Farai", last_name="Chikwanha", national_id="75-881204 F 75", phone="0715223344",
+                        engagement="works_supervisor", position="Road works supervisor", firm="Manica Civils (Pvt) Ltd",
+                        scope_of_work="Supervise the Chipinge–Checheche road regravelling.", deliverables="12 km regravelled by the end of the contract.",
+                        rate=Decimal("2500.00"), rate_basis="MONTH", contract_value=Decimal("10000.00"),
+                        start_date=today - timedelta(days=5), end_date=today + timedelta(days=120), features=["works", "projects", "requests"])
+        ct.issue(u["social.director"], first_name="Rumbi", last_name="Masuku", national_id="08-441902 R 08", phone="0783310442",
+                 engagement="nr_monitor", position="Natural resources monitor – Save River sand points", rate=Decimal("10.00"), rate_basis="DAY",
+                 scope_of_work="Check permits and vehicles in and out at the Save River sand collection points.",
+                 start_date=today - timedelta(days=10), end_date=today + timedelta(days=80), features=["permit_checks", "livestock", "fines"])
 
     def _demo_admin_hr(self, u):
         """Administration: HR files, recruitment, training, a disciplinary case, the fleet and supplier quotations."""

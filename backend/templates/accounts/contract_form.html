@@ -1,0 +1,18 @@
+{% extends "generic/form.html" %}
+{% block form_extra %}
+<script>
+(function () {
+  const engagements = {{ engagements_json|safe }};
+  const eng = document.getElementById("id_engagement"), scope = document.getElementById("id_scope_of_work");
+  const dept = document.getElementById("id_department");
+  if (dept && !dept.disabled) dept.addEventListener("change", () => { location.search = "?department=" + encodeURIComponent(dept.value); });
+  if (!eng) return;
+  eng.addEventListener("change", () => {
+    const e = engagements.find(x => x.key === eng.value);
+    if (!e || e.key === "other") return;
+    document.querySelectorAll('input[name="features"]').forEach(cb => { cb.checked = e.features.includes(cb.value); });
+    if (scope && !scope.value.trim()) scope.value = e.duties;
+  });
+})();
+</script>
+{% endblock %}

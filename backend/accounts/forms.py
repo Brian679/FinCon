@@ -32,29 +32,65 @@ class LoginForm(BootstrapFormMixin, AuthenticationForm):
 
 
 class ContractForm(BootstrapFormMixin, forms.Form):
-    """Head of department: engage contracted personnel and choose what they may use."""
+    """Head of department: engage contracted personnel for the department's work."""
 
+    department = forms.ChoiceField(choices=Department.choices)
+    engagement = forms.ChoiceField(label="Engaged as")
     first_name = forms.CharField(max_length=150)
     last_name = forms.CharField(label="Surname", max_length=150)
     national_id = forms.CharField(label="National ID number", max_length=30)
     phone = forms.CharField(label="Mobile number", max_length=30)
     email = forms.EmailField(required=False)
-    position = forms.CharField(label="Position / assignment", max_length=120)
+    position = forms.CharField(label="Position / assignment", max_length=120, required=False,
+                               help_text="Leave blank to use the engagement.")
     firm = forms.CharField(label="Contracting firm (if any)", max_length=150, required=False)
     scope_of_work = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
+    deliverables = forms.CharField(label="Deliverables / targets", widget=forms.Textarea(attrs={"rows": 2}), required=False)
+    supervisor = forms.ModelChoiceField(queryset=User.objects.none(), required=False, help_text="Confirms the work reports with the head of department.")
     start_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
     end_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
-    features = forms.MultipleChoiceField(label="Features they may use", widget=forms.CheckboxSelectMultiple)
+    currency = forms.ChoiceField(choices=[("USD", "USD"), ("ZWG", "ZWG")], initial="USD")
+    rate = forms.DecimalField(label="Rate", max_digits=12, decimal_places=2, required=False, min_value=0)
+    rate_basis = forms.ChoiceField(label="Paid", required=False)
+    contract_value = forms.DecimalField(label="Contract value", max_digits=14, decimal_places=2, required=False, min_value=0)
+    features = forms.MultipleChoiceField(label="Duties", widget=forms.CheckboxSelectMultiple)
 
-    def __init__(self, *args, issuer=None, editing=False, **kwargs):
+    def __init__(self, *args, issuer=None, editing=False, department=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from .contracts import feature_choices
+        from . import contracts as ct
 
-        self.fields["features"].choices = feature_choices(issuer)
+        dept = department or (self.data.get("department") if self.is_bound and issuer and issuer.is_ceo else None) or (
+            self.initial.get("department")) or issuer.department
+        if dept not in Department.values:
+            dept = issuer.department
+        self.department_code = dept
+        if issuer.is_ceo and not editing:
+            self.fields["department"].initial = dept
+            self.fields["department"].help_text = "Changing the department changes the engagements and duties offered."
+        else:
+            self.fields["department"].choices = [(dept, Department(dept).label)]
+            self.fields["department"].initial = dept
+            self.fields["department"].disabled = True
+            self.fields["department"].required = False
+        self.fields["engagement"].choices = [("", "---------")] + [(k, label) for k, label, _f, _d in ct.engagements(dept)]
+        self.fields["features"].choices = ct.feature_choices(department=dept)
+        self.fields["supervisor"].queryset = ct.supervisor_choices(dept)
+        self.fields["supervisor"].label_from_instance = lambda u: f"{u.get_full_name()} – {u.role_label}"
+        self.fields["rate_basis"].choices = [("", "---------")] + ct.RateBasis.CHOICES
+        self.engagement_options = ct.engagement_options(dept)
         if editing:
             for f in ("first_name", "last_name", "national_id", "start_date"):
                 self.fields[f].disabled = True
                 self.fields[f].required = False
+
+    def clean(self):
+        data = super().clean()
+        if data.get("rate") is not None and not data.get("rate_basis"):
+            self.add_error("rate_basis", "Choose how the rate is paid.")
+        if not (data.get("position") or "").strip() and data.get("engagement") == "other":
+            self.add_error("position", "This field is required.")
+        data["department"] = self.department_code
+        return data
 
 
 class StyledPasswordChangeForm(BootstrapFormMixin, PasswordChangeForm):

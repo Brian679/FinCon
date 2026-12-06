@@ -6,9 +6,7 @@
   <li><a href="javascript:window.print()">Print</a></li>
   {% if 'areas.manage' in user.capabilities %}<li><a href="{% url 'finance:area_list' %}">Business Centres Register</a></li><li><a href="{% url 'finance:area_new' %}" class="addlink">Add business centre</a></li>{% endif %}
 </ul>
-<p class="help mb-2">Every growth point, business centre, township and market. A shop is <strong>paid up</strong> when nothing is owing on it
-(rates, levies, rent, licence fee) and it has a valid {{ year }} shop licence. Figures update the moment a payment is recorded – at the
-counter, by a collector on the council app, or by the owner on the client app. Select a business centre to see its shops.</p>
+<p class="help mb-2">Paid up: nothing owing (rates, levies, rent, licence fee) and a valid {{ year }} shop licence.</p>
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg-2"><div class="card kpi blue shadow-sm"><div class="card-body"><div class="small text-muted">Business centres</div><div class="value">{{ rows|length }}</div><div class="small">{{ total.shops }} shops / stands</div></div></div></div>
   <div class="col-6 col-lg-2"><div class="card kpi shadow-sm"><div class="card-body"><div class="small text-muted">Paid up</div><div class="value text-success">{{ total.paid }}</div><div class="small">{{ total.pct }}% of shops</div></div></div></div>

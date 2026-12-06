@@ -252,8 +252,11 @@ fun FeedbackScreen(ctx: CCtx) {
             items(list.sortedByDescending { it.createdAt }, key = { it.id }) { c ->
                 RowCard(c.subject, "${c.reference} · ${prettyDate(c.createdAt)}" + if (c.resolution.isNotBlank()) "\nResponse: ${c.resolution}" else "",
                     null, c.statusLabel, c.status, c.localNote,
-                    actions = if (c.canDelete) listOf(zw.gov.chipingerdc.shared.ui.deleteAction("feedback ${c.reference}") {
-                        ctx.sdk.deleteRecord(Entities.COMPLAINTS, c.id, "Delete feedback ${c.reference}") }) else emptyList())
+                    actions = buildList {
+                        add(zw.gov.chipingerdc.shared.ui.shareAction("${c.reference} – ${c.subject} – ${c.statusLabel}\nChipinge Rural District Council"))
+                        if (c.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("feedback ${c.reference}") {
+                            ctx.sdk.deleteRecord(Entities.COMPLAINTS, c.id, "Delete feedback ${c.reference}", it) })
+                    })
             }
         }
     }
@@ -297,8 +300,9 @@ fun StandsScreen(ctx: CCtx) {
             items(list.sortedByDescending { it.createdAt }.matching(listQuery), key = { it.id }) { s ->
                 val actions = buildList {
                     if (s.letterNumber.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("View approval letter") { openStandLetter(ctx, s.id, scope, uri) })
+                    add(zw.gov.chipingerdc.shared.ui.shareAction("Stand application ${s.reference} – ${s.statusLabel}\nChipinge Rural District Council"))
                     if (s.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("stand application ${s.reference}") {
-                        ctx.sdk.deleteRecord(Entities.STANDS, s.id, "Delete stand application ${s.reference}")
+                        ctx.sdk.deleteRecord(Entities.STANDS, s.id, "Delete stand application ${s.reference}", it)
                     })
                 }
                 zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ ->
@@ -314,7 +318,7 @@ fun StandsScreen(ctx: CCtx) {
                             if (s.status == "APPROVED") s.toGetStandNumber?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let {
                                 KeyValue("To pay before a stand is allocated", "USD ${money(it)} (${s.issuePercent ?: s.issueShare}% of the price)")
                                 s.payBy?.let { d -> KeyValue("Pay by", prettyDate(d)) }
-                                if (s.paymentOverdue) InfoBox("The payment date has passed. Pay now or contact the Growth Points office – the place may be offered to the next applicant.")
+                                if (s.paymentOverdue) InfoBox("The payment date has passed.", CrdcColors.Danger)
                             }
                             s.depositOutstanding?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }?.let { KeyValue("Balance", "USD ${money(it)}") }
                         }
@@ -387,15 +391,15 @@ private suspend fun uploadPlanFile(sdk: CouncilSdk, planId: String, file: Picked
     sdk.store.upsert(Entities.BUILDING_PLANS, res)
 }
 
-/** Remove one file from a plan: hidden at once, sent to the council with the next sync. */
-private fun deletePlanFile(ctx: CCtx, planId: String, fileId: String, name: String) {
+/** Remove one file from a plan. */
+private fun deletePlanFile(ctx: CCtx, planId: String, fileId: String, name: String, reason: String) {
     ctx.sdk.store.raw(Entities.BUILDING_PLANS, planId)?.let { plan ->
         val files = (plan["files"] as? kotlinx.serialization.json.JsonArray)?.filter {
             ((it as? kotlinx.serialization.json.JsonObject)?.get("id") as? kotlinx.serialization.json.JsonPrimitive)?.content != fileId
         } ?: emptyList()
         ctx.sdk.store.upsert(Entities.BUILDING_PLANS, kotlinx.serialization.json.JsonObject(plan + ("files" to kotlinx.serialization.json.JsonArray(files))), pending = true)
     }
-    ctx.sdk.enqueue("record.delete", "Remove plan file $name", "plan_files", fileId) { put("entity", "plan_files"); put("id", fileId) }
+    ctx.sdk.enqueue("record.delete", "Remove plan file $name", "plan_files", fileId) { put("entity", "plan_files"); put("id", fileId); put("reason", reason) }
 }
 
 @Composable
@@ -421,10 +425,11 @@ fun PlansScreen(ctx: CCtx) {
             items(list.matching(listQuery), key = { it.id }) { p ->
                 val actions = buildList {
                     if (p.status in listOf("SUBMITTED", "REVIEW")) p.files.forEach { f ->
-                        add(zw.gov.chipingerdc.shared.ui.ItemAction("Remove ${f.name}", danger = true, confirm = "file ${f.name}") { deletePlanFile(ctx, p.id, f.id, f.name) })
+                        add(zw.gov.chipingerdc.shared.ui.ItemAction("Remove ${f.name}", danger = true, confirm = "file ${f.name}", onReason = { r -> deletePlanFile(ctx, p.id, f.id, f.name, r) }))
                     }
+                    add(zw.gov.chipingerdc.shared.ui.shareAction("Building plan ${p.reference} – stand ${p.standNumber} – ${p.statusLabel}\nChipinge Rural District Council"))
                     if (p.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("building plan ${p.reference}") {
-                        ctx.sdk.deleteRecord(Entities.BUILDING_PLANS, p.id, "Delete building plan ${p.reference}")
+                        ctx.sdk.deleteRecord(Entities.BUILDING_PLANS, p.id, "Delete building plan ${p.reference}", it)
                     })
                 }
                 zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ -> SectionCard("${p.developmentTypeLabel.ifBlank { "Building plan" }} – stand ${p.standNumber}") {

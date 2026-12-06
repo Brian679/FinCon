@@ -1217,7 +1217,7 @@ def op_record_delete(user, p):
         if f is None:
             raise ValidationError("It has already been deleted.")
         if not f.is_deleted:
-            deletion.delete(user, f)
+            deletion.delete(user, f, reason=p.get("reason", ""))
         f.plan.refresh_from_db()
         return "building_plans", s.BuildingPlanSerializer(f.plan).data
     ents = entities_for(user)
@@ -1229,7 +1229,7 @@ def op_record_delete(user, p):
     if obj is None:
         raise ValidationError("It has already been deleted.")
     if not obj.is_deleted:
-        deletion.delete(user, obj)
+        deletion.delete(user, obj, reason=p.get("reason", ""))
         obj.refresh_from_db()
     return p["entity"], serializer(obj).data
 

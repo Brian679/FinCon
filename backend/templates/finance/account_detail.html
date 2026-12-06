@@ -1,12 +1,11 @@
-{% extends "base.html" %}{% load humanize %}
+{% extends "base.html" %}{% load humanize more %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div><h1 class="h4 mb-0">{{ account.name }}</h1><div class="text-muted">{{ account.account_number }} · {{ account.get_account_type_display }} · Ward {{ account.ward|default:"–" }} · {{ account.phone }} <span class="badge text-bg-secondary">{{ account.get_status_display }}</span></div></div>
   <div class="d-flex gap-2 no-print">
     {% if 'receipt.create' in user.capabilities %}<a class="btn btn-primary" href="{% url 'finance:receipt_new' %}?account={{ account.pk }}">Receive payment</a>{% endif %}
-    {% if 'accounts.manage' in user.capabilities %}<a class="btn btn-outline-primary" href="{% url 'finance:account_edit' account.pk %}">Edit</a>{% endif %}
-    <a class="btn btn-outline-secondary" href="{% url 'finance:account_statement_csv' account.pk %}">Statement CSV</a>
-    <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>
+    {% if 'accounts.manage' in user.capabilities %}{% url 'finance:account_edit' account.pk as edit %}{% endif %}
+    {% more_menu account edit=edit print=True share=request.path label="Options" %}<a class="dropdown-item" href="{% url 'finance:account_statement_csv' account.pk %}">Download statement (CSV)</a>{% endmore_menu %}
   </div>
 </div>
 <div class="row g-3 mb-3">

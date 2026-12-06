@@ -116,15 +116,14 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                     add(FieldSpec("pay_days", "Days given to pay (default 30)", "number"))
                     add(FieldSpec("note", "Note", "multiline"))
                 }
-                s.area?.let { a -> InfoBox("${s.standTypeLabel} stands that can still be approved in ${s.areaName}: ${maxOf(freeIn(a), 0)}. " +
-                    "The stand number is allocated automatically once the applicant has paid.") }
+                s.area?.let { a -> InfoBox("${s.standTypeLabel} stands available in ${s.areaName}: ${maxOf(freeIn(a), 0)}") }
                 ActionPanel("Process Application", fields, buttons) { action, v -> send(action, v) }
             }
             if (s.status == "APPROVED" && ctx.me.can("stands.manage")) {
                 val paid = (s.toGetStandNumber?.toDoubleOrNull() ?: 1.0) <= 0.0
                 if (paid && ctx.me.can("stands.allocate")) {
                     val free = avail.filter { it.status == "AVAILABLE" && it.standType == s.standType && (s.area == null || it.area == s.area) }
-                    InfoBox("The required amount is paid but no stand was available to allocate. Choose a stand from the register.")
+                    InfoBox("Paid. Choose a stand to allocate.")
                     ActionPanel("Allocate a Stand", listOf(FieldSpec("allocated_stand", "Stand", "choice", free.map { it.standNumber to "${it.standNumber} – ${it.areaName}" })),
                         listOf("issue" to "Allocate this Stand")) { action, v -> send(action, v) }
                 } else {

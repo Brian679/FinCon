@@ -73,8 +73,7 @@ def register(request):
             if claim.status == claim.Status.APPROVED:
                 messages.success(request, f"Welcome! Stand {claim.stand_number} matched our register and is now linked to your account.")
             else:
-                messages.info(request, f"Welcome! Your stand {claim.stand_number} has been sent to the council for verification "
-                                       f"(reference {claim.reference}). You will be notified once it is approved.")
+                messages.info(request, f"Welcome! Stand {claim.stand_number} submitted for verification (reference {claim.reference}).")
             return redirect("portal:dashboard")
         return redirect("portal:properties")
     return render(request, "portal/register.html", {"form": form, "title": "Create client account"})
@@ -269,7 +268,7 @@ def complaint_new(request):
     form = forms.ClientComplaintForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         c = wf.log_complaint(request.user, channel=Complaint.Channel.PORTAL, **form.cleaned_data)
-        messages.success(request, f"Thank you. Reference {c.reference}. We will acknowledge within 48 hours.")
+        messages.success(request, f"Thank you. Reference {c.reference}.")
         return redirect("portal:complaints")
     return render(request, "generic/form.html", {"form": form, "title": "Complaint, compliment or suggestion", "offline_capable": True})
 

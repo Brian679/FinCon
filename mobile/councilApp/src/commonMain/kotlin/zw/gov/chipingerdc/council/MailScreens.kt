@@ -288,7 +288,7 @@ fun PhoneMessagesScreen(ctx: Ctx) {
                     if (canDone) add(zw.gov.chipingerdc.shared.ui.ItemAction("Mark as Called Back") { done() })
                     if (m.callerPhone.isNotBlank()) add(zw.gov.chipingerdc.shared.ui.ItemAction("Call ${m.callerPhone}") { uri.openUri("tel:" + m.callerPhone.filter { it.isDigit() || it == '+' }) })
                     if (m.canDelete) add(zw.gov.chipingerdc.shared.ui.deleteAction("message from ${m.callerName}") {
-                        ctx.sdk.deleteRecord(Entities.PHONE_MESSAGES, m.id, "Delete phone message ${m.callerName}")
+                        ctx.sdk.deleteRecord(Entities.PHONE_MESSAGES, m.id, "Delete phone message ${m.callerName}", it)
                     })
                 }
                 zw.gov.chipingerdc.shared.ui.LongPressItem(actions, null) { _ ->

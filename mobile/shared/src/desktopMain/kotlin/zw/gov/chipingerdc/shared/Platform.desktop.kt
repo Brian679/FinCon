@@ -68,3 +68,9 @@ actual fun rememberLocationRequest(onResult: (GpsFix?, String?) -> Unit): () -> 
 actual fun deviceHasNetwork(): Boolean? = runCatching {
     java.net.NetworkInterface.getNetworkInterfaces().toList().any { it.isUp && !it.isLoopback && !it.isVirtual && it.inetAddresses.hasMoreElements() }
 }.getOrNull()
+
+@Composable
+actual fun rememberShareText(): (String) -> Unit {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    return { text -> clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }
+}

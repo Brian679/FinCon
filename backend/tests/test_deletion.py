@@ -37,7 +37,7 @@ class DeletionTests(CouncilTestCase):
         self.assertContains(page, f"/delete/social.ResourcePermit/{p.pk}/")
         # another resident cannot even see the delete page
         self.assertEqual(self.web("tsitsi").post(f"/delete/social.ResourcePermit/{p.pk}/").status_code, 404)
-        r = c.post(f"/delete/social.ResourcePermit/{p.pk}/", {"next": "/portal/permits/"})
+        r = c.post(f"/delete/social.ResourcePermit/{p.pk}/", {"next": "/portal/permits/", "reason": "Applied by mistake"})
         self.assertRedirects(r, "/portal/permits/", fetch_redirect_response=False)
         p.refresh_from_db()
         bill.refresh_from_db()
@@ -83,7 +83,7 @@ class DeletionTests(CouncilTestCase):
         self.assertIn("work order", deletion.why_not(eng, road))
         self.assertNotContains(c.get(f"/staff/technical/roads/{road.pk}/"), "/delete/departments.Road/")
         WorkOrder.objects.filter(road=road).update(is_deleted=True)
-        r = c.post(f"/delete/departments.Road/{road.pk}/", {"next": f"/staff/technical/roads/{road.pk}/"})
+        r = c.post(f"/delete/departments.Road/{road.pk}/", {"next": f"/staff/technical/roads/{road.pk}/", "reason": "Duplicate entry"})
         self.assertRedirects(r, "/staff/technical/roads/", fetch_redirect_response=False)
         self.assertTrue(Road.objects.get(pk=road.pk).is_deleted)
         # a resident has no access to staff registers
@@ -99,6 +99,10 @@ class DeletionTests(CouncilTestCase):
         self.assertFalse([i for i in items if i["status"] == "ACTIVE"][0]["can_delete"])
         res = sync.push(self.user("resident"), [{"op_id": str(uuid.uuid4()), "type": "record.delete",
                                                  "payload": {"entity": "resource_permits", "id": str(p.pk)}}])[0]
+        self.assertEqual(res["status"], "rejected", res)                # a reason is required
+        self.assertIn("reason", res["error"])
+        res = sync.push(self.user("resident"), [{"op_id": str(uuid.uuid4()), "type": "record.delete",
+                                                 "payload": {"entity": "resource_permits", "id": str(p.pk), "reason": "Not needed any more"}}])[0]
         self.assertEqual(res["status"], "applied", res)
         self.assertTrue(res["record"]["is_deleted"])
         # receipts are refused with a plain message
@@ -122,10 +126,10 @@ class DeletionTests(CouncilTestCase):
         plan = dept.submit_building_plan(resident, stand_number="77", location="Here", development_type="RES", description="x",
                                          floor_area=10, phone="0771111111")
         f1, f2 = dept.attach_plan_files(resident, plan, [SimpleUploadedFile("a.pdf", b"%PDF"), SimpleUploadedFile("b.pdf", b"%PDF")])
-        c.post(f"/delete/departments.PlanFile/{f1.pk}/", {"next": "/portal/building-plans/"})
+        c.post(f"/delete/departments.PlanFile/{f1.pk}/", {"next": "/portal/building-plans/", "reason": "Wrong file"})
         self.assertEqual(list(plan.files.alive().values_list("name", flat=True)), ["b.pdf"])
         # deleting the plan takes its files with it and cancels the unpaid fee
-        c.post(f"/delete/departments.BuildingPlan/{plan.pk}/")
+        c.post(f"/delete/departments.BuildingPlan/{plan.pk}/", {"reason": "No longer building"})
         plan.refresh_from_db()
         self.assertTrue(plan.is_deleted)
         self.assertFalse(plan.files.alive().exists())
@@ -141,7 +145,7 @@ class DeletionTests(CouncilTestCase):
         plan = dept.submit_building_plan(resident, stand_number="78", location="Here", development_type="RES", description="x",
                                          floor_area=10, phone="0771111111")
         f1, _f2 = dept.attach_plan_files(resident, plan, [SimpleUploadedFile("a.pdf", b"%PDF"), SimpleUploadedFile("b.pdf", b"%PDF")])
-        res = sync.push(resident, [{"op_id": str(uuid.uuid4()), "type": "record.delete", "payload": {"entity": "plan_files", "id": str(f1.pk)}}])[0]
+        res = sync.push(resident, [{"op_id": str(uuid.uuid4()), "type": "record.delete", "payload": {"entity": "plan_files", "id": str(f1.pk), "reason": "Wrong file"}}])[0]
         self.assertEqual(res["status"], "applied", res)
         self.assertEqual([f["name"] for f in res["record"]["files"]], ["b.pdf"])
         # the confirm page explains a refusal instead of deleting
@@ -150,5 +154,5 @@ class DeletionTests(CouncilTestCase):
         WorkOrder.objects.create(title="Patch", road=road, location="x")
         page = self.web(eng.username).get(f"/delete/departments.Road/{road.pk}/")
         self.assertContains(page, "work order")
-        self.assertNotContains(page, "Yes, delete")
-        self.assertContains(self.web(eng.username).get(f"/delete/departments.Road/{Road.objects.create(name='Free', length_km=1).pk}/"), "Yes, delete")
+        self.assertNotContains(page, "Reason")
+        self.assertContains(self.web(eng.username).get(f"/delete/departments.Road/{Road.objects.create(name='Free', length_km=1).pk}/"), "Reason")

@@ -15,7 +15,7 @@ NSSA = rate × pay up to the insurable earnings ceiling. Payroll uses the table 
 <table class="w-100"><thead><tr><th>From</th><th>To (blank = no limit)</th><th>Rate %</th>{% if can_edit %}<th>Remove</th>{% endif %}</tr></thead>
 {% for f in bands %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<td>{{ f.lower }}</td><td>{{ f.upper }}</td><td>{{ f.rate }}</td>{% if can_edit %}<td>{{ f.DELETE }}</td>{% endif %}</tr>{% endfor %}
 </table></div>
-{% if can_edit %}<div class="submit-row"><input type="submit" class="default" value="Save tax table"></div>{% else %}<p class="help">Only the Treasurer can change the tables.</p>{% endif %}
+{% if can_edit %}<div class="submit-row"><input type="submit" class="default" value="Save tax table"></div>{% endif %}
 </form>
 </div><div class="col-xl-5">
 <div class="module"><h2>PAYE calculator</h2><form method="get" class="p-2">{% if table %}<input type="hidden" name="table" value="{{ table.pk }}">{% endif %}

@@ -1,6 +1,6 @@
-{% extends "base.html" %}{% load deletion %}
+{% extends "base.html" %}{% load more deletion %}
 {% block content %}
-<h1 class="h4">{{ task.reference }} – {{ task.title }} <span class="badge text-bg-secondary">{{ task.get_status_display }}</span>{% if task.is_overdue %} <span class="badge text-bg-danger">Overdue</span>{% endif %} {% delete_button task "/staff/tasks/" %}</h1>
+<h1 class="h4">{{ task.reference }} – {{ task.title }} <span class="badge text-bg-secondary">{{ task.get_status_display }}</span>{% if task.is_overdue %} <span class="badge text-bg-danger">Overdue</span>{% endif %} <span class="float-end">{% more_menu task print=True share=request.path next="/staff/tasks/" label="Options" %}{% endmore_menu %}</span></h1>
 <div class="row g-3"><div class="col-lg-7">
 <div class="card shadow-sm mb-3"><div class="card-body">
 <dl class="row mb-0"><dt class="col-sm-3 fw-normal text-muted">Type</dt><dd class="col-sm-9">{{ task.get_kind_display }}</dd>
@@ -11,7 +11,7 @@
 <dt class="col-sm-3 fw-normal text-muted">Progress</dt><dd class="col-sm-9"><div class="progress"><div class="progress-bar bg-success" style="width: {{ task.progress }}%">{{ task.progress }}%</div></div></dd></dl>
 <hr><p class="mb-0">{{ task.description|linebreaksbr }}</p></div></div>
 <div class="card shadow-sm"><div class="card-header">Conversation</div><ul class="list-group list-group-flush">
-{% for c in comments %}<li class="list-group-item"><strong>{{ c.author }}</strong> <span class="small text-muted">{{ c.created_at }}</span> {% delete_button c "" "Delete" "btn btn-link btn-sm text-danger p-0" %}<br>{{ c.body|linebreaksbr }}</li>{% empty %}<li class="list-group-item text-muted">No comments yet.</li>{% endfor %}
+{% for c in comments %}<li class="list-group-item"><strong>{{ c.author }}</strong> <span class="small text-muted">{{ c.created_at }}</span> <span class="float-end">{% delete_button c %}</span><br>{{ c.body|linebreaksbr }}</li>{% empty %}<li class="list-group-item text-muted">No comments yet.</li>{% endfor %}
 </ul></div></div>
 <div class="col-lg-5">
 {% if letter %}<div class="card shadow-sm mb-3"><div class="card-body"><a class="btn btn-outline-primary w-100" href="{% url 'workflow:letter' letter.pk %}">Open the letter {{ letter.reference }}</a></div></div>{% endif %}

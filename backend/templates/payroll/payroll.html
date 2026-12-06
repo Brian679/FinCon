@@ -19,7 +19,7 @@
 <form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="period" value="{{ period }}">
   {% if can_run %}<button class="btn btn-primary" name="action" value="run">Prepare payslips for {{ period_label }}</button>{% endif %}
   {% if can_approve and sum.drafts %}<button class="btn btn-success" name="action" value="approve">Approve {{ sum.drafts }} draft payslip(s)</button>{% endif %}
-  <span class="help">Payslips are prepared from each person's salary record; the Treasurer approves (not the person who prepared); payments are then recorded – in full or in part.</span>
+  
 </form>
 <div class="module" id="changelist"><div class="changelist-form-container"><div class="results"><table id="result_list" data-search="Search employee">
 <thead><tr><th>Employee</th><th>Department</th><th class="text-end">Gross</th><th class="text-end">Deductions</th><th class="text-end">Net</th><th class="text-end">Paid</th><th class="text-end">Owed</th><th>Status</th></tr></thead>

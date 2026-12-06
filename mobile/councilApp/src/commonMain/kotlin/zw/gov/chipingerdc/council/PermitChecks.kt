@@ -66,7 +66,7 @@ fun PermitChecksScreen(ctx: Ctx) {
                 SectionCard("Verify a permit") {
                     Field("Permit number (e.g. NRP-2026-00012)", number, { number = it; msg = null })
                     if (clean(number).length >= 4) {
-                        if (found == null) InfoBox("No paid permit with this number on this phone. Sync and try again – if it is still not found, the permit is not valid.", CrdcColors.Danger)
+                        if (found == null) InfoBox("No valid permit with this number.", CrdcColors.Danger)
                         else {
                             val problem = permitProblem(found, today)
                             InfoBox(if (problem == null) "VALID – PAID" else "NOT VALID: $problem", if (problem == null) CrdcColors.Success else CrdcColors.Danger)

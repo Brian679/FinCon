@@ -119,7 +119,7 @@ class ReceiptDetail(GenericDetailView):
 @require_POST
 def receipt_void_request(request, pk):
     receipt = get_object_or_404(Receipt, pk=pk)
-    run_action(request, services.request_void, receipt, request.POST.get("reason", "").strip(), success="Void requested – awaiting approval.")
+    run_action(request, services.request_void, receipt, request.POST.get("reason", "").strip(), success="Cancellation requested.")
     return redirect("finance:receipt", pk=pk)
 
 
@@ -128,7 +128,7 @@ def receipt_void_request(request, pk):
 def receipt_void_decide(request, pk):
     receipt = get_object_or_404(Receipt, pk=pk)
     run_action(request, services.decide_void, receipt, request.POST.get("decision") == "approve", request.POST.get("comment", ""),
-               success="Decision recorded.")
+               success="Decision saved.")
     return redirect("finance:receipt", pk=pk)
 
 
@@ -441,7 +441,7 @@ def licence_decide(request, pk):
     lic = get_object_or_404(Licence.objects.alive(), pk=pk)
     fee = request.POST.get("fee") or None
     run_action(request, services.decide_licence, lic, request.POST.get("decision") == "approve", request.POST.get("comment", ""),
-               fee=Decimal(fee) if fee else None, success="Decision recorded.")
+               fee=Decimal(fee) if fee else None, success="Decision saved.")
     return redirect("finance:licence", pk=pk)
 
 
@@ -532,7 +532,7 @@ def requisition_form(request, pk=None):
             formset.save()
             req.recalc_total()
         if "submit" in request.POST:
-            run_action(request, services.submit_requisition, req, success="Requisition submitted for approval.")
+            run_action(request, services.submit_requisition, req, success="Requisition submitted.")
         else:
             messages.success(request, "Requisition saved as draft.")
         return redirect("finance:requisition", pk=req.pk)
@@ -572,7 +572,7 @@ def requisition_action(request, pk):
     if action == "submit":
         run_action(request, services.submit_requisition, req, success="Submitted.")
     elif action in ("approve", "reject"):
-        run_action(request, services.decide_requisition, req, action == "approve", request.POST.get("comment", ""), success="Decision recorded.")
+        run_action(request, services.decide_requisition, req, action == "approve", request.POST.get("comment", ""), success="Decision saved.")
     elif action == "order":
         form = forms.PurchaseOrderForm(request.POST)
         if form.is_valid():
@@ -645,7 +645,7 @@ def voucher_new(request):
     if request.method == "POST" and form.is_valid() and lines.is_valid():
         data = {k: v for k, v in form.cleaned_data.items() if v not in (None, "")}
         data["lines"] = [ln for ln in lines.cleaned_data if ln]
-        voucher = run_action(request, services.prepare_voucher, success="Payment voucher prepared and sent for authorisation.", **data)
+        voucher = run_action(request, services.prepare_voucher, success="Payment voucher prepared.", **data)
         if voucher:
             return redirect("finance:voucher", pk=voucher.pk)
     return render(request, "finance/voucher_form.html", {"form": form, "lines": lines, "title": "Prepare payment voucher"})
@@ -680,7 +680,7 @@ def voucher_action(request, pk):
     v = get_object_or_404(PaymentVoucher, pk=pk)
     action = request.POST.get("action")
     if action in ("approve", "reject"):
-        run_action(request, services.decide_voucher, v, action == "approve", request.POST.get("comment", ""), success="Decision recorded.")
+        run_action(request, services.decide_voucher, v, action == "approve", request.POST.get("comment", ""), success="Decision saved.")
     elif action == "pay":
         form = forms.PayVoucherForm(request.POST)
         if form.is_valid():
@@ -1180,7 +1180,7 @@ def claim_detail(request, pk):
         d = form.cleaned_data
         run_action(request, services.decide_claim, claim, request.POST.get("decision") == "approve", account=d["account"],
                    note=d["note"], create_account=d["create_account"], monthly_rates=d["monthly_rates"], land_use=d["land_use"] or "COM",
-                   success="Decision recorded and the client notified.")
+                   success="Decision saved.")
         return redirect("finance:claim", pk=pk)
     similar = Property.objects.alive().filter(stand_number__iexact=claim.stand_number).select_related("account", "area")[:10]
     return render(request, "finance/claim_detail.html", {"claim": claim, "form": form, "similar": similar, "title": str(claim),
@@ -1244,7 +1244,7 @@ class FineList(GenericListView):
 def fine_new(request):
     form = forms.FineForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        fine = run_action(request, services.issue_fine, success="Fine issued – billed to the offender's account and sent by SMS.", **form.cleaned_data)
+        fine = run_action(request, services.issue_fine, success="Fine issued.", **form.cleaned_data)
         if fine:
             return redirect("finance:fine", pk=fine.pk)
     return render(request, "generic/form.html", {"form": form, "title": "Issue a fine"})
@@ -1353,7 +1353,7 @@ class CertificateDetail(GenericDetailView):
 def certificate_action(request, pk):
     c = get_object_or_404(_office_certificates(request.user, CertificateRequest.objects.all()), pk=pk)
     run_action(request, services.certificate_action, request.user, c, request.POST.get("action"), note=request.POST.get("note", ""),
-               success="Done – the resident has been notified.")
+               success="Done.")
     return redirect("finance:certificate", pk=pk)
 
 
@@ -1403,7 +1403,7 @@ def stand_detail(request, pk):
     prop = get_object_or_404(Property.objects.alive().select_related("account", "area"), pk=pk)
     if request.method == "POST":
         if request.POST.get("new_code"):
-            run_action(request, services.reissue_link_code, prop, success="New property code issued. The previous code is cancelled.")
+            run_action(request, services.reissue_link_code, prop, success="New property code issued.")
         elif request.POST.get("remove"):
             b = get_object_or_404(StandBeneficiary.objects.alive(), pk=request.POST["remove"], property=prop)
             run_action(request, services.remove_stand_beneficiary, b, success="Removed.")

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ title }}</h1>
-<p class="help">Department: <strong>{{ user.get_department_display }}</strong>. It goes to your Head of Department, then the Administration Officer, the Treasurer and the CEO; Finance then pays it. You can follow it and send reminders.</p>
+<p class="help">Department: <strong>{{ user.get_department_display }}</strong></p>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% if form.non_field_errors %}<p class="errornote">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</p>{% endif %}
 {% for gtitle, fields in form.groups %}

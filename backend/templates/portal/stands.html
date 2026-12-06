@@ -1,8 +1,8 @@
-{% extends "base.html" %}{% load deletion humanize %}
+{% extends "base.html" %}{% load more deletion humanize %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><h1 class="h3">Stand applications</h1>
 <a class="btn btn-primary" href="{% url 'portal:stand_new' %}">Apply for a stand</a></div>
-{% for i in items %}<div class="card shadow-sm mb-2"><div class="card-body">
+{% for i in items %}<div class="card shadow-sm mb-2" data-more><div class="card-body">
 <div class="d-flex justify-content-between flex-wrap gap-2"><div><strong>{{ i.reference }}</strong> · {{ i.get_stand_type_display }} stand · {{ i.area|default:i.preferred_location }}</div>
 <span class="badge text-bg-{% if i.status == 'ALLOCATED' %}success{% elif i.status == 'APPROVED' or i.status == 'FEE_DUE' %}warning{% elif i.status == 'REJECTED' %}danger{% else %}secondary{% endif %}">{{ i.get_status_display }}</span></div>
 <dl class="row small mb-0 mt-2">
@@ -16,7 +16,6 @@
 </dl>
 <div class="mt-2 d-flex justify-content-end gap-2">
 {% if i.status == 'APPROVED' and i.deposit_bill and i.still_to_issue > 0 %}<a class="btn btn-sm btn-primary" href="{% url 'portal:pay_bills' %}?ids={{ i.deposit_bill_id }}">Pay for the stand</a>{% endif %}
-{% if i.letter_number %}<a class="btn btn-sm btn-outline-primary" href="{% url 'portal:stand_letter' i.pk %}" target="_blank">Approval letter</a>{% endif %}
-{% delete_button i %}</div>
+{% more_menu i %}{% if i.letter_number %}<a class="dropdown-item" href="{% url 'portal:stand_letter' i.pk %}" target="_blank">Approval letter</a>{% endif %}{% if i.status == 'FEE_DUE' and i.fee_bill and i.fee_bill.status != 'PAID' %}<a class="dropdown-item" href="{% url 'portal:pay_bills' %}?ids={{ i.fee_bill_id }}">Pay the application fee</a>{% endif %}{% endmore_menu %}</div>
 </div></div>{% empty %}<p class="text-muted">No stand applications.</p>{% endfor %}
 {% endblock %}

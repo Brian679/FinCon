@@ -3,14 +3,17 @@ from django.core.exceptions import PermissionDenied
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from core import audit
 from core.crud import GenericListView
 from core.models import AuditLog, Department
 
-from .decorators import cap_required
+from .decorators import cap_required, staff_required
 from .forms import LoginForm, StaffUserForm, StyledPasswordChangeForm
 from .models import User
 
@@ -117,17 +120,34 @@ def user_unlock(request, pk):
 
 
 # ------------------------------------------------------------ contracted personnel
-@cap_required("contracts.issue")
+@staff_required
 def contracts(request):
     from . import contracts as ct
 
-    return render(request, "accounts/contracts.html", {"title": "Contracted Personnel", "contracts": ct.scope(request.user)})
+    qs = ct.visible(request.user)
+    if not request.user.has_cap("contracts.issue") and not qs.exists():
+        raise PermissionDenied
+    return render(request, "accounts/contracts.html", {"title": "Contracted Personnel", "contracts": qs,
+                                                       "can_issue": request.user.has_cap("contracts.issue")})
 
 
 def _form_data(form):
     d = dict(form.cleaned_data)
     d["features"] = list(d.get("features") or [])
+    d["rate_basis"] = d.get("rate_basis") or ""
     return d
+
+
+def _form_errors(form, e):
+    for k, v in (e.message_dict.items() if hasattr(e, "message_dict") else [(None, e.messages)]):
+        form.add_error(k if k in form.fields else None, v)
+
+
+def _contract_form(request, form, title):
+    import json
+
+    return render(request, "accounts/contract_form.html", {"form": form, "title": title,
+                                                           "engagements_json": json.dumps(form.engagement_options)})
 
 
 @cap_required("contracts.issue")
@@ -137,17 +157,18 @@ def contract_new(request):
     from . import contracts as ct
     from .forms import ContractForm
 
-    form = ContractForm(request.POST or None, issuer=request.user)
+    dept = request.GET.get("department") if request.user.is_ceo else None
+    form = ContractForm(request.POST or None, issuer=request.user, department=dept if request.method != "POST" else None,
+                        initial={"engagement": request.GET.get("engagement", "")})
     if request.method == "POST" and form.is_valid():
         try:
             c, code = ct.issue(request.user, **_form_data(form))
-        except VE as e:
-            for k, v in (e.message_dict.items() if hasattr(e, "message_dict") else [(None, e.messages)]):
-                form.add_error(k if k in form.fields else None, v)
+        except (VE, PermissionDenied) as e:
+            _form_errors(form, e if isinstance(e, VE) else VE(str(e)))
         else:
             request.session["contract_code"] = {"id": c.pk, "code": code}
             return redirect("accounts:contract", pk=c.pk)
-    return render(request, "generic/form.html", {"form": form, "title": "Engage contracted personnel"})
+    return _contract_form(request, form, "Engage contracted personnel")
 
 
 @cap_required("contracts.issue")
@@ -161,32 +182,43 @@ def contract_edit(request, pk):
     u = c.user
     initial = {"first_name": u.first_name, "last_name": u.last_name, "national_id": u.national_id, "phone": u.phone, "email": u.email,
                "position": c.position, "firm": c.firm, "scope_of_work": c.scope_of_work, "start_date": c.start_date, "end_date": c.end_date,
-               "features": c.features}
-    form = ContractForm(request.POST or None, issuer=request.user, editing=True, initial=initial)
+               "features": c.features, "department": c.department, "engagement": c.engagement or "other", "supervisor": c.supervisor_id,
+               "rate": c.rate, "rate_basis": c.rate_basis, "currency": c.currency, "contract_value": c.contract_value,
+               "deliverables": c.deliverables}
+    form = ContractForm(request.POST or None, issuer=request.user, editing=True, initial=initial, department=c.department)
     if request.method == "POST" and form.is_valid():
         d = _form_data(form)
         try:
-            ct.update(request.user, c, position=d["position"], firm=d["firm"], scope_of_work=d["scope_of_work"], end_date=d["end_date"],
-                      features=d["features"], phone=d["phone"], email=d["email"])
+            ct.update(request.user, c, position=d["position"] or c.position, firm=d["firm"], scope_of_work=d["scope_of_work"],
+                      end_date=d["end_date"], features=d["features"], phone=d["phone"], email=d["email"], engagement=d["engagement"],
+                      supervisor=d["supervisor"], rate=d["rate"], rate_basis=d["rate_basis"], currency=d["currency"],
+                      contract_value=d["contract_value"], deliverables=d["deliverables"])
         except VE as e:
-            for k, v in (e.message_dict.items() if hasattr(e, "message_dict") else [(None, e.messages)]):
-                form.add_error(k if k in form.fields else None, v)
+            _form_errors(form, e)
         else:
             messages.success(request, f"{c.reference} updated.")
             return redirect("accounts:contract", pk=c.pk)
-    return render(request, "generic/form.html", {"form": form, "title": f"Change {c.reference} – {u.get_full_name()}"})
+    return _contract_form(request, form, f"Change {c.reference} – {u.get_full_name()}")
 
 
-@cap_required("contracts.issue")
+@staff_required
 def contract_detail(request, pk):
     from django.core.exceptions import ValidationError as VE
 
     from . import contracts as ct
 
-    c = get_object_or_404(ct.scope(request.user), pk=pk)
+    c = get_object_or_404(ct.visible(request.user), pk=pk)
+    manage = ct.can_manage(request.user, c)
     if request.method == "POST":
+        action = request.POST.get("action")
         try:
-            if request.POST.get("action") == "new_code":
+            if action in ("confirm", "return"):
+                r = get_object_or_404(c.reports.all(), pk=request.POST.get("report"))
+                ct.review_report(request.user, r, confirm=action == "confirm", note=request.POST.get("note", ""))
+                messages.success(request, "Work report confirmed." if action == "confirm" else "Work report returned.")
+            elif not manage:
+                raise PermissionDenied("Only the head of the department can manage contracted personnel.")
+            elif action == "new_code":
                 request.session["contract_code"] = {"id": c.pk, "code": ct.reissue_code(request.user, c)}
             elif request.POST.get("action") == "cashup":
                 from decimal import Decimal, InvalidOperation
@@ -199,7 +231,7 @@ def contract_detail(request, pk):
                     raise VE("Enter the cash handed over.")
                 cu = submit_cashup(request.user, currency=request.POST.get("currency", "USD"), declared_cash=declared,
                                    notes=request.POST.get("notes", ""), cashier=c.user)
-                messages.success(request, f"Cash-up recorded: expected {cu.currency} {cu.expected_cash}, declared {cu.declared_cash}. Another officer verifies it.")
+                messages.success(request, f"Cash-up recorded: expected {cu.currency} {cu.expected_cash}, declared {cu.declared_cash}.")
             elif request.POST.get("action") == "revoke":
                 ct.revoke(request.user, c, request.POST.get("reason", ""))
                 messages.success(request, f"Access for {c.reference} revoked.")
@@ -208,7 +240,44 @@ def contract_detail(request, pk):
         return redirect("accounts:contract", pk=c.pk)
     shown = request.session.pop("contract_code", None)
     code = shown["code"] if shown and shown.get("id") == c.pk else None
+    can_assign = manage and c.is_current and request.user.has_cap("tasks.assign_any", "tasks.assign_department")
     return render(request, "accounts/contract_detail.html", {
         "title": f"{c.reference} – {c.user.get_full_name()}", "c": c, "code": code, "activity": ct.activity(c), "collections": ct.collections(c),
         "can_cashup": request.user.has_cap("cashup.verify") and not c.is_current and any(r["outstanding"] for r in ct.collections(c)),
+        "feature_labels": [ct.FEATURE_LABELS.get(f, f) for f in c.features], "manage": manage, "can_review": ct.can_review(request.user, c),
+        "reports": c.reports.select_related("reviewed_by")[:100], "earnings": ct.earnings(c), "tasks": ct.tasks(c)[:50],
+        "assign_url": (reverse("workflow:task_new") + f"?assigned_to={c.user_id}&department={c.department}") if can_assign else ""})
+
+
+@staff_required
+def my_contract(request):
+    """Contracted personnel: their contract, tasks and work reports."""
+    import datetime as dt
+
+    from django.core.exceptions import ValidationError as VE
+
+    from . import contracts as ct
+
+    c = getattr(request.user, "contract", None)
+    if c is None:
+        raise Http404
+    errors = {}
+    if request.method == "POST":
+        try:
+            date = dt.date.fromisoformat(request.POST.get("date", "")) if request.POST.get("date") else None
+        except ValueError:
+            date = None
+        try:
+            ct.submit_report(request.user, date=date, work_done=request.POST.get("work_done", ""), quantity=request.POST.get("quantity"),
+                             location=request.POST.get("location", ""))
+        except VE as e:
+            errors = e.message_dict if hasattr(e, "message_dict") else {"general": e.messages}
+        except PermissionDenied as e:
+            errors = {"general": [str(e)]}
+        else:
+            messages.success(request, "Work report submitted.")
+            return redirect("accounts:my_contract")
+    return render(request, "accounts/my_contract.html", {
+        "title": "My contract", "c": c, "reports": c.reports.select_related("reviewed_by")[:100], "earnings": ct.earnings(c),
+        "tasks": ct.tasks(c)[:50], "errors": errors, "post": request.POST, "today": timezone.localdate(),
         "feature_labels": [ct.FEATURE_LABELS.get(f, f) for f in c.features]})

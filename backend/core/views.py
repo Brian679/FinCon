@@ -350,18 +350,24 @@ def delete_record(request, label, pk):
         raise Http404              # do not reveal records the user has no business with
     if request.method == "POST":
         try:
-            deletion.delete(request.user, obj)
-        except (PermissionDenied, ValidationError) as exc:
-            messages.error(request, " ".join(getattr(exc, "messages", [str(exc)])))
+            deletion.delete(request.user, obj, reason=request.POST.get("reason", ""))
+        except ValidationError as exc:
+            if deletion.needs_reason(obj) and not request.POST.get("reason", "").strip():
+                return render(request, "generic/confirm_delete.html", {"title": f"Delete {obj._meta.verbose_name}", "obj": obj, "next": nxt,
+                                                                       "back": nxt or home, "ask_reason": True, "error": exc.messages[0]})
+            messages.error(request, " ".join(exc.messages))
+            return redirect(nxt or home)
+        except PermissionDenied as exc:
+            messages.error(request, str(exc))
             return redirect(nxt or home)
         messages.success(request, f"Deleted: {obj}.")
         # never go back to the page of the record that no longer exists
         if nxt and str(obj.pk) in nxt:
             nxt = nxt.split(str(obj.pk))[0]
         return redirect(nxt or home)
-    bills = [b.number for b in deletion._bills(obj) if b.status == "UNPAID"]
     return render(request, "generic/confirm_delete.html", {"title": f"Delete {obj._meta.verbose_name}", "obj": obj, "reason": reason,
-                                                           "next": nxt, "back": nxt or request.META.get("HTTP_REFERER") or home, "bills": bills})
+                                                           "next": nxt, "back": nxt or request.META.get("HTTP_REFERER") or home,
+                                                           "ask_reason": deletion.needs_reason(obj)})
 
 
 @staff_required

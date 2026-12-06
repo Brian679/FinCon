@@ -359,6 +359,7 @@ def _views(key):
 
     List.model, List.required_caps, List.title, List.columns, List.filter_field, List.search_fields = model, view_caps, title, columns, filt, search
     List.detail_url_name, List.create_url_name, List.create_caps = f"registers:{key}", f"registers:{key}_new", manage_caps
+    List.edit_url_name, List.edit_caps = f"registers:{key}_edit", manage_caps
     if scope_fn:
         List.scope = lambda self, qs: scope_fn(self.request.user, qs)
 

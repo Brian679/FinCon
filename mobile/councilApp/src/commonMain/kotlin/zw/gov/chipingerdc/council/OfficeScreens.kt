@@ -368,7 +368,7 @@ fun NewCorrespondenceScreen(ctx: Ctx) {
             Field("Subject", subject, { subject = it })
             if (ctx.me.can("correspondence.manage")) ChoicePicker("For department", Choices.departments, dept) { dept = it }
             Field("File reference", fileRef, { fileRef = it })
-            PrimaryButton("Save – head of department is notified", enabled = sender.isNotBlank() && subject.isNotBlank(), onClick = {
+            PrimaryButton("Save", enabled = sender.isNotBlank() && subject.isNotBlank(), onClick = {
                 val id = ctx.sdk.newId()
                 val optimistic = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("sender", sender); put("subject", subject); put("department", dept)

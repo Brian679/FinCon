@@ -1,12 +1,12 @@
-{% extends "base.html" %}{% load deletion %}
+{% extends "base.html" %}{% load more deletion %}
 {% block content %}
 <div class="d-flex justify-content-between mb-3"><h1 class="h3">{{ title }}</h1><a class="btn btn-primary" href="{% url new_url %}">New</a></div>
 <div class="list-group shadow-sm">
-{% for i in items %}<div class="list-group-item"><div class="d-flex justify-content-between"><strong>{{ i.reference }}</strong><span class="badge text-bg-secondary">{{ i.get_status_display }}</span></div>
+{% for i in items %}<div class="list-group-item" data-more><div class="d-flex justify-content-between"><strong>{{ i.reference }}</strong><span class="badge text-bg-secondary">{{ i.get_status_display }}</span></div>
 {% if kind == 'complaint' %}{{ i.get_kind_display }}: {{ i.subject }}{% if i.resolution %}<div class="small text-success">Response: {{ i.resolution }}</div>{% endif %}
 {% elif kind == 'request' %}{{ i.get_category_display }} – {{ i.location }}{% if i.resolution %}<div class="small text-success">{{ i.resolution }}</div>{% endif %}
 {% elif kind == 'plan' %}{{ i.get_development_type_display }} – stand {{ i.stand_number }}, {{ i.location }}<div class="small">Fee USD {{ i.fee }}{% if i.bill %} · {{ i.bill.get_status_display }}{% endif %} · decision due {{ i.due_at|date:"d M Y" }}</div><div class="small">{% with fs=i.files.alive %}{% if fs %}Files: {% for f in fs %}{{ f.name }}{% delete_button f label="×" css="btn btn-link btn-sm text-danger p-0 ms-1" %}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No files{% endif %}{% endwith %} · <a href="{% url 'portal:plan_files' i.pk %}">Add files</a></div>{% if i.decision_notes %}<div class="small text-success">{{ i.decision_notes }}</div>{% endif %}
 {% else %}{{ i.get_stand_type_display }} stand – {{ i.preferred_location }}{% if i.allocated_stand %}<div class="small text-success">Allocated: {{ i.allocated_stand }}</div>{% endif %}{% endif %}
-<div class="d-flex justify-content-between align-items-center"><span class="small text-muted">{{ i.created_at|date:"d M Y H:i" }}</span>{% delete_button i %}</div></div>
+<div class="d-flex justify-content-between align-items-center"><span class="small text-muted">{{ i.created_at|date:"d M Y H:i" }}</span>{% more_menu i %}{% endmore_menu %}</div></div>
 {% empty %}<div class="list-group-item text-muted">No records.</div>{% endfor %}</div>
 {% endblock %}

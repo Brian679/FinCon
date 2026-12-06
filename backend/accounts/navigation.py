@@ -122,9 +122,11 @@ def build_nav(user):
     communication = [_item("Incoming Correspondence", "workflow:in_tray") if full or c("correspondence.manage") else None,
                      _item("Internal Memoranda", "workflow:memos") if full or c("memos.send") else None,
                      _item("Telephone Messages", "workflow:phone_messages") if full or c("calls.log") else None]
-    staff_matters = [_item("Tasks", "workflow:tasks"),
+    staff_matters = [_item("My contract", "accounts:my_contract") if role == "CONTRACTOR" else None,
+                     _item("Tasks", "workflow:tasks"),
                      _item("Leave Approvals", "departments:leave") if c("leave.approve", "leave.hr_approve", "leave.ceo_approve") else None,
-                     _item("Contracted Personnel", "accounts:contracts") if c("contracts.issue") else None]
+                     _item("Contracted Personnel", "accounts:contracts")
+                     if c("contracts.issue") or (role != "CONTRACTOR" and user.contracts_supervised.exists()) else None]
     expenditure = [_item("Requests for Funds", "workflow:funds") if c("funds.request") else None,
                    _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None]
     support = [_item("Service Requests & Faults", "workflow:requests") if full or c("requests.department") else None,
