@@ -11,6 +11,7 @@ ADD_LINKS = {
     "registers:councillors_list": ("registers:councillors_new", "councillors.manage"), "registers:burials_list": ("registers:burials_new", "burials.manage"),
     "registers:pound_list": ("registers:pound_new", "pound.manage"), "registers:diptanks_list": ("registers:diptanks_new", "diptanks.manage"),
     "registers:stores_items_list": ("registers:stores_items_new", "stores.manage"),
+    "registers:procplan_list": ("registers:procplan_new", "procplan.manage"), "registers:welfare_list": ("registers:welfare_new", "welfare.manage"),
     "registers:bankrec_list": ("registers:bankrec_new", "bankrec.prepare"),
     "registers:valuations_list": ("registers:valuations_new", ("valuation.manage", "valuation.approve")),
     "registers:livestock_list": ("registers:livestock_new", "livestock.manage"),
@@ -208,7 +209,7 @@ def build_nav(user):
 
     # ---- Administration department
     # ---- Administration, by functional unit
-    if show(D.ADMINISTRATION) or (dept == D.EXECUTIVE and c("meetings.view")) or c("procurement.order", "fleet.view", "quotations.view"):
+    if show(D.ADMINISTRATION) or (dept == D.EXECUTIVE and c("meetings.view")) or c("procurement.order", "fleet.manage", "quotations.view") or (c("fleet.view") and dept != D.TECHNICAL_SERVICES):
         units = []
         sec = []
         if c("meetings.view"):
@@ -239,6 +240,8 @@ def build_nav(user):
             proc.append(_item("Quotations Register", "registers:quotations_list"))
         if c("supplier.manage", "finance.view_all"):
             proc.append(_item("Supplier Register", "finance:suppliers"))
+        if c("procplan.manage"):
+            proc.insert(0, _item("Annual Procurement Plan", "registers:procplan_list"))
         units.append(("Administration – Procurement", proc))
         fleet = []
         if c("fleet.view", "fleet.manage"):
@@ -280,6 +283,8 @@ def build_nav(user):
             community.append(_item("Disasters & incidents (public safety)", "departments:incidents"))
         if c("activities.manage", "activities.verify", "dept.overview_all") and (dept == D.SOCIAL_SERVICES or sees_all) and community_staff:
             community.append(_item("Community programmes & campaigns", "departments:activities"))
+        if c("welfare.manage") or (c("welfare.view") and dept == D.SOCIAL_SERVICES):
+            community.append(_item("Social welfare – households & assistance", "registers:welfare_list"))
         if c("stands.view") and not c("stands.manage"):
             community.append(_item("Housing & stand allocation (Growth Points)", "departments:stands"))
         if community:
@@ -391,6 +396,10 @@ def build_nav(user):
     # Engineer checking road materials in stores): listed once, after the department's own work.
     shown = {i["url"] for sec in sections for i in sec["items"] if i}
     extra = [_item(label, name) for label, name, caps in (
+        ("Annual Procurement Plan", "registers:procplan_list", ("procplan.view", "procplan.manage")),
+        ("Social welfare – households & assistance", "registers:welfare_list", ("welfare.view", "welfare.manage")),
+        ("Fleet Register – plant & vehicles", "registers:vehicles_list", ("fleet.view", "fleet.manage")),
+        ("Vehicle Logbook", "registers:trips_list", ("fleet.view", "fleet.manage")),
         ("Stores – Stock Items", "registers:stores_items_list", ("stores.view", "stores.manage")),
         ("Stores Ledger – Receipts & Issues", "registers:stores_moves_list", ("stores.view", "stores.manage")),
         ("Cemeteries – Burial Register", "registers:burials_list", ("burials.view", "burials.manage")),

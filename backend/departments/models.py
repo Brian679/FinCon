@@ -5,7 +5,7 @@ import builtins
 from django.conf import settings
 from django.db import models
 
-from core.geo import validate_gps
+from core.geo import validate_gps, validate_route
 from django.utils import timezone
 
 from core.validators import validate_document
@@ -702,14 +702,20 @@ class Road(SyncModel):
     name = models.CharField(max_length=150, help_text="e.g. Checheche – Chibuwe road")
     road_number = models.CharField(max_length=30, blank=True, help_text="District road number")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
-    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
-    start_point = models.CharField(max_length=120)
-    end_point = models.CharField(max_length=120)
-    length_km = models.DecimalField(max_digits=8, decimal_places=2)
+    start_point = models.CharField("Starts at", max_length=120, help_text="Place name, e.g. Checheche business centre")
+    start_gps = models.CharField("Start GPS", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
+    end_point = models.CharField("Ends at", max_length=120, help_text="Place name, e.g. Chibuwe clinic")
+    end_gps = models.CharField("End GPS", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
+    route = models.TextField("Route points", blank=True, validators=[validate_route],
+                             help_text="GPS points along the road between the start and the end, one per line (latitude, longitude), in order of travel.")
+    # midpoint of the line, kept for map pins and lists that show one position
+    gps = models.CharField("GPS position", max_length=60, blank=True, editable=False)
+    length_km = models.DecimalField("Length (km)", max_digits=8, decimal_places=2, null=True, blank=True,
+                                    help_text="Measured from the GPS line when left blank.")
     surface = models.CharField(max_length=10, choices=Surface.choices, default=Surface.GRAVEL)
     condition = models.CharField(max_length=10, choices=Condition.choices, default=Condition.FAIR, db_index=True)
     last_graded = models.DateField(null=True, blank=True, help_text="Last grading / maintenance")
-    bridges_culverts = models.PositiveSmallIntegerField(default=0)
+    bridges_culverts = models.PositiveSmallIntegerField("Bridges / culverts", default=0)
     notes = models.TextField(blank=True, help_text="Potholes, washaways, drainage problems …")
 
     class Meta:
@@ -718,9 +724,36 @@ class Road(SyncModel):
     def __str__(self):
         return f"{self.reference} {self.name}"
 
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if bool(self.start_gps) != bool(self.end_gps):
+            raise ValidationError({"end_gps" if self.start_gps else "start_gps": "Give the GPS position of both ends of the road."})
+        if self.length_km in (None, "") and len(self.path()) < 2:
+            raise ValidationError({"length_km": "Enter the length, or the GPS positions of both ends to measure it."})
+
+    def path(self):
+        """The road as a line: [(lat, lng), …] from the start, through the route points, to the end."""
+        from core.geo import parse_gps, parse_route
+
+        pts = [parse_gps(self.start_gps)] + parse_route(self.route) + [parse_gps(self.end_gps)]
+        return [p for p in pts if p]
+
+    def measured_km(self):
+        from core.geo import line_km
+
+        pts = self.path()
+        return round(line_km(pts), 2) if len(pts) > 1 else None
+
     def save(self, *args, **kwargs):
+        from core.geo import fmt, midpoint
+
         if not self.reference:
             self.reference = SequenceCounter.next("RD", 4)
+        pts = self.path()
+        self.gps = fmt(*midpoint(pts)) if pts else ""
+        if self.length_km in (None, "") and len(pts) > 1:
+            self.length_km = self.measured_km()
         super().save(*args, **kwargs)
 
 
@@ -2107,4 +2140,113 @@ class LivestockPermit(SyncModel):
 
             Bill.objects.filter(pk=self.bill_id).update(status=Bill.Status.CANCELLED, cancel_reason=f"Permit {self.reference} cancelled",
                                                         updated_at=timezone.now())
+        super().save(*args, **kwargs)
+
+
+class ProcurementPlanItem(SyncModel):
+    """Annual procurement plan: every department's planned purchases for the financial year, with the procurement
+    method, as the Public Procurement and Disposal of Public Assets Act [Chapter 22:23] requires of procuring entities."""
+
+    class Category(models.TextChoices):
+        GOODS = "GOODS", "Goods"
+        WORKS = "WORKS", "Works"
+        SERVICES = "SERVICES", "Services"
+        CONSULTANCY = "CONSULT", "Consultancy"
+
+    class Method(models.TextChoices):
+        COMPETITIVE = "CBID", "Competitive bidding"
+        RESTRICTED = "RBID", "Restricted bidding"
+        QUOTATIONS = "RFQ", "Request for quotations"
+        DIRECT = "DIRECT", "Direct procurement"
+        LOW_VALUE = "LOW", "Low-value procurement"
+
+    class Status(models.TextChoices):
+        PLANNED = "PLANNED", "Planned"
+        REQUISITIONED = "REQ", "Requisition raised"
+        IN_PROGRESS = "PROGRESS", "Procurement in progress"
+        AWARDED = "AWARDED", "Contract awarded"
+        COMPLETED = "DONE", "Delivered / completed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    year = models.PositiveSmallIntegerField("Financial year", default=_this_year)
+    department = models.CharField(max_length=10, choices=Department.choices)
+    description = models.CharField("Item / project", max_length=200)
+    category = models.CharField(max_length=10, choices=Category.choices, default=Category.GOODS)
+    quantity = models.CharField(max_length=60, blank=True, help_text="e.g. 4 tonnes, 1 lot")
+    estimated_cost = models.DecimalField("Estimated cost (USD)", max_digits=14, decimal_places=2)
+    budget_line = models.CharField("Budget line", max_length=60, blank=True)
+    method = models.CharField("Procurement method", max_length=8, choices=Method.choices, default=Method.QUOTATIONS)
+    quarter = models.PositiveSmallIntegerField("Planned quarter", choices=[(1, "Q1 (Jan–Mar)"), (2, "Q2 (Apr–Jun)"), (3, "Q3 (Jul–Sep)"), (4, "Q4 (Oct–Dec)")], default=1)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PLANNED, db_index=True)
+    requisition = models.ForeignKey("finance.Requisition", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    contract_value = models.DecimalField("Contract value (USD)", max_digits=14, decimal_places=2, null=True, blank=True)
+    supplier_name = models.CharField("Supplier / contractor", max_length=150, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-year", "quarter", "department"]
+
+    def __str__(self):
+        return f"{self.reference} {self.description}"
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("APP", 4)
+        super().save(*args, **kwargs)
+
+
+class WelfareAssistance(SyncModel):
+    """Social welfare: vulnerable households and the assistance given (drought relief, food aid, school fees, disaster
+    relief), coordinated by Social Services with government and partners."""
+
+    class Category(models.TextChoices):
+        ELDERLY = "ELDERLY", "Elderly-headed household"
+        CHILD = "CHILD", "Child-headed household / orphans"
+        DISABILITY = "DISABLED", "Person with disability"
+        ILLNESS = "ILL", "Chronic illness"
+        FOOD = "FOOD", "Food insecure"
+        DISASTER = "DISASTER", "Disaster-affected"
+
+    class Assistance(models.TextChoices):
+        FOOD = "FOOD", "Food aid (grain)"
+        DROUGHT = "DROUGHT", "Drought relief"
+        FEES = "FEES", "School fees (BEAM)"
+        SHELTER = "SHELTER", "Shelter / building materials"
+        MEDICAL = "MEDICAL", "Medical assistance"
+        INPUTS = "INPUTS", "Agricultural inputs"
+        OTHER = "OTHER", "Other"
+
+    class Status(models.TextChoices):
+        ASSESSED = "ASSESSED", "Assessed – eligible"
+        GIVEN = "GIVEN", "Assistance given"
+        NOT_ELIGIBLE = "NOTELIG", "Not eligible"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    household_head = models.CharField(max_length=150)
+    id_number = models.CharField("National ID", max_length=30, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    ward = models.PositiveSmallIntegerField()
+    village = models.CharField("Village / headman", max_length=120)
+    household_size = models.PositiveSmallIntegerField(default=1)
+    category = models.CharField("Vulnerability", max_length=10, choices=Category.choices)
+    assistance = models.CharField("Assistance", max_length=10, choices=Assistance.choices)
+    quantity = models.CharField(max_length=60, blank=True, help_text="e.g. 50 kg maize, USD 40 fees")
+    partner = models.CharField("Programme / partner", max_length=120, blank=True, help_text="e.g. Government grain distribution, WFP")
+    assessed_on = models.DateField(default=timezone.localdate)
+    given_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ASSESSED, db_index=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-assessed_on", "ward"]
+
+    def __str__(self):
+        return f"{self.reference} {self.household_head}"
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("SWA", 5)
+        if self.given_on and self.status == self.Status.ASSESSED:
+            self.status = self.Status.GIVEN
         super().save(*args, **kwargs)

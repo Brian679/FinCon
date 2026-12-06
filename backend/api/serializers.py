@@ -862,7 +862,7 @@ def _reg_serializer(model, fields, extra=None):
     return type(f"{model.__name__}Serializer", (_NamedFKSerializer,), {"Meta": meta, **(extra or {})})
 
 
-RoadSerializer = _reg_serializer(dm.Road, ["reference", "name", "road_number", "ward", "start_point", "end_point", "gps", "length_km", "surface", "condition",
+RoadSerializer = _reg_serializer(dm.Road, ["reference", "name", "road_number", "ward", "start_point", "start_gps", "end_point", "end_gps", "route", "gps", "length_km", "surface", "condition",
                                            "last_graded", "bridges_culverts", "notes"])
 LightSerializer = _reg_serializer(dm.PublicLight, ["reference", "light_type", "location", "ward", "gps", "pole_number", "status", "last_checked", "notes"])
 WorkOrderSerializer = _reg_serializer(dm.WorkOrder, ["reference", "kind", "title", "location", "ward", "road", "light", "description", "assigned_to",
@@ -1078,6 +1078,11 @@ def _with(ser, **fields):
 
 CouncillorSerializer = _reg_serializer(dm.Councillor, ["name", "ward", "position", "phone", "email", "committees", "term_start", "term_end", "is_active",
                                                        "notes"])
+ProcurementPlanSerializer = _reg_serializer(dm.ProcurementPlanItem, ["reference", "year", "department", "description", "category", "quantity",
+                                                                    "estimated_cost", "budget_line", "method", "quarter", "status", "requisition",
+                                                                    "supplier_name", "contract_value", "notes"])
+WelfareSerializer = _reg_serializer(dm.WelfareAssistance, ["reference", "household_head", "id_number", "phone", "ward", "village", "household_size",
+                                                           "category", "assistance", "quantity", "partner", "assessed_on", "given_on", "status", "notes"])
 BurialSerializer = _with(_reg_serializer(dm.Burial, ["reference", "cemetery", "ward", "grave_number", "deceased_name", "deceased_id", "date_of_death",
                                                      "date_of_burial", "death_certificate", "next_of_kin", "next_of_kin_phone", "account", "fee", "bill",
                                                      "gps", "notes"]),

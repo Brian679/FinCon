@@ -188,6 +188,9 @@ def staff_entities(user):
         "fuel_issues": (s.dm.FuelIssue.objects.select_related("vehicle", "issued_to"), s.FuelSerializer) if c("fleet.view", "fleet.manage") else None,
         "councillors": (s.dm.Councillor.objects.all(), s.CouncillorSerializer) if c("councillors.view", "councillors.manage", "meetings.view") else None,
         "burials": (s.dm.Burial.objects.select_related("account", "bill"), s.BurialSerializer) if c("burials.view", "burials.manage") else None,
+        "procurement_plan": (s.dm.ProcurementPlanItem.objects.select_related("requisition"), s.ProcurementPlanSerializer)
+        if c("procplan.view", "procplan.manage") else None,
+        "welfare": (s.dm.WelfareAssistance.objects.all(), s.WelfareSerializer) if c("welfare.view", "welfare.manage") else None,
         "impounded_animals": (s.dm.ImpoundedAnimal.objects.select_related("account", "bill"), s.PoundSerializer) if c("pound.view", "pound.manage") else None,
         "dip_tanks": (s.dm.DipTank.objects.all(), s.DipTankSerializer) if c("diptanks.view", "diptanks.manage", "farms.view") else None,
         "store_items": (s.dm.StoreItem.objects.all(), s.StoreItemSerializer) if c("stores.view", "stores.manage") else None,
@@ -960,6 +963,8 @@ def op_register_save(user, p):
         "disciplinary_cases": (_regs.form_for("discipline"), s.dm.DisciplinaryCase, "discipline.manage", s.DisciplineSerializer, None),
         "councillors": (_regs.form_for("councillors"), s.dm.Councillor, "councillors.manage", s.CouncillorSerializer, None),
         "burials": (_regs.form_for("burials"), s.dm.Burial, "burials.manage", s.BurialSerializer, None),
+        "procurement_plan": (_regs.form_for("procplan"), s.dm.ProcurementPlanItem, "procplan.manage", s.ProcurementPlanSerializer, None),
+        "welfare": (_regs.form_for("welfare"), s.dm.WelfareAssistance, "welfare.manage", s.WelfareSerializer, None),
         "impounded_animals": (_regs.form_for("pound"), s.dm.ImpoundedAnimal, "pound.manage", s.PoundSerializer, None),
         "dip_tanks": (_regs.form_for("diptanks"), s.dm.DipTank, "diptanks.manage", s.DipTankSerializer, None),
         "store_items": (_regs.form_for("stores_items"), s.dm.StoreItem, "stores.manage", s.StoreItemSerializer, None),

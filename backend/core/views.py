@@ -317,7 +317,7 @@ def council_map(request):
     for p in points:
         counts[p["layer"]] = counts.get(p["layer"], 0) + 1
         p["colour"] = colour[p["layer"]]
-        p["embed"] = geo.embed_url(p["lat"], p["lng"], 16)
+        p.setdefault("embed", geo.embed_url(p["lat"], p["lng"], 16))
     wanted = request.GET.get("layer", "")
     shown = [(k, label, counts.get(k, 0), colour[k], not wanted or k == wanted) for k, label in layers if counts.get(k)]
     focus = next((p for p in points if p["id"] == request.GET.get("focus")), None)

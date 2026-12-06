@@ -532,3 +532,12 @@ main.content, #content { min-width: 0; }
 .delete-confirmation input[type=submit] { vertical-align: middle; }
 /* a results table without the filter sidebar: the admin's flex row is not needed */
 #changelist:not(:has(> .changelist-form-container)) { display: block; }
+/* KPI tiles share one row evenly, however many a role has */
+.row:has(> div > a > .kpi), .row:has(> div > .kpi) { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.row:has(> div > a > .kpi) > div, .row:has(> div > .kpi) > div { width: auto; max-width: none; padding: 0; margin: 0; }
+.row:has(> div > a > .kpi) .kpi, .row:has(> div > .kpi) .kpi { height: 100%; }
+/* amounts and reference numbers never break across lines */
+.module td.text-end, .module th.text-end, #content td.text-end { white-space: nowrap; }
+.module td a[href*="/receipts/"], .module td a[href*="/funds/"], .module td:first-child > a { white-space: nowrap; }
+/* record numbers in the first column of a list stay on one line */
+#result_list tbody th.field-first > a:first-child, #result_list tbody td.field-first > a:first-child { white-space: nowrap; }

@@ -144,6 +144,8 @@ DEMO_STAFF = [
     ("sand.monitor", "Farai", "Sithole", "NR_MONITOR"),
     ("engineer", "Takudzwa", "Nyathi", "ENGINEER"),
     ("tech.officer", "Prosper", "Mlambo", "TECHNICAL_OFFICER"),
+    ("safety.officer", "Rutendo", "Mapuranga", "SAFETY_OFFICER"),
+    ("building.inspector", "Lovemore", "Chigumba", "BUILDING_INSPECTOR"),
 ]
 
 
@@ -359,6 +361,7 @@ class Command(BaseCommand):
         self._demo_ceo_diary(u)
         self._demo_vouchers(u)
         self._demo_statutory(u)
+        self._demo_plan_and_welfare()
         self._demo_gps()
 
     # Approximate positions of the demo places (illustrative – replace with readings taken on site).
@@ -407,14 +410,65 @@ class Command(BaseCommand):
             base = centres.get(p.area_id) or by_ward.get(p.ward) or town
             Property.objects.filter(pk=p.pk).update(gps=near(base, p.pk, 0.004))
         for model, spread in ((Farm, 0.02), (WaterPoint, 0.05), (WildlifeRecord, 0.08), (ResourcePermit, 0.05), (SocialFacility, 0.05),
-                              (SanitationFacility, 0.02), (HealthInspection, 0.02), (Project, 0.05), (Road, 0.06), (PublicLight, 0.01),
+                              (SanitationFacility, 0.02), (HealthInspection, 0.02), (Project, 0.05), (PublicLight, 0.01),
                               (LandParcel, 0.03), (Incident, 0.06)):
             for obj in model.objects.filter(gps=""):
                 farm_area = getattr(obj, "scheme_id", None)
                 base = centres.get(farm_area) or by_ward.get(getattr(obj, "ward", None)) or town
                 model.objects.filter(pk=obj.pk).update(gps=near(base, obj.pk, spread))
+        # roads are lines: a start, bends along the way, and an end roughly the road's length apart
+        import math
+
+        for road in Road.objects.filter(start_gps=""):
+            r = random.Random(str(road.pk))
+            base = by_ward.get(road.ward) or town
+            km = float(road.length_km or 8)
+            heading = r.uniform(0, 2 * math.pi)
+            lat, lng = base[0] + r.uniform(-0.02, 0.02), base[1] + r.uniform(-0.02, 0.02)
+            pts = [(lat, lng)]
+            steps = 6
+            for _ in range(steps):
+                heading += r.uniform(-0.45, 0.45)
+                d = km / steps / 111.0
+                lat, lng = lat + d * math.cos(heading), lng + d * math.sin(heading) / math.cos(math.radians(lat))
+                pts.append((lat, lng))
+            road.start_gps, road.end_gps = fmt(*pts[0]), fmt(*pts[-1])
+            road.route = "\n".join(fmt(*p) for p in pts[1:-1])
+            road.save()
         for a in Asset.objects.filter(gps="", category__in=["BUILDING", "LAND", "BOREHOLE", "WATER", "ABLUTION", "LIGHT", "ROAD", "BRIDGE"]):
             Asset.objects.filter(pk=a.pk).update(gps=near(by_ward.get(a.ward) or town, a.pk, 0.03))
+
+    def _demo_plan_and_welfare(self):
+        """Demo annual procurement plan and social welfare register (illustrative names only)."""
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from departments import models as dm
+
+        if dm.ProcurementPlanItem.objects.exists():
+            return
+        year = timezone.localdate().year
+        for dept, desc, cat, qty, cost, line, method, q, status in (
+                ("TECH", "Regravelling of the Chipinge–Checheche road (12 km)", "WORKS", "12 km", 96000, "C-700", "CBID", 1, "AWARDED"),
+                ("TECH", "Road signs and culvert pipes", "GOODS", "1 lot", 4800, "E-600", "RFQ", 2, "REQ"),
+                ("ADMIN", "Office stationery and printing paper", "GOODS", "Annual supply", 3600, "E-200", "RFQ", 1, "DONE"),
+                ("ADMIN", "Servicing of council vehicles and plant", "SERVICES", "12 services", 7200, "E-250", "RFQ", 2, "PROGRESS"),
+                ("FINANCE", "Revenue management system support and licences", "SERVICES", "1 year", 5400, "E-300", "DIRECT", 1, "AWARDED"),
+                ("SOCIAL", "Dipping chemicals for 48 dip tanks", "GOODS", "2,400 litres", 18500, "E-500", "CBID", 3, "PLANNED"),
+                ("SOCIAL", "Borehole rehabilitation – wards 7, 12 and 22", "WORKS", "9 boreholes", 13500, "C-710", "RBID", 3, "PLANNED"),
+                ("GROWTH", "Survey and pegging of 120 stands at Checheche", "CONSULT", "120 stands", 24000, "C-720", "CBID", 4, "PLANNED")):
+            dm.ProcurementPlanItem.objects.create(year=year, department=dept, description=desc, category=cat, quantity=qty,
+                                                  estimated_cost=Decimal(cost), budget_line=line, method=method, quarter=q, status=status)
+        today = timezone.localdate()
+        for head, idn, ward, village, size, cat, aid, qty, partner, given in (
+                ("Elizabeth Mutasa", "63-112233F63", 12, "Mutema – Headman Chikore", 6, "ELDERLY", "FOOD", "50 kg maize", "Government grain distribution", True),
+                ("Tinashe Moyo (aged 16)", "", 12, "Mutema – Headman Chikore", 4, "CHILD", "FEES", "USD 45 term fees", "BEAM", True),
+                ("Joseph Sibanda", "63-445566K63", 22, "Checheche – Headman Mhlanga", 7, "FOOD", "DROUGHT", "50 kg maize, 2 l cooking oil", "WFP lean season", False),
+                ("Rosemary Dube", "63-778899P63", 7, "Rimbi – Headman Gwenzi", 3, "DISABLED", "MEDICAL", "Wheelchair", "Department of Social Development", False),
+                ("Kudakwashe Chauke", "63-990011R63", 7, "Rimbi – Headman Gwenzi", 5, "DISASTER", "SHELTER", "20 iron sheets", "Civil Protection Unit", True)):
+            dm.WelfareAssistance.objects.create(household_head=head, id_number=idn, ward=ward, village=village, household_size=size, category=cat,
+                                                assistance=aid, quantity=qty, partner=partner, assessed_on=today - timedelta(days=30),
+                                                given_on=(today - timedelta(days=10)) if given else None)
 
     def _demo_statutory(self, u):
         """Demo councillors, burials, the pound, dip tanks and stores (illustrative names only)."""

@@ -38,6 +38,76 @@ def validate_gps(value):
         raise ValidationError("That position is outside Zimbabwe. Latitude comes first (e.g. -20.1883, 32.6236).")
 
 
+def parse_route(text):
+    """[(lat, lng), …] from text with one "lat, lng" per line (blank lines ignored)."""
+    out = []
+    for line in str(text or "").replace(";", "\n").splitlines():
+        p = parse_gps(line)
+        if p:
+            out.append(p)
+    return out
+
+
+def validate_route(value):
+    for n, line in enumerate(str(value or "").replace(";", "\n").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            if parse_gps(line) is None:
+                raise ValidationError("x")
+            validate_gps(line)
+        except ValidationError:
+            raise ValidationError(f"Line {n} is not a position in Zimbabwe. Enter one point per line as latitude, longitude, e.g. -20.1883, 32.6236.")
+
+
+def line_km(points):
+    """Length of a line through the points, in kilometres (great-circle)."""
+    from math import asin, cos, radians, sin, sqrt
+
+    total = 0.0
+    for (a, b), (c, d) in zip(points, points[1:]):
+        h = sin(radians(c - a) / 2) ** 2 + cos(radians(a)) * cos(radians(c)) * sin(radians(d - b) / 2) ** 2
+        total += 2 * 6371.0 * asin(sqrt(h))
+    return total
+
+
+def midpoint(points):
+    """The point half-way along the line (by distance)."""
+    if len(points) < 2:
+        return points[0]
+    half, run = line_km(points) / 2, 0.0
+    for p, q in zip(points, points[1:]):
+        seg = line_km([p, q])
+        if run + seg >= half and seg:
+            t = (half - run) / seg
+            return p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t
+        run += seg
+    return points[-1]
+
+
+def route_link(points):
+    """Opens the road in Google Maps as a route from the start, through the route points, to the end."""
+    o, d = points[0], points[-1]
+    url = f"https://www.google.com/maps/dir/?api=1&origin={o[0]:.6f},{o[1]:.6f}&destination={d[0]:.6f},{d[1]:.6f}"
+    mid = points[1:-1][:9]
+    if mid:
+        url += "&waypoints=" + "%7C".join(f"{a:.6f},{b:.6f}" for a, b in mid)
+    return url
+
+
+def route_embed(points):
+    o, d = points[0], points[-1]
+    mid = points[1:-1][:9]
+    key = api_key()
+    if key:
+        url = f"https://www.google.com/maps/embed/v1/directions?key={key}&origin={o[0]:.6f},{o[1]:.6f}&destination={d[0]:.6f},{d[1]:.6f}"
+        if mid:
+            url += "&waypoints=" + "%7C".join(f"{a:.6f},{b:.6f}" for a, b in mid)
+        return url
+    daddr = "+to:".join(f"{a:.6f},{b:.6f}" for a, b in list(mid) + [d])
+    return f"https://maps.google.com/maps?saddr={o[0]:.6f},{o[1]:.6f}&daddr={daddr}&output=embed"
+
+
 def fmt(lat, lng):
     return f"{lat:.6f}, {lng:.6f}"
 
@@ -74,6 +144,13 @@ def embed_url(lat, lng, zoom=15):
 
 
 def location_context(obj):
+    path = obj.path() if hasattr(obj, "path") and callable(obj.path) else None
+    if path and len(path) > 1:
+        km = line_km(path)
+        return {"line": True, "points": [{"lat": round(a, 6), "lng": round(b, 6)} for a, b in path],
+                "start": fmt(*path[0]), "end": fmt(*path[-1]), "count": len(path), "km": round(km, 2),
+                "embed": route_embed(path), "link": route_link(path), "directions": directions_link(*path[0]),
+                "text": f"{fmt(*path[0])} to {fmt(*path[-1])}"}
     p = point(obj)
     if not p:
         return None
@@ -156,8 +233,11 @@ def map_points(request, limit=3000):
                 continue
             status = obj.get_status_display() if hasattr(obj, "get_status_display") else ""
             ward = getattr(obj, "ward", None)
-            out.append({"id": str(obj.pk), "layer": key, "layer_label": label, "title": title(obj),
+            path = obj.path() if hasattr(obj, "path") and callable(obj.path) else None
+            extra = {"path": [[round(a, 6), round(b, 6)] for a, b in path], "embed": route_embed(path)} if path and len(path) > 1 else {}
+            out.append({**extra, "id": str(obj.pk), "layer": key, "layer_label": label, "title": title(obj),
                         "subtitle": " · ".join(x for x in (f"Ward {ward}" if ward else "", status) if x),
                         "lat": round(p[0], 6), "lng": round(p[1], 6),
-                        "url": url(obj) if callable(url) else reverse(url, args=[obj.pk]), "link": maps_link(*p)})
+                        "url": url(obj) if callable(url) else reverse(url, args=[obj.pk]),
+                        "link": route_link(path) if extra else maps_link(*p)})
     return out

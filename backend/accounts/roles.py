@@ -378,3 +378,18 @@ for _role, _caps in {
 }.items():
     if _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps
+
+
+# Annual procurement plan (PRAZ): kept by the Procurement Officer; finance, the CEO, audit and heads of department read it.
+# Social welfare register: Community Development Officer and the Director of Social Services.
+# Plant and vehicles: the Engineer and technical officers use the graders, tippers and fleet logbook.
+for _role, _caps in {
+    "PROCUREMENT_OFFICER": {"procplan.manage", "procplan.view"},
+    "ADMIN_OFFICER": {"procplan.view"}, "CEO": {"procplan.view", "welfare.view"}, "TREASURER": {"procplan.view"},
+    "ACCOUNTANT": {"procplan.view"}, "CHIEF_AUDITOR": {"procplan.view", "welfare.view"}, "AUDITOR": {"procplan.view", "welfare.view"},
+    "ENGINEER": {"procplan.view", "fleet.view"}, "SOCIAL_HEAD": {"procplan.view", "welfare.manage", "welfare.view"},
+    "GROWTH_POINT_MANAGER": {"procplan.view"}, "SOCIAL_OFFICER": {"welfare.manage", "welfare.view"},
+    "SAFETY_OFFICER": {"welfare.view"}, "TECHNICAL_OFFICER": {"fleet.view"},
+}.items():
+    if _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps

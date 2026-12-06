@@ -28,7 +28,7 @@
         <tbody>
         {% for row in rows %}
           <tr data-more{% if row.url %} data-href="{{ row.url }}"{% endif %}>
-            {% for c in row.cells %}{% if forloop.first %}<th class="field-first">{% if row.url %}<a href="{{ row.url }}">{{ c.text }}</a>{% else %}{{ c.text }}{% endif %}{% row_menu row.obj open=row.open_url edit=row.edit_url share=row.url %}{% for label, url in row.actions %}<a href="{{ url }}">{{ label }}</a>{% endfor %}{% endrow_menu %}</th>{% else %}<td class="{% if c.num %}text-end font-monospace{% endif %}">{% if c.badge %}<span class="badge text-bg-{{ c.badge }}">{{ c.text }}</span>{% else %}{{ c.text }}{% endif %}</td>{% endif %}{% endfor %}
+            {% for c in row.cells %}{% if forloop.first %}<th class="field-first">{% if row.url %}<a href="{{ row.url }}">{{ c.text }}</a>{% else %}{{ c.text }}{% endif %}{% row_menu row.obj open=row.open_url edit=row.edit_url share=row.url %}{% for label, url in row.actions %}<a href="{{ url }}">{{ label }}</a>{% endfor %}{% endrow_menu %}</th>{% else %}<td class="{% if c.num %}text-end{% endif %}">{% if c.badge %}<span class="badge text-bg-{{ c.badge }}">{{ c.text }}</span>{% else %}{{ c.text }}{% endif %}</td>{% endif %}{% endfor %}
           </tr>
         {% empty %}
           <tr><td colspan="{{ headers|length }}" class="quiet">No records.</td></tr>

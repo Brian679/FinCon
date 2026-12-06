@@ -748,6 +748,46 @@ fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
     if (value.isNotBlank() && parseGps(value) == null) Text("Enter latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
 }
 
+/** GPS points along a line (a road): one "lat, lng" per line; each tap adds the device's current position as the next point. */
+@Composable
+fun RouteField(label: String, value: String, onChange: (String) -> Unit) {
+    var note by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val current by androidx.compose.runtime.rememberUpdatedState(value)
+    val locate = zw.gov.chipingerdc.shared.rememberLocationRequest { fix, error ->
+        busy = false
+        if (fix != null) {
+            onChange(current.trimEnd().let { if (it.isBlank()) fix.text else it + "\n" + fix.text })
+            note = fix.accuracyMetres?.let { "Last point accurate to about ${it.toInt()} m" }
+        } else note = error
+    }
+    val lines = value.lines().filter { it.isNotBlank() }
+    Field(label, value, onChange, singleLine = false, minLines = 3)
+    SecondaryButton(if (busy) "Finding your position…" else "Add my current location", { busy = true; note = null; locate() }, Modifier.fillMaxWidth())
+    Text(listOfNotNull("${lines.count { parseGps(it) != null }} route point" + if (lines.count { parseGps(it) != null } == 1) "" else "s", note).joinToString(" · "),
+        fontSize = 12.sp, color = CrdcColors.Muted)
+    if (lines.any { parseGps(it) == null }) Text("Each line must be latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
+}
+
+/** A road drawn as a line: start, route points and end, opened as a route in Google Maps. */
+@Composable
+fun RouteRow(start: String, route: String, end: String, lengthKm: String = "") {
+    val pts = (listOf(start) + route.lines() + listOf(end)).mapNotNull { parseGps(it) }
+    if (pts.size < 2) { if (pts.size == 1) LocationRow(start.ifBlank { end }); return }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    fun f(p: Pair<Double, Double>) = "${p.first},${p.second}"
+    val mid = pts.drop(1).dropLast(1).take(9)
+    val link = "https://www.google.com/maps/dir/?api=1&origin=${f(pts.first())}&destination=${f(pts.last())}" +
+        if (mid.isEmpty()) "" else "&waypoints=" + mid.joinToString("%7C") { f(it) }
+    KeyValue("Start GPS", start)
+    KeyValue("End GPS", end)
+    KeyValue("Route", "${pts.size} GPS points" + if (lengthKm.isNotBlank()) " · $lengthKm km" else "")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SecondaryButton("Open the route in Google Maps", { uri.openUri(link) }, Modifier.weight(1f))
+        SecondaryButton("Directions to the start", { uri.openUri("https://www.google.com/maps/dir/?api=1&destination=${f(pts.first())}") }, Modifier.weight(1f))
+    }
+}
+
 /** A located record's position, with buttons to open it in Google Maps or get directions. */
 @Composable
 fun LocationRow(gps: String) {

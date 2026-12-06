@@ -104,9 +104,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         actions = listOf(RAction("Record the hunt", "hunt.action", "hunt", listOf("hunted" to "Animal taken – bill the trophy fee", "cancel" to "Cancel booking"),
             listOf(FieldSpec("hunt_date", "Hunt date (YYYY-MM-DD)"), FieldSpec("trophy_details", "Trophy (sex, size, tusk weight …)")),
             listOf("hunts.manage")) { o, _ -> o.s("status") == "BOOKED" }),
-        editable = { false }, newScreen = Screen.NewHunt,
-        info = "Trophy fees are billed to the safari operator when the animal is taken and the hunt shows PAID as soon as the fee is received. " +
-            "The ward's CAMPFIRE share is worked out on every hunt."),
+        editable = { false }, newScreen = Screen.NewHunt),
     RegisterSpec("resource_permits", Entities.RESOURCE_PERMITS, "Sand, mining & forestry permits", "permit application",
         listOf("permits.view", "permits.manage"), listOf("permits.manage"),
         listOf(RField("permit_type", "Type", "choice", listOf("SAND" to "Sand extraction", "GRAVEL" to "Gravel / quarry stone", "CLAY" to "Clay / brick moulding",
@@ -146,9 +144,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
                 listOf("permits.manage", "permits.monitor")) { o, _ -> o.s("status") == "ACTIVE" },
             RAction("Suspend permit", "permit.decide", "permit", listOf("suspend" to "Suspend"), listOf(FieldSpec("note", "Reason", "multiline")),
                 listOf("permits.approve")) { o, _ -> o.s("status") == "ACTIVE" }),
-        editable = { it.s("status") == "APPLIED" },
-        info = "Residents apply and pay in the app (EcoCash or InnBucks) – no approval is needed: the permit is issued as soon as it is paid. " +
-            "Monitors check each vehicle in and out against the permit number; going over the permitted quantity is refused (issue a fine)."),
+        editable = { it.s("status") == "APPLIED" }),
     RegisterSpec("farms", Entities.FARMS, "Farmers & plots", "farmer's plot", listOf("farms.view", "farms.manage"), listOf("farms.manage"),
         listOf(RField("scheme", "Farm / scheme", "pick", ref = "trading_areas|name|kind=FARM"), RField("owner", "Farmer (council account)", "account", required = true),
             RField("farm_number", "Plot number", required = true), RField("name", "Holding name", required = true), RField("ward", "Ward", "int"),
@@ -161,8 +157,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("irrigated_hectares", "Irrigated hectares", "number"), RField("water_source", "Water source"), RField("gps", "GPS position", "gps"),
             RField("status", "Status", "choice", listOf("ACTIVE" to "Active", "IDLE" to "Idle / under-used", "DISPUTED" to "Boundary / ownership dispute",
                 "ABANDONED" to "Abandoned")), RField("notes", "Notes", "multiline")),
-        line = { "${it.s("name")} (${it.s("hectares")} ha)" to "${it.s("reference")} · ${it.s("owner_name")} · ${it.s("farm_type_label")}\n${it.s("location")}, ward ${ward(it)} · ${it.s("main_crops")}" },
-        info = "Every farm is billed the farm levy per hectare in the yearly levy run."),
+        line = { "${it.s("name")} (${it.s("hectares")} ha)" to "${it.s("reference")} · ${it.s("owner_name")} · ${it.s("farm_type_label")}\n${it.s("location")}, ward ${ward(it)} · ${it.s("main_crops")}" }),
     RegisterSpec("water_points", Entities.WATER_POINTS, "Water points (WASH)", "water point", listOf("water.view", "water.manage"), listOf("water.manage"),
         listOf(RField("name", "Name", required = true), RField("point_type", "Type", "choice", listOf("BOREHOLE" to "Borehole (bush pump)",
             "SOLAR" to "Solar-powered borehole", "WELL" to "Protected well", "PIPED" to "Piped water scheme", "SPRING" to "Protected spring", "DAM" to "Dam / weir")),
@@ -227,12 +222,12 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
                 listOf("fines.waive")) { o, c -> o.s("status") == "ISSUED" && o.s("issued_by") != c.me.id.toString() },
             RAction("Not paid?", "fine.decide", "fine", listOf("court" to "Refer to court"), listOf(FieldSpec("reason", "Note", "multiline")),
                 listOf("fines.issue", "fines.waive")) { o, _ -> o.s("status") == "ISSUED" }),
-        editable = { false }, newScreen = Screen.NewFine,
-        info = "A fine is billed to the offender's council account (opened from the ID or phone if needed), sent by SMS, and shows PAID as soon as it is paid."),
+        editable = { false }, newScreen = Screen.NewFine),
     // ---------------------------------------------------------------- Technical Services
     RegisterSpec("roads", Entities.ROADS, "Road network", "road", listOf("roads.view", "roads.manage"), listOf("roads.manage"),
         listOf(RField("name", "Road name", required = true), RField("road_number", "District road number"), RField("ward", "Ward", "int"),
-            RField("start_point", "From", required = true), RField("end_point", "To", required = true), RField("gps", "GPS position", "gps"), RField("length_km", "Length (km)", "number", required = true),
+            RField("start_point", "Starts at", required = true), RField("start_gps", "Start GPS", "gps"), RField("end_point", "Ends at", required = true), RField("end_gps", "End GPS", "gps"),
+            RField("route", "Route points (one per line, in order of travel)", "route"), RField("length_km", "Length (km) – measured from the GPS line when blank", "number"),
             RField("surface", "Surface", "choice", listOf("GRAVEL" to "Gravel", "TAR" to "Tarred / bitumen", "EARTH" to "Earth / track", "CONCRETE" to "Concrete strip")),
             RField("condition", "Condition", "choice", listOf("FAIR" to "Fair", "GOOD" to "Good", "POOR" to "Poor – needs rehabilitation", "IMPASSABLE" to "Impassable")),
             RField("last_graded", "Last graded (YYYY-MM-DD)", "date"), RField("bridges_culverts", "Bridges / culverts", "int"), RField("notes", "Notes", "multiline")),
@@ -264,8 +259,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
                 o.s("status") in listOf("OPEN", "IN_PROGRESS") && (o.s("assigned_to") == c.me.id.toString() || c.me.can("works.assign")) },
             RAction("Sign off (District Engineer)", "work.action", "work_order", listOf("signoff" to "Sign off", "reopen" to "Send back"),
                 listOf(FieldSpec("notes", "Comment", "multiline")), listOf("works.assign")) { o, c -> o.s("status") == "DONE" && o.s("assigned_to") != c.me.id.toString() }),
-        editable = { it.s("status") == "OPEN" },
-        info = "The District Engineer assigns job cards; the officer reports the work, materials and cost; the Engineer signs it off (a repaired light shows Working, a graded road gets today's date)."),
+        editable = { it.s("status") == "OPEN" }),
     // ---------------------------------------------------------------- Administration
     RegisterSpec("record_files", Entities.RECORD_FILES, "Registry (Records Management)", "file", listOf("records.view", "records.manage"), listOf("records.manage"),
         listOf(RField("file_number", "File number", required = true), RField("title", "Title", required = true),
@@ -344,8 +338,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("publish_from", "Publish from (YYYY-MM-DD)", "date"), RField("expires_on", "Until (YYYY-MM-DD)", "date"),
             RField("is_published", "Show in the residents' app", "bool")),
         line = { it.s("title") to "${it.s("category_label")} · ${it.s("ward").takeIf { w -> w.isNotBlank() }?.let { w -> "ward $w" } ?: "whole district"} · until ${prettyDate(it.s("expires_on"))}\n${it.s("body")}" },
-        tone = { if (it.s("is_published") == "true") "ACTIVE" else "WAITING" },
-        info = "Published notices appear on the home screen of the residents' app (filtered by ward when one is given)."),
+        tone = { if (it.s("is_published") == "true") "ACTIVE" else "WAITING" }),
     // ---------------------------------------------------------------- Internal audit
     RegisterSpec("audit_engagements", Entities.AUDIT_ENGAGEMENTS, "Internal audit plan", "audit", listOf("auditplan.view", "auditplan.manage"),
         listOf("auditplan.manage"),
@@ -406,7 +399,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
         ScrollColumn {
             val (t, _) = spec.line(o)
             SectionCard(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
-                spec.fields.filter { it.kind != "gps" }.forEach { f ->
+                spec.fields.filter { it.kind != "gps" && it.kind != "route" }.forEach { f ->
                     val v = when (f.kind) {
                         "choice" -> o.s(f.key + "_label").ifBlank { o.s(f.key) }
                         "account", "ref", "staff", "area", "employee", "pick" -> o.s(f.key + "_name")
@@ -417,7 +410,8 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                     KeyValue(f.label.substringBefore(" ("), v)
                 }
                 spec.extra(o).filter { it.second.isNotBlank() }.forEach { (k, v) -> KeyValue(k, v) }
-                if (spec.fields.any { it.kind == "gps" }) LocationRow(o.s("gps"))
+                if (spec.fields.any { it.kind == "route" }) zw.gov.chipingerdc.shared.ui.RouteRow(o.s("start_gps"), o.s("route"), o.s("end_gps"), o.s("length_km"))
+                else if (spec.fields.any { it.kind == "gps" }) LocationRow(o.s("gps"))
                 if (o.s("status_label").isNotBlank()) Row { StatusChip(o.s("status_label"), spec.tone(o)) }
                 o.s("local_note").takeIf { it.isNotBlank() }?.let { InfoBox(it) }
             }
@@ -473,6 +467,7 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                     "bool" -> ChoicePicker(f.label, listOf("true" to "Yes", "false" to "No"), values[f.key] ?: "true") { values[f.key] = it }
                     "multiline" -> Field(f.label, values[f.key] ?: "", { values[f.key] = it }, singleLine = false, minLines = 3)
                     "gps" -> GpsField(f.label, values[f.key] ?: "") { values[f.key] = it }
+                    "route" -> zw.gov.chipingerdc.shared.ui.RouteField(f.label, values[f.key] ?: "") { values[f.key] = it }
                     "number", "int" -> Field(f.label + if (f.required) " *" else "", values[f.key] ?: "", { values[f.key] = it }, number = true)
                     "account" -> AccountField(ctx, f.label, values[f.key] ?: "", values[f.key + "_name"] ?: "") {
                         values[f.key] = it.id; values[f.key + "_name"] = it.name

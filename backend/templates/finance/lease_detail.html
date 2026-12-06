@@ -1,6 +1,6 @@
 {% extends "generic/detail.html" %}
 {% block below_details %}
-<div class="card shadow-sm mt-3"><div class="card-header">Rent bills</div><table class="table table-sm mb-0">{% for b in rent_bills %}<tr><td>{{ b.number }}</td><td>{{ b.description }}</td><td class="text-end">{{ b.amount }}</td><td>{{ b.get_status_display }}</td></tr>{% empty %}<tr><td class="text-muted p-3">No rent billed yet – use the monthly lease billing run.</td></tr>{% endfor %}</table></div>
+<div class="card shadow-sm mt-3"><div class="card-header">Rent bills</div><table class="table table-sm mb-0">{% for b in rent_bills %}<tr><td>{{ b.number }}</td><td>{{ b.description }}</td><td class="text-end">{{ b.amount }}</td><td>{{ b.get_status_display }}</td></tr>{% empty %}<tr><td class="text-muted p-3">No rent billed yet.</td></tr>{% endfor %}</table></div>
 {% endblock %}
 {% block actions %}{% if object.status == 'ACTIVE' and 'leases.manage' in user.capabilities %}
 <div class="module"><h2>End lease</h2><form method="post" action="{% url 'finance:lease_status' object.pk %}">{% csrf_token %}<div class="form-row"><label for="ls-note">Reason:</label><input id="ls-note" class="vTextField" name="note"></div><div class="submit-row"><button name="status" value="EXPIRED">Mark expired</button><button class="deletebutton" name="status" value="TERMINATED">Terminate</button></div></form></div>{% endif %}{% endblock %}

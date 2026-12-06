@@ -6,7 +6,7 @@
   var rows = Array.prototype.slice.call(document.querySelectorAll("#map-list tbody tr"));
   var boxes = Array.prototype.slice.call(document.querySelectorAll("#map-layers input"));
   var frame = document.getElementById("map-frame");
-  var map = null, markers = {}, info = null;
+  var map = null, markers = {}, lines = {}, info = null;
 
   function enabled() {
     var on = {};
@@ -20,6 +20,7 @@
       var show = on[r.dataset.layer] && (!q || r.textContent.toLowerCase().indexOf(q) !== -1);
       r.style.display = show ? "" : "none";
       if (markers[r.dataset.id]) markers[r.dataset.id].setVisible(!!show);
+      if (lines[r.dataset.id]) lines[r.dataset.id].setVisible(!!show);
     });
   }
   function select(id, fromMap) {
@@ -29,8 +30,14 @@
     if (frame) {
       frame.src = p.embed;
     } else if (map) {
-      map.panTo({lat: p.lat, lng: p.lng});
-      if (map.getZoom() < 14) map.setZoom(15);
+      if (p.path) {
+        var b = new window.google.maps.LatLngBounds();
+        p.path.forEach(function (q) { b.extend({lat: q[0], lng: q[1]}); });
+        map.fitBounds(b);
+      } else {
+        map.panTo({lat: p.lat, lng: p.lng});
+        if (map.getZoom() < 14) map.setZoom(15);
+      }
       openInfo(p);
     }
     if (fromMap) {
@@ -41,7 +48,7 @@
   function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
   function openInfo(p) {
     info.setContent('<div style="min-width:180px"><strong><a href="' + p.url + '">' + esc(p.title) + "</a></strong><br>" + esc(p.layer_label) +
-      (p.subtitle ? "<br>" + esc(p.subtitle) : "") + '<br><a href="' + p.link + '" target="_blank" rel="noopener">Open in Google Maps</a></div>');
+      (p.subtitle ? "<br>" + esc(p.subtitle) : "") + '<br><a href="' + p.link + '" target="_blank" rel="noopener">' + (p.path ? "Open the route in Google Maps" : "Open in Google Maps") + "</a></div>");
     info.open({map: map, anchor: markers[p.id]});
   }
   rows.forEach(function (r) {
@@ -61,6 +68,13 @@
       m.addListener("click", function () { select(p.id, true); });
       markers[p.id] = m;
       bounds.extend(m.getPosition());
+      if (p.path) {
+        var line = new g.Polyline({path: p.path.map(function (q) { return {lat: q[0], lng: q[1]}; }), map: map,
+          strokeColor: p.colour, strokeOpacity: 0.9, strokeWeight: 5});
+        line.addListener("click", function () { select(p.id, true); });
+        lines[p.id] = line;
+        p.path.forEach(function (q) { bounds.extend({lat: q[0], lng: q[1]}); });
+      }
     });
     if (points.length > 1) map.fitBounds(bounds); else if (points.length) { map.setCenter(bounds.getCenter()); map.setZoom(15); }
     applyLayers();

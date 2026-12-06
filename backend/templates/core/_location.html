@@ -1,6 +1,12 @@
-<div class="module location-module"><h2>Location</h2>
+<div class="module location-module"><h2>{% if location.line %}Route{% else %}Location{% endif %}</h2>
   <iframe class="map-frame" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="{{ location.embed }}"></iframe>
+  {% if location.line %}
+  <p class="map-links mb-0"><span class="quiet">Start {{ location.start }} · End {{ location.end }} · {{ location.count }} GPS points · {{ location.km|floatformat:2 }} km measured</span>
+    <a href="{{ location.link }}" target="_blank" rel="noopener">Open the route in Google Maps</a>
+    <a href="{{ location.directions }}" target="_blank" rel="noopener">Directions to the start</a></p>
+  {% else %}
   <p class="map-links mb-0"><span class="quiet">{{ location.text }}</span>
     <a href="{{ location.link }}" target="_blank" rel="noopener">Open in Google Maps</a>
     <a href="{{ location.directions }}" target="_blank" rel="noopener">Directions</a></p>
+  {% endif %}
 </div>

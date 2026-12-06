@@ -20,7 +20,7 @@ from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
 from .models import (BankReconciliation, LivestockPermit, ValuationEntry, Burial, Councillor, DipTank, ImpoundedAnimal, StoreItem, StoreMovement, Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
-                     Appointment, RecordFile, Road, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
+                     Appointment, ProcurementPlanItem, RecordFile, Road, WelfareAssistance, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
 DATE = {"type": "date"}
@@ -54,7 +54,7 @@ SPECS = {
     "roads": (Road, "technical/roads", "Road network – construction, rehabilitation & maintenance", ("roads.view", "roads.manage"), ("roads.manage",),
               [("Ref.", "reference"), ("Road", "name"), ("No.", "road_number"), ("Ward", "ward"), ("Length (km)", "length_km"), ("Surface", "surface"),
                ("Last graded", "last_graded"), ("Condition", "condition")],
-              ["name", "road_number", "ward", "start_point", "end_point", "gps", "length_km", "surface", "condition", "last_graded", "bridges_culverts", "notes"],
+              ["name", "road_number", "ward", "start_point", "start_gps", "end_point", "end_gps", "route", "length_km", "surface", "condition", "last_graded", "bridges_culverts", "notes"],
               ("last_graded",), "condition", ["reference", "name", "road_number", "start_point", "end_point"]),
     "lights": (PublicLight, "technical/lights", "Public lighting – street & high-mast lights", ("lighting.view", "lighting.manage"), ("lighting.manage",),
                [("Ref.", "reference"), ("Type", "light_type"), ("Location", "location"), ("Ward", "ward"), ("Pole", "pole_number"),
@@ -162,6 +162,21 @@ SPECS.update({
                    ["reference", "employee__first_name", "employee__last_name"]),
 })
 
+SPECS.update({
+    "procplan": (ProcurementPlanItem, "admin/procurement-plan", "Annual Procurement Plan", ("procplan.view", "procplan.manage"), ("procplan.manage",),
+                 [("Ref.", "reference"), ("Period", lambda p: f"Q{p.quarter} {p.year}"), ("Department", "department"), ("Item / project", "description"),
+                  ("Category", "category"), ("Method", "method"), ("Estimate (USD)", "estimated_cost"), ("Status", "status")],
+                 ["year", "department", "description", "category", "quantity", "estimated_cost", "budget_line", "method", "quarter", "status",
+                  "requisition", "supplier_name", "contract_value", "notes"], (), "status",
+                 ["reference", "description", "budget_line", "supplier_name"]),
+    "welfare": (WelfareAssistance, "social/welfare", "Social Welfare – Vulnerable Households & Assistance", ("welfare.view", "welfare.manage"),
+                ("welfare.manage",),
+                [("Ref.", "reference"), ("Household head", "household_head"), ("Ward", "ward"), ("Village", "village"), ("Members", "household_size"),
+                 ("Vulnerability", "category"), ("Assistance", "assistance"), ("Given", "given_on"), ("Status", "status")],
+                ["household_head", "id_number", "phone", "ward", "village", "household_size", "category", "assistance", "quantity", "partner",
+                 "assessed_on", "given_on", "status", "notes"], ("assessed_on", "given_on"), "status",
+                ["reference", "household_head", "id_number", "village", "partner"]),
+})
 SPECS["diary"] = (Appointment, "ceo/diary", "CEO's Diary – Appointments", ("diary.view", "diary.manage"), ("diary.manage",),
                   [("Date", "date"), ("Time", "start_time"), ("With", "with_whom"), ("Organisation", "organisation"), ("Purpose", "purpose"),
                    ("Venue", "venue"), ("Status", "status")],
@@ -383,7 +398,11 @@ def _views(key):
         pass
 
     Detail.model, Detail.required_caps = model, view_caps + (("works.view",) if key == "works" else ())
-    Detail.fields = [(model._meta.get_field(f).verbose_name.capitalize(), f) for f in fields] + (
+    def _label(f):
+        v = str(model._meta.get_field(f).verbose_name)
+        return v[:1].upper() + v[1:]
+
+    Detail.fields = [(_label(f), f) for f in fields if f != "route"] + (
         [("Completion notes", "completion_notes"), ("Materials", "materials"), ("Labour (days)", "labour_days"), ("Cost (USD)", "cost"),
          ("Signed off by", "signed_off_by")] if key == "works" else [("With", "borrowed_by"), ("Due back", "due_back")] if key == "records"
         else [("Inspector", "inspector")] if key in ("inspections", "devinspections") else [("Officer", "officer")] if key == "engagements"

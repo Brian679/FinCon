@@ -33,9 +33,20 @@ class MapTests(CouncilTestCase):
             with self.assertRaises(ValidationError, msg=bad):
                 validate_gps(bad)
         f = form_for("roads")(data={"name": "Chipinge–Checheche", "start_point": "Chipinge", "end_point": "Checheche", "surface": "GRAVEL",
-                                    "condition": "FAIR", "gps": "32.62, -20.18"})
+                                    "condition": "FAIR", "bridges_culverts": 0, "start_gps": "32.62, -20.18", "end_gps": "-20.20, 32.70",
+                                    "route": "-20.19, 32.64\nChipinge"})
         self.assertFalse(f.is_valid())
-        self.assertIn("gps", f.errors)
+        self.assertIn("start_gps", f.errors)
+        self.assertIn("route", f.errors)
+        # both ends located: the length is measured from the line
+        f = form_for("roads")(data={"name": "Chipinge–Checheche", "start_point": "Chipinge", "end_point": "Checheche", "surface": "GRAVEL",
+                                    "condition": "FAIR", "bridges_culverts": 0, "start_gps": "-20.18, 32.62", "end_gps": "-20.20, 32.70",
+                                    "route": "-20.19, 32.66"})
+        self.assertTrue(f.is_valid(), f.errors)
+        road = f.save()
+        self.assertEqual(len(road.path()), 3)
+        self.assertGreater(road.length_km, 8)
+        self.assertTrue(road.gps)
 
     def test_demo_places_have_positions(self):
         self.assertFalse(TradingArea.objects.filter(parent__isnull=True, gps="").exists())
@@ -58,8 +69,10 @@ class MapTests(CouncilTestCase):
 
     def test_record_pages_show_the_location(self):
         road = Road.objects.exclude(gps="").first()
+        self.assertGreater(len(road.path()), 2)              # a road is a line, not a point
         page = self.web("engineer").get(f"/staff/technical/roads/{road.pk}/")
-        self.assertContains(page, "Open in Google Maps")
+        self.assertContains(page, "Open the route in Google Maps")
+        self.assertContains(page, "+to:")                    # drawn as a route between its GPS points
         self.assertContains(page, "output=embed")
         centre = TradingArea.objects.get(name="Checheche Growth Point")
         board = self.web("growthpoint").get(f"/staff/finance/areas/{centre.pk}/")

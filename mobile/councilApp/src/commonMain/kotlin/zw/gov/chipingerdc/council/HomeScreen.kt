@@ -183,6 +183,7 @@ fun CouncilMenu(ctx: Ctx) {
             if (me.can("discipline.manage", "discipline.view")) add(reg("Disciplinary & Grievance Register", "disciplinary_cases", "discipline.manage"))
         },
         "Procurement" to buildList {
+            if (me.can("procplan.manage")) add(reg("Annual Procurement Plan", "procurement_plan", "procplan.manage"))
             if (me.can("procurement.order", "finance.view_all")) add(Tile("Purchase Orders", Screen.Orders))
             if (me.can("quotations.view", "quotations.manage")) add(reg("Quotations Register", "quotations", "quotations.manage"))
             if (me.can("stores.view", "stores.manage")) {
@@ -210,6 +211,7 @@ fun CouncilMenu(ctx: Ctx) {
     val social = buildList {
         // Community Development Officer
         if (me.can("facilities.view", "facilities.manage")) add(reg("Schools & clinics development", "social_facilities", "facilities.manage"))
+        if (me.can("welfare.manage")) add(reg("Social welfare – households & assistance", "welfare", "welfare.manage"))
         if (me.can("incidents.view") && communityStaff) add(Tile("Disasters & incidents", Screen.Incidents, add = if (me.can("incidents.manage")) Screen.NewIncident else null))
         if ((me.department == "SOCIAL" || seesAll) && me.can("activities.manage", "activities.verify", "dept.overview_all"))
             add(Tile(when {
@@ -293,6 +295,9 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("audit.view_trail")) add("Governance" to listOf(Tile("Audit trail", Screen.AuditTrail)))
         // registers an officer may see outside their own department (e.g. the Treasurer checking pound and burial fees)
         add("Other Council Registers" to buildList {
+            if (me.can("procplan.view") && !me.can("procplan.manage")) add(reg("Annual Procurement Plan", "procurement_plan", "procplan.manage"))
+            if (me.can("welfare.view") && !me.can("welfare.manage")) add(reg("Social welfare – households & assistance", "welfare", "welfare.manage"))
+            if (me.can("fleet.view") && me.department == "TECH") { add(reg("Fleet Register – plant & vehicles", "vehicles", "fleet.manage")); add(reg("Vehicle Logbook", "vehicle_trips", "fleet.manage")) }
             if (me.can("stores.view", "stores.manage")) { add(reg("Stores – Stock Items", "store_items", "stores.manage")); add(reg("Stores Ledger – Receipts & Issues", "store_movements", "stores.manage")) }
             if (me.can("burials.view", "burials.manage")) add(reg("Cemeteries – Burial Register", "burials", "burials.manage"))
             if (me.can("pound.view", "pound.manage")) add(reg("Pound Register – Impounded Livestock", "impounded_animals", "pound.manage"))
