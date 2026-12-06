@@ -478,6 +478,7 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 /* ⋮ more-options menus */
 .more-menu .more-btn { line-height: 1; padding: .25rem .55rem; font-size: 1.05rem; font-weight: 700; }
 .more-menu .dropdown-menu { min-width: 12rem; }
+.more-menu .dropdown-menu button.dropdown-item:not(.text-danger) { color: var(--link-fg, #2a6db0); }
 .more-menu .dropdown-menu li { list-style: none; }
 .more-menu .dropdown-menu a:not(.dropdown-item), .more-menu .dropdown-menu li > a {
   display: block; padding: .35rem 1rem; color: var(--bs-body-color); text-decoration: none; background: none !important;
