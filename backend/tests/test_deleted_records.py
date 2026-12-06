@@ -1,4 +1,4 @@
-"""Deleted records stay in the database, are listed under Deleted Records and can be restored when deleted in error."""
+"""Deleted records stay in the database, are listed in the Bin and can be restored when deleted in error."""
 from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied

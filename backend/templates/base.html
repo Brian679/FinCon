@@ -81,7 +81,7 @@
           {% if section.sub %}<tr class="nav-sub"><td colspan="2">{{ section.sub }}</td></tr>{% endif %}
           {% for item in section.items %}
           <tr class="{% if request.path == item.url %}current-model{% endif %}">
-            <th scope="row"><a href="{{ item.url }}"{% if request.path == item.url %} aria-current="page"{% endif %}>{{ item.label }}</a></th>
+            <th scope="row"><a href="{{ item.url }}"{% if request.path == item.url %} aria-current="page"{% endif %}>{% if item.icon == "bin" %}{% include "includes/bin_icon.svg" %} {% endif %}{{ item.label }}</a></th>
             <td>{% if item.add %}<a href="{{ item.add }}" class="addlink">Add</a>{% endif %}</td>
           </tr>
           {% endfor %}

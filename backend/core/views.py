@@ -388,5 +388,5 @@ def deleted_records(request):
     rows = deletion.deleted_records(request.user, q=f.get("q", "").strip(), model=f.get("model", ""))
     kinds = sorted({(r.model, r.kind) for r in rows}, key=lambda k: k[1])
     page = Paginator(rows, 50).get_page(f.get("page"))
-    return render(request, "core/deleted_records.html", {"title": "Deleted Records", "page": page, "kinds": kinds,
+    return render(request, "core/deleted_records.html", {"title": "Bin", "page": page, "kinds": kinds,
                                                           "restore_days": deletion.RESTORE_DAYS})

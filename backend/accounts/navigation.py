@@ -129,7 +129,7 @@ def build_nav(user):
                    _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None]
     support = [_item("Service Requests & Faults", "workflow:requests") if full or c("requests.department") else None,
                _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") and (full or c("ict.raise")) else None]
-    records = [_item("Deleted Records", "core:deleted_records") if user.user_type == "STAFF" and user.role != "CONTRACTOR" else None,
+    records = [({**b, "icon": "bin"} if (b := _item("Bin", "core:deleted_records")) else None) if user.user_type == "STAFF" and user.role != "CONTRACTOR" else None,
                _item("Letters & Certificates", "finance:certificates") if c("certificates.issue") else None,
                _item("Property Beneficiaries Register", "finance:stands")
                if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue",
