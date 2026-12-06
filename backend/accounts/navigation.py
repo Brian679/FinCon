@@ -129,8 +129,7 @@ def build_nav(user):
                    _item("Purchase Requisitions", "finance:requisitions") if c("requisition.create") else None]
     support = [_item("Service Requests & Faults", "workflow:requests") if full or c("requests.department") else None,
                _item("ICT Service Desk", "departments:tickets") if not c("ict.manage") and (full or c("ict.raise")) else None]
-    records = [({**b, "icon": "bin"} if (b := _item("Bin", "core:deleted_records")) else None) if user.user_type == "STAFF" and user.role != "CONTRACTOR" else None,
-               _item("Letters & Certificates", "finance:certificates") if c("certificates.issue") else None,
+    records = [_item("Letters & Certificates", "finance:certificates") if c("certificates.issue") else None,
                _item("Property Beneficiaries Register", "finance:stands")
                if c("accounts.manage", "growth.manage", "land.manage", "finance.view_all", "land.view", "claims.review", "certificates.issue",
                     "receipt.create") else None]
@@ -414,6 +413,9 @@ def build_nav(user):
                 kept.append(it)
         sec["items"] = kept
     sections = [sec for sec in sections if sec["items"]]
+    # the Bin is always the last item of the menu, under no heading
+    if user.user_type == "STAFF" and user.role != "CONTRACTOR" and (b := _item("Bin", "core:deleted_records")):
+        sections.append({"title": "", "items": [{**b, "icon": "bin"}]})
     # Menu headings are departments; a department's units (e.g. Administration – Fleet Management) are sub-headings inside it.
     for sec in sections:
         t = sec["title"]

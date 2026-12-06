@@ -76,7 +76,7 @@
       {% for group in nav_groups %}
       <div class="module{% for section in group.sections %}{% for item in section.items %}{% if request.path == item.url %} current-app{% endif %}{% endfor %}{% endfor %}">
         <table>
-          <caption><span class="section">{{ group.title }}</span></caption>
+          {% if group.title %}<caption><span class="section">{{ group.title }}</span></caption>{% endif %}
           {% for section in group.sections %}
           {% if section.sub %}<tr class="nav-sub"><td colspan="2">{{ section.sub }}</td></tr>{% endif %}
           {% for item in section.items %}
