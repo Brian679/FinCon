@@ -530,3 +530,5 @@ input[type=submit].deletebutton:hover, button.deletebutton:hover { background: v
 main.content, #content { min-width: 0; }
 .delete-confirmation a.cancel-link, .submit-row a.button { height: auto; line-height: 1.2; padding: 10px 15px; display: inline-block; vertical-align: middle; }
 .delete-confirmation input[type=submit] { vertical-align: middle; }
+/* a results table without the filter sidebar: the admin's flex row is not needed */
+#changelist:not(:has(> .changelist-form-container)) { display: block; }
