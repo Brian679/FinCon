@@ -179,8 +179,27 @@ class GenericListView(CapRequiredMixin, ListView):
         except Exception:
             return []
 
+    def _detail_allowed(self):
+        """Rows link to the record only when this user may open it (no links that end on "not allowed")."""
+        if not hasattr(self, "_detail_ok"):
+            import uuid
+
+            from django.urls import resolve
+
+            self._detail_ok = True
+            try:
+                view = resolve(reverse(self.detail_url_name, args=[uuid.uuid4()])).func
+                caps = getattr(getattr(view, "view_class", None), "required_caps", ())
+                if caps and not self.request.user.has_cap(*caps):
+                    self._detail_ok = False
+            except Exception:
+                pass
+        return self._detail_ok
+
     def row_url(self, obj):
-        return reverse(self.detail_url_name, args=[obj.pk]) if self.detail_url_name else None
+        if not self.detail_url_name or not self._detail_allowed():
+            return None
+        return reverse(self.detail_url_name, args=[obj.pk])
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

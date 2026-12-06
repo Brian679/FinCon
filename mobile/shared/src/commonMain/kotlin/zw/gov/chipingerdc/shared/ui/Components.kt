@@ -320,7 +320,7 @@ private fun ActionsMenu(actions: List<ItemAction>, expanded: Boolean, onDismiss:
     }
     asking?.let { a ->
         ConfirmDialog("${a.label} ${a.confirm}?",
-            if (a.danger) "It will be removed from the list. The council keeps a copy in its records." else "Do you want to continue?",
+            if (a.danger) "This cannot be undone." else "Do you want to continue?",
             a.label, onConfirm = { onDone(); a.onClick() }) { asking = null }
     }
 }
@@ -531,7 +531,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onCo
 fun DeleteButton(what: String, label: String = "Delete", modifier: Modifier = Modifier.fillMaxWidth(), onDelete: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     AdminButton(label, { asking = true }, CrdcColors.Danger, true, false, modifier)
-    if (asking) ConfirmDialog("Delete $what?", "It will be removed from the list. The council keeps a copy in its records.",
+    if (asking) ConfirmDialog("Delete $what?", "This cannot be undone.",
         "Delete", onDelete) { asking = false }
 }
 

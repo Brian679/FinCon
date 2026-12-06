@@ -79,6 +79,7 @@ compose.desktop {
     application {
         mainClass = "zw.gov.chipingerdc.client.MainKt"
         nativeDistributions {
+            modules("java.sql", "java.naming", "jdk.crypto.ec")
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "ChipingeRDC-Client"
             packageVersion = "1.0.0"

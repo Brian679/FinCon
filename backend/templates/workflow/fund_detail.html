@@ -1,4 +1,5 @@
 {% extends "generic/detail.html" %}
+{% load links %}
 {% block header_buttons %}{% if can_edit %}<li><a class="changelink" href="{% url 'workflow:fund_edit' object.pk %}">Edit</a></li>{% endif %}{% endblock %}
 {% block tabs %}<ul class="nav nav-tabs mb-3">{% for key, label in tabs %}<li class="nav-item"><a class="nav-link{% if key == tab %} active{% endif %}" href="?tab={{ key }}">{{ label }}</a></li>{% endfor %}</ul>{% endblock %}
 {% block detail_body %}
@@ -43,7 +44,7 @@
 <select name="method" class="form-select mb-2">{% for v, l in methods %}<option value="{{ v }}"{% if v == object.payment_method %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
 <div class="submit-row m-0"><button class="btn btn-primary" name="action" value="pay">Prepare payment voucher</button></div></form></div>
 {% endif %}
-{% if object.voucher %}<div class="module"><h2>Payment</h2><p class="p-2 mb-0">Voucher <a href="{% url 'finance:voucher' object.voucher.pk %}">{{ object.voucher.number }}</a> – {{ object.voucher.get_status_display }}{% if object.voucher.payment_reference %} · ref {{ object.voucher.payment_reference }}{% endif %}</p></div>{% endif %}
+{% if object.voucher %}<div class="module"><h2>Payment</h2><p class="p-2 mb-0">Voucher {% open_url 'finance:voucher' object.voucher.pk as vurl %}{% if vurl %}<a href="{{ vurl }}">{{ object.voucher.number }}</a>{% else %}{{ object.voucher.number }}{% endif %} – {{ object.voucher.get_status_display }}{% if object.voucher.payment_reference %} · ref {{ object.voucher.payment_reference }}{% endif %}</p></div>{% endif %}
 {% if can_remind %}
 <div class="module"><h2>Follow up</h2><form method="post" action="{% url 'workflow:fund_action' object.pk %}" class="p-2">{% csrf_token %}
 <p class="small mb-2">Sends a reminder to: {{ where }}.{% if object.last_reminder_at %} Last reminder: {{ object.last_reminder_at }}.{% endif %}</p>
