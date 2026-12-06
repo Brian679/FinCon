@@ -304,7 +304,7 @@ fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
     var asking by remember { mutableStateOf<ItemAction?>(null) }
     val share = zw.gov.chipingerdc.shared.rememberShareText()
     androidx.compose.foundation.layout.FlowRow(
-        modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

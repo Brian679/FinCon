@@ -1926,7 +1926,13 @@ def licence_context(lic, request):
     area = lic.property.area if lic.property_id and lic.property.area_id else None
     centre = (f"{area.parent.name} – {area.name}" if area.parent_id else area.name) if area else ""
     ward = lic.ward or (lic.property.ward if lic.property_id else None)
-    return {"lic": lic, "valid": valid, "status_word": word, "receipts": receipts, "centre": centre, "ward": ward,
+    law = {"SHOP": "the Shop Licences Act [Chapter 14:17] and the Council's by-laws",
+           "LIQUOR": "the Liquor Act [Chapter 14:12] (Council recommendation to the Liquor Licensing Board) and the Council's by-laws",
+           "HEALTH": "the Public Health Act [Chapter 15:17] and the Council's public health by-laws"}.get(
+        lic.licence_type, "the Rural District Councils Act [Chapter 29:13] and the Council's trading by-laws")
+    prop = lic.property if lic.property_id else None
+    nature = (prop.business_type.name if prop and prop.business_type_id else "") or lic.business_activity or lic.get_licence_type_display()
+    return {"lic": lic, "valid": valid, "status_word": word, "receipts": receipts, "centre": centre, "ward": ward, "law": law, "nature": nature,
             "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
             "verify_url": request.build_absolute_uri(reverse("licence_verify")) + f"?number={lic.number}"}
 

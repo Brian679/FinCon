@@ -58,7 +58,10 @@ private val SMALL_WORDS = setOf("and", "of", "for", "to", "by", "the", "in", "on
 /** Menu labels in one style (Title Case), keeping acronyms such as ICT, PAYE and CAMPFIRE as they are. */
 private fun menuCase(label: String): String = label.split(" ").mapIndexed { i, w ->
     if (i > 0 && w.lowercase() in SMALL_WORDS) w.lowercase()
-    else w.split("-").joinToString("-") { part -> part.replaceFirstChar { it.uppercaseChar() } }
+    else w.split("-").joinToString("-") { part ->
+        val at = part.indexOfFirst { it.isLetter() }
+        if (at < 0) part else part.substring(0, at) + part[at].uppercaseChar() + part.substring(at + 1)
+    }
 }.joinToString(" ")
 
 private data class Tile(val label: String, val screen: Screen, val badge: Int = 0, val add: Screen? = null)
@@ -254,7 +257,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("projects.view")) add(Tile("Housing & infrastructure projects", Screen.Projects))
     }
     val tech = buildList {
-        if (me.can("projects.view")) add(Tile("Projects (roads, buildings, lighting)", Screen.Projects))
+        if (me.can("projects.view")) add(Tile("Projects & infrastructure", Screen.Projects))
         if (me.can("plans.view")) add(Tile("Building plans (development control)", Screen.Plans))
         if (me.can("roads.view", "roads.manage")) add(reg("Road network", "roads", "roads.manage"))
         if (me.can("lighting.view", "lighting.manage")) add(reg("Public lighting", "public_lights", "lighting.manage"))

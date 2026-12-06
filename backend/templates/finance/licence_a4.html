@@ -46,17 +46,17 @@
   <div class="title">
     <div class="kind">{{ lic.get_licence_type_display|upper }}</div>
     <div class="no">Licence No. <strong>{{ lic.number }}</strong></div>
-    <div class="law">Issued by {{ COUNCIL.NAME }} under its trading and licensing by-laws</div>
+    <div class="law">Issued in terms of {{ law }}</div>
   </div>
   <p class="intro">This is to certify that</p>
   <p class="holder">{{ lic.account.name }}</p>
   <p class="intro" style="margin-top:0">is hereby licensed to carry on the business described below, at the premises stated, for the period shown.</p>
   <table class="d">
     <tr><th>Trading name</th><td>{{ lic.business_name }}</td></tr>
-    <tr><th>Nature of business</th><td>{{ lic.business_activity|default:lic.get_licence_type_display }}</td></tr>
+    <tr><th>Nature of business</th><td>{{ nature }}</td></tr>
     <tr><th>Premises / stand</th><td>{{ lic.premises }}{% if lic.property and lic.property.stand_number not in lic.premises %} (Stand {{ lic.property.stand_number }}){% endif %}</td></tr>
     {% if centre %}<tr><th>Business centre</th><td>{{ centre }}</td></tr>{% endif %}
-    <tr><th>Ward</th><td>{{ ward|default:"—" }}</td></tr>
+    {% if ward %}<tr><th>Ward</th><td>{{ ward }}</td></tr>{% endif %}
     <tr><th>Council account number</th><td>{{ lic.account.account_number }}</td></tr>
     <tr><th>Licence fee paid</th><td>USD {{ lic.fee|floatformat:2 }}{% if receipts %} – Receipt {{ receipts|join:", " }}{% endif %}</td></tr>
     <tr><th>Date of issue</th><td>{{ lic.issue_date|date:"d F Y" }}</td></tr>
@@ -75,6 +75,6 @@
     <div class="stamp">Council stamp</div>
     <div class="line"><br><small>Chief Executive Officer</small></div>
   </div>
-  <div class="foot">Verify this licence at {{ verify_url }} · {{ COUNCIL.NAME }}</div>
+  <div class="foot">Display at the premises · Verify licence {{ lic.number }} at {{ verify_url }}</div>
 </div></div>
 </body></html>

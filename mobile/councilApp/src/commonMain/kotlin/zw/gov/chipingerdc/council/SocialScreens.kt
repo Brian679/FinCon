@@ -227,13 +227,12 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
     RegisterSpec("roads", Entities.ROADS, "Road network", "road", listOf("roads.view", "roads.manage"), listOf("roads.manage"),
         listOf(RField("name", "Road name", required = true), RField("road_number", "District road number"), RField("ward", "Ward", "int"),
             RField("start_point", "Starts at", required = true), RField("start_gps", "Start GPS", "gps"), RField("end_point", "Ends at", required = true), RField("end_gps", "End GPS", "gps"),
-            RField("route", "Route points (one per line, in order of travel)", "route"), RField("length_km", "Length (km) – measured from the GPS line when blank", "number"),
+            RField("route", "Route points (one per line, in order of travel)", "route"), RField("length_km", "Length (km) – leave blank to measure from the GPS line", "number"),
             RField("surface", "Surface", "choice", listOf("GRAVEL" to "Gravel", "TAR" to "Tarred / bitumen", "EARTH" to "Earth / track", "CONCRETE" to "Concrete strip")),
             RField("condition", "Condition", "choice", listOf("FAIR" to "Fair", "GOOD" to "Good", "POOR" to "Poor – needs rehabilitation", "IMPASSABLE" to "Impassable")),
             RField("last_graded", "Last graded (YYYY-MM-DD)", "date"), RField("bridges_culverts", "Bridges / culverts", "int"), RField("notes", "Notes", "multiline")),
         line = { "${it.s("name")} (${it.s("length_km")} km)" to "${it.s("reference")} · ${it.s("road_number")} · ${it.s("surface_label")} · ward ${ward(it)}\nLast graded ${prettyDate(it.s("last_graded"))}" },
-        tone = { when (it.s("condition")) { "GOOD" -> "ACTIVE"; "FAIR" -> "IN_PROGRESS"; else -> "BROKEN" } },
-        extra = { listOf("Condition" to it.s("condition_label")) }),
+        tone = { when (it.s("condition")) { "GOOD" -> "ACTIVE"; "FAIR" -> "IN_PROGRESS"; else -> "BROKEN" } }),
     RegisterSpec("public_lights", Entities.PUBLIC_LIGHTS, "Public lighting", "light", listOf("lighting.view", "lighting.manage"), listOf("lighting.manage"),
         listOf(RField("light_type", "Type", "choice", listOf("STREET" to "Street light", "HIGHMAST" to "High-mast light", "SOLAR" to "Solar street light", "FLOOD" to "Flood light")),
             RField("location", "Location", required = true), RField("ward", "Ward", "int"), RField("gps", "GPS position", "gps"), RField("pole_number", "Pole number"),
@@ -394,7 +393,8 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
     val spec = REGISTERS.getValue(key)
     val item by ctx.sdk.observeOne(spec.entity, id, JsonObject.serializer()).collectAsState(initial = null)
     AppScreen(spec.title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        DeleteRow(ctx, spec.entity, id)
+        DeleteRow(ctx, spec.entity, id, onEdit = item?.takeIf { canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(it) }
+            ?.let { { ctx.go(Screen.RegisterForm(key, id)) } })
         val o = item ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             val (t, _) = spec.line(o)
@@ -407,7 +407,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                         "date" -> prettyDate(o.s(f.key))
                         else -> o.s(f.key)
                     }
-                    KeyValue(f.label.substringBefore(" ("), v)
+                    KeyValue(f.label.substringBefore(" –").replace(Regex(" \\((YYYY|one per|e\\.g\\.)[^)]*\\)"), ""), v)
                 }
                 spec.extra(o).filter { it.second.isNotBlank() }.forEach { (k, v) -> KeyValue(k, v) }
                 if (spec.fields.any { it.kind == "route" }) zw.gov.chipingerdc.shared.ui.RouteRow(o.s("start_gps"), o.s("route"), o.s("end_gps"), o.s("length_km"))
@@ -426,7 +426,6 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
                     }
                 }
             }
-            if (canManage(ctx, spec) && spec.fields.isNotEmpty() && spec.editable(o)) zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Edit", { ctx.go(Screen.RegisterForm(key, id)) }) }
         }
     }
 }
@@ -628,11 +627,12 @@ fun CampfireSummary(ctx: Ctx) {
 
 /** The object-tools pills on a record's own screen: Share, and Delete for any record the council's rules let this officer delete (``can_delete``). */
 @Composable
-fun DeleteRow(ctx: Ctx, entity: String, id: String) {
+fun DeleteRow(ctx: Ctx, entity: String, id: String, onEdit: (() -> Unit)? = null) {
     val raw by ctx.sdk.observeOne(entity, id, JsonObject.serializer()).collectAsState(initial = null)
     val o = raw ?: return
     val what = recordName(o)
-    zw.gov.chipingerdc.shared.ui.MoreActions(buildList {
+    zw.gov.chipingerdc.shared.ui.MoreActions(actions = buildList {
+        if (onEdit != null) add(zw.gov.chipingerdc.shared.ui.ItemAction("Edit", onClick = onEdit))
         add(zw.gov.chipingerdc.shared.ui.shareAction(shareText(o)))
         if (o.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction(what) {
             ctx.sdk.deleteRecord(entity, id, "Delete $what", it)
