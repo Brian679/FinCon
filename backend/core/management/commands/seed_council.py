@@ -362,6 +362,7 @@ class Command(BaseCommand):
         self._demo_vouchers(u)
         self._demo_statutory(u)
         self._demo_plan_and_welfare()
+        self._demo_development_levy()
         self._demo_gps()
 
     # Approximate positions of the demo places (illustrative – replace with readings taken on site).
@@ -437,6 +438,28 @@ class Command(BaseCommand):
             road.save()
         for a in Asset.objects.filter(gps="", category__in=["BUILDING", "LAND", "BOREHOLE", "WATER", "ABLUTION", "LIGHT", "ROAD", "BRIDGE"]):
             Asset.objects.filter(pk=a.pk).update(gps=near(by_ward.get(a.ward) or town, a.pk, 0.03))
+
+    def _demo_development_levy(self):
+        """Demo development levy register for two villages (illustrative names only)."""
+        from datetime import timedelta
+
+        from departments import models as dm
+
+        if dm.DevelopmentLevy.objects.exists():
+            return
+        today, year = timezone.localdate(), timezone.localdate().year
+        for i, (ward, village, head, hh, idn, paid, collector) in enumerate((
+                (12, "Mutema", "Headman Chikore", "Elizabeth Mutasa", "63-112233F63", "EXEMPT", ""),
+                (12, "Mutema", "Headman Chikore", "Peter Mlambo", "63-221144B63", "PAID", "S. Gumbo (ward 12 collector)"),
+                (12, "Mutema", "Headman Chikore", "Grace Nyamadzawo", "63-331155C63", "PAID", "S. Gumbo (ward 12 collector)"),
+                (12, "Mutema", "Headman Chikore", "Simon Mhlanga", "63-441166D63", "DUE", ""),
+                (22, "Checheche", "Headman Mhlanga", "Joseph Sibanda", "63-445566K63", "DUE", ""),
+                (22, "Checheche", "Headman Mhlanga", "Ruth Chauke", "63-551177E63", "PAID", "Headman Mhlanga"),
+                (7, "Rimbi", "Headman Gwenzi", "Kudakwashe Chauke", "63-990011R63", "DUE", ""))):
+            dm.DevelopmentLevy.objects.create(year=year, ward=ward, village=village, village_head=head, household_head=hh, id_number=idn, amount=5,
+                                              status=paid, paid_on=today - timedelta(days=10 + i) if paid == "PAID" else None,
+                                              receipt_number=f"DL-{year}-{1040 + i}" if paid == "PAID" else "", collector=collector,
+                                              notes="Welfare household" if paid == "EXEMPT" else "")
 
     def _demo_plan_and_welfare(self):
         """Demo annual procurement plan and social welfare register (illustrative names only)."""

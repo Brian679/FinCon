@@ -1083,6 +1083,8 @@ ProcurementPlanSerializer = _reg_serializer(dm.ProcurementPlanItem, ["reference"
                                                                     "supplier_name", "contract_value", "notes"])
 WelfareSerializer = _reg_serializer(dm.WelfareAssistance, ["reference", "household_head", "id_number", "phone", "ward", "village", "household_size",
                                                            "category", "assistance", "quantity", "partner", "assessed_on", "given_on", "status", "notes"])
+DevelopmentLevySerializer = _reg_serializer(dm.DevelopmentLevy, ["reference", "year", "ward", "village", "village_head", "household_head", "id_number",
+                                                                 "phone", "amount", "paid_on", "receipt_number", "collector", "status", "notes"])
 BurialSerializer = _with(_reg_serializer(dm.Burial, ["reference", "cemetery", "ward", "grave_number", "deceased_name", "deceased_id", "date_of_death",
                                                      "date_of_burial", "death_certificate", "next_of_kin", "next_of_kin_phone", "account", "fee", "bill",
                                                      "gps", "notes"]),

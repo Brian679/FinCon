@@ -150,6 +150,7 @@ fun CouncilMenu(ctx: Ctx) {
         if (me.can("claims.review")) add(Tile("Stand registrations", Screen.Claims))
         if (me.can("leases.view", "leases.manage")) add(Tile("Leases", Screen.Leases))
         if (me.can("licence.view")) add(Tile("Licences", Screen.Licences, add = if (me.can("licence.manage")) Screen.NewLicence else null))
+        if (me.can("devlevy.manage")) add(reg("Development levy – communal households", "development_levy", "devlevy.manage"))
         if (me.can("voucher.prepare", "voucher.check", "voucher.approve", "voucher.authorise", "voucher.pay", "finance.view_all"))
             add(Tile("Payment vouchers", Screen.Vouchers, add = if (me.can("voucher.prepare")) Screen.NewVoucher(null) else null))
         if (me.can("payroll.view", "payroll.manage")) {
@@ -300,6 +301,7 @@ fun CouncilMenu(ctx: Ctx) {
         add("Other Council Registers" to buildList {
             if (me.can("procplan.view") && !me.can("procplan.manage")) add(reg("Annual Procurement Plan", "procurement_plan", "procplan.manage"))
             if (me.can("welfare.view") && !me.can("welfare.manage")) add(reg("Social welfare – households & assistance", "welfare", "welfare.manage"))
+            if (me.can("devlevy.view") && !me.can("devlevy.manage")) add(reg("Development levy – communal households", "development_levy", "devlevy.manage"))
             if (me.can("fleet.view") && me.department == "TECH") { add(reg("Fleet Register – plant & vehicles", "vehicles", "fleet.manage")); add(reg("Vehicle Logbook", "vehicle_trips", "fleet.manage")) }
             if (me.can("stores.view", "stores.manage")) { add(reg("Stores – Stock Items", "store_items", "stores.manage")); add(reg("Stores Ledger – Receipts & Issues", "store_movements", "stores.manage")) }
             if (me.can("burials.view", "burials.manage")) add(reg("Cemeteries – Burial Register", "burials", "burials.manage"))

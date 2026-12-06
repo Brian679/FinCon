@@ -191,6 +191,7 @@ def staff_entities(user):
         "procurement_plan": (s.dm.ProcurementPlanItem.objects.select_related("requisition"), s.ProcurementPlanSerializer)
         if c("procplan.view", "procplan.manage") else None,
         "welfare": (s.dm.WelfareAssistance.objects.all(), s.WelfareSerializer) if c("welfare.view", "welfare.manage") else None,
+        "development_levy": (s.dm.DevelopmentLevy.objects.all(), s.DevelopmentLevySerializer) if c("devlevy.view", "devlevy.manage") else None,
         "impounded_animals": (s.dm.ImpoundedAnimal.objects.select_related("account", "bill"), s.PoundSerializer) if c("pound.view", "pound.manage") else None,
         "dip_tanks": (s.dm.DipTank.objects.all(), s.DipTankSerializer) if c("diptanks.view", "diptanks.manage", "farms.view") else None,
         "store_items": (s.dm.StoreItem.objects.all(), s.StoreItemSerializer) if c("stores.view", "stores.manage") else None,
@@ -965,6 +966,7 @@ def op_register_save(user, p):
         "burials": (_regs.form_for("burials"), s.dm.Burial, "burials.manage", s.BurialSerializer, None),
         "procurement_plan": (_regs.form_for("procplan"), s.dm.ProcurementPlanItem, "procplan.manage", s.ProcurementPlanSerializer, None),
         "welfare": (_regs.form_for("welfare"), s.dm.WelfareAssistance, "welfare.manage", s.WelfareSerializer, None),
+        "development_levy": (_regs.form_for("devlevy"), s.dm.DevelopmentLevy, "devlevy.manage", s.DevelopmentLevySerializer, None),
         "impounded_animals": (_regs.form_for("pound"), s.dm.ImpoundedAnimal, "pound.manage", s.PoundSerializer, None),
         "dip_tanks": (_regs.form_for("diptanks"), s.dm.DipTank, "diptanks.manage", s.DipTankSerializer, None),
         "store_items": (_regs.form_for("stores_items"), s.dm.StoreItem, "stores.manage", s.StoreItemSerializer, None),

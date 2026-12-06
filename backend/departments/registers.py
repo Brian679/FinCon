@@ -20,7 +20,7 @@ from finance.services import _record, notify
 from social.models import HealthInspection, SanitationFacility, SocialFacility
 
 from .models import (BankReconciliation, LivestockPermit, ValuationEntry, Burial, Councillor, DipTank, ImpoundedAnimal, StoreItem, StoreMovement, Applicant, AuditEngagement, AvailableStand, DevelopmentInspection, StandLayout, DisciplinaryCase, Engagement, FuelIssue, LandParcel, PublicLight, PublicNotice,
-                     Appointment, ProcurementPlanItem, RecordFile, Road, WelfareAssistance, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
+                     Appointment, ProcurementPlanItem, RecordFile, Road, WelfareAssistance, DevelopmentLevy, StaffRecord, StaffTraining, SupplierQuotation, Vacancy, Vehicle, VehicleTrip, WorkOrder)
 from .views import ActionDetail
 
 DATE = {"type": "date"}
@@ -177,6 +177,13 @@ SPECS.update({
                  "assessed_on", "given_on", "status", "notes"], ("assessed_on", "given_on"), "status",
                 ["reference", "household_head", "id_number", "village", "partner"]),
 })
+SPECS["devlevy"] = (DevelopmentLevy, "finance/development-levy", "Development Levy – Communal Households", ("devlevy.view", "devlevy.manage"),
+                    ("devlevy.manage",),
+                    [("Ref.", "reference"), ("Ward", "ward"), ("Village", "village"), ("Household head", "household_head"),
+                     ("Levy (USD)", "amount"), ("Receipt", "receipt_number"), ("Status", "status")],
+                    ["year", "ward", "village", "village_head", "household_head", "id_number", "phone", "amount", "paid_on", "receipt_number",
+                     "collector", "status", "notes"], ("paid_on",), "status",
+                    ["reference", "household_head", "id_number", "village", "village_head", "receipt_number"])
 SPECS["diary"] = (Appointment, "ceo/diary", "CEO's Diary – Appointments", ("diary.view", "diary.manage"), ("diary.manage",),
                   [("Date", "date"), ("Time", "start_time"), ("With", "with_whom"), ("Organisation", "organisation"), ("Purpose", "purpose"),
                    ("Venue", "venue"), ("Status", "status")],

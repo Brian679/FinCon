@@ -2250,3 +2250,46 @@ class WelfareAssistance(SyncModel):
         if self.given_on and self.status == self.Status.ASSESSED:
             self.status = self.Status.GIVEN
         super().save(*args, **kwargs)
+
+
+class DevelopmentLevy(SyncModel):
+    """Development levy on communal-land households (Rural District Councils Act s. 96): a yearly amount per household,
+    collected ward by ward through the village heads and the council's ward revenue collectors, and receipted by Treasury."""
+
+    class Status(models.TextChoices):
+        DUE = "DUE", "Not yet paid"
+        PAID = "PAID", "Paid"
+        EXEMPT = "EXEMPT", "Exempt"
+
+    reference = models.CharField(max_length=30, unique=True, editable=False)
+    year = models.PositiveSmallIntegerField(default=_this_year, db_index=True)
+    ward = models.PositiveSmallIntegerField(db_index=True)
+    village = models.CharField("Village", max_length=120)
+    village_head = models.CharField("Village head / headman", max_length=120, blank=True)
+    household_head = models.CharField(max_length=150)
+    id_number = models.CharField("National ID", max_length=30, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    amount = models.DecimalField("Levy (USD)", max_digits=8, decimal_places=2, default=5)
+    paid_on = models.DateField(null=True, blank=True)
+    receipt_number = models.CharField("Receipt no.", max_length=40, blank=True)
+    collector = models.CharField("Collected by", max_length=120, blank=True, help_text="Ward revenue collector or village head")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DUE, db_index=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-year", "ward", "village", "household_head"]
+
+    def __str__(self):
+        return f"{self.reference} {self.household_head}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.status == self.Status.PAID and not self.receipt_number:
+            raise ValidationError({"receipt_number": "Enter the receipt number."})
+
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = SequenceCounter.next("DLV", 6)
+        if self.paid_on and self.status == self.Status.DUE:
+            self.status = self.Status.PAID
+        super().save(*args, **kwargs)

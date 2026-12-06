@@ -12,6 +12,7 @@ ADD_LINKS = {
     "registers:pound_list": ("registers:pound_new", "pound.manage"), "registers:diptanks_list": ("registers:diptanks_new", "diptanks.manage"),
     "registers:stores_items_list": ("registers:stores_items_new", "stores.manage"),
     "registers:procplan_list": ("registers:procplan_new", "procplan.manage"), "registers:welfare_list": ("registers:welfare_new", "welfare.manage"),
+    "registers:devlevy_list": ("registers:devlevy_new", "devlevy.manage"),
     "registers:bankrec_list": ("registers:bankrec_new", "bankrec.prepare"),
     "registers:valuations_list": ("registers:valuations_new", ("valuation.manage", "valuation.approve")),
     "registers:livestock_list": ("registers:livestock_new", "livestock.manage"),
@@ -173,6 +174,8 @@ def build_nav(user):
             fin.append(_item("Leases", "finance:leases"))
         if c("billing.run"):
             fin.append(_item("Billing runs", "finance:billing_runs"))
+        if c("devlevy.manage"):
+            fin.append(_item("Development levy – communal households", "registers:devlevy_list"))
         if c("messages.view", "reminders.send"):
             fin.append(_item("Messages & reminders", "finance:messages"))
         if c("cashup.submit", "cashup.verify"):
@@ -398,6 +401,7 @@ def build_nav(user):
     extra = [_item(label, name) for label, name, caps in (
         ("Annual Procurement Plan", "registers:procplan_list", ("procplan.view", "procplan.manage")),
         ("Social welfare – households & assistance", "registers:welfare_list", ("welfare.view", "welfare.manage")),
+        ("Development levy – communal households", "registers:devlevy_list", ("devlevy.view", "devlevy.manage")),
         ("Fleet Register – plant & vehicles", "registers:vehicles_list", ("fleet.view", "fleet.manage")),
         ("Vehicle Logbook", "registers:trips_list", ("fleet.view", "fleet.manage")),
         ("Stores – Stock Items", "registers:stores_items_list", ("stores.view", "stores.manage")),

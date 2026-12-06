@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from accounts.roles import ROLES
-from departments.models import ProcurementPlanItem, WelfareAssistance
+from departments.models import DevelopmentLevy, ProcurementPlanItem, WelfareAssistance
 from social.models import ResourcePermit
 
 from .base import CouncilTestCase
@@ -55,6 +55,29 @@ class PlanWelfareTests(CouncilTestCase):
         c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
         entities = c.post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"]
         self.assertIn("procurement_plan", entities)
+
+    def test_development_levy_register(self):
+        self.assertIn("Development levy – communal households", self.labels("treasurer"))
+        self.assertNotIn("Development levy – communal households", self.labels("engineer"))
+        c = self.web("treasurer")
+        base = {"year": 2026, "ward": 12, "village": "Mutema", "village_head": "Headman Mutema", "household_head": "Rudo Chikwanha",
+                "amount": "5", "status": "DUE"}
+        # a paid levy must carry its receipt number
+        res = c.post("/staff/finance/development-levy/new/", {**base, "paid_on": "2026-03-02", "status": "PAID"})
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(DevelopmentLevy.objects.filter(household_head="Rudo Chikwanha").exists())
+        res = c.post("/staff/finance/development-levy/new/", {**base, "paid_on": "2026-03-02", "receipt_number": "DL-2026-2001"})
+        self.assertEqual(res.status_code, 302)
+        levy = DevelopmentLevy.objects.get(household_head="Rudo Chikwanha")
+        self.assertEqual(levy.status, "PAID")
+        self.assertTrue(levy.reference.startswith("DLV"))
+        self.assertEqual(self.web("engineer").get("/staff/finance/development-levy/").status_code, 403)
+        self.assertEqual(self.web("ceo").get("/staff/finance/development-levy/").status_code, 200)
+        self.assertEqual(self.web("ceo").get("/staff/finance/development-levy/new/").status_code, 403)
+        a = APIClient()
+        tok = a.post("/api/v1/auth/login/", {"username": "treasurer", "password": PW, "app": "council"}, format="json").data["access"]
+        a.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        self.assertIn("development_levy", a.post("/api/v1/sync/pull/", {"cursors": {}}, format="json").data["entities"])
 
     def test_engineer_sees_plant_but_not_administration(self):
         labels = self.labels("engineer")

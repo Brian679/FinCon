@@ -393,3 +393,11 @@ for _role, _caps in {
 }.items():
     if _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps
+
+
+# Development levy on communal households: Treasury revenue staff keep the register ward by ward; the CEO and audit read it.
+for _role, _caps in {"TREASURER": {"devlevy.manage", "devlevy.view"}, "ACCOUNTANT": {"devlevy.manage", "devlevy.view"},
+                     "REVENUE_CLERK": {"devlevy.manage", "devlevy.view"}, "CEO": {"devlevy.view"}, "CHIEF_AUDITOR": {"devlevy.view"},
+                     "AUDITOR": {"devlevy.view"}}.items():
+    if _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps
