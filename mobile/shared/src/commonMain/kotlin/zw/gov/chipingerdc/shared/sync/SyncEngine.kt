@@ -119,7 +119,12 @@ class SyncEngine(
                             if (op.type.endsWith(".create") || op.type.endsWith(".apply")) {
                                 store.delete(op.entity, op.local_id)
                             } else {
-                                // Restore the server's version of the record on the next pull.
+                                // Show why on the record itself (a new record the server never saw stays, so it can be
+                                // corrected and saved again); an existing record gets the server's version back on the next pull.
+                                store.raw(op.entity, op.local_id)?.let { cur ->
+                                    store.upsert(op.entity, kotlinx.serialization.json.JsonObject(cur + ("local_note" to
+                                        kotlinx.serialization.json.JsonPrimitive("Not saved – " + r.error.ifBlank { "refused by the server" }))))
+                                }
                                 store.resetCursor(op.entity)
                             }
                         }

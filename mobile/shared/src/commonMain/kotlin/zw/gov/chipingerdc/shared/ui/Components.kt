@@ -41,6 +41,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +128,11 @@ fun AppScreen(
                 Column(Modifier.align(Alignment.TopCenter).widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth().fillMaxHeight()) {
                     if (sync?.needsLogin == true) {
                         Message("Your session has expired. Please log in again.", MessageKind.WARNING, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
+                    }
+                    // ul.messagelist: the "… was added successfully." note shown on the screen a save returns to
+                    Flash.text?.takeIf { Flash.forTitle == title || Flash.forTitle == "*" }?.let { note ->
+                        Message(note, MessageKind.SUCCESS, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
+                        DisposableEffect(note) { onDispose { if (Flash.text == note) Flash.text = null } }
                     }
                     // h1 (light, quiet) with the screen's object-tools on the right, as in the admin
                     val tools = remember { TitleTools() }
@@ -252,7 +258,7 @@ fun RowCard(
                 Text(title, color = if (onClick != null) CrdcColors.Blue else CrdcColors.Body, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 12.sp, color = CrdcColors.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     lineHeight = 16.sp)
-                if (!note.isNullOrBlank()) Text(note, fontSize = 12.sp, color = CrdcColors.Warning)
+                if (!note.isNullOrBlank()) Text(note, fontSize = 12.sp, color = if (note.startsWith("Not saved")) CrdcColors.Danger else CrdcColors.Warning)
             }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
                 if (trailing != null) Text(trailing, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Body)
@@ -600,12 +606,14 @@ fun Message(text: String, kind: MessageKind, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun InfoBox(text: String, color: Color = CrdcColors.Blue) = Message(text, when (color) {
+fun InfoBox(text: String, color: Color = CrdcColors.Blue) = Message(text, when {
+    text.startsWith("Not saved") -> MessageKind.ERROR   // a change the server refused (see SyncEngine)
+    else -> when (color) {
     CrdcColors.Danger -> MessageKind.ERROR
     CrdcColors.Warning, CrdcColors.Gold -> MessageKind.WARNING
     CrdcColors.Success, CrdcColors.Green -> MessageKind.SUCCESS
     else -> MessageKind.INFO
-})
+} })
 
 @Composable
 fun Empty(text: String) {
@@ -1022,4 +1030,11 @@ fun SafeLinks(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides safe, content = content)
+}
+
+/** A one-off success note for the screen titled [forTitle] ("*": whichever screen shows next) – the admin's message after a save. */
+object Flash {
+    var text by mutableStateOf<String?>(null)
+    var forTitle: String = ""
+    fun show(text: String, onScreen: String) { forTitle = onScreen; this.text = text }
 }

@@ -173,6 +173,20 @@ class ClientAppTests(CouncilTestCase):
         self.assertEqual(res["status"], "applied", res)
         self.assertEqual(u.client_accounts.count(), 1)
 
+    def test_app_save_fills_blank_fields_with_defaults(self):
+        """A field the app leaves blank takes the register's default (the website form pre-fills it), and a
+        refusal names the field by its label."""
+        res = sync.push(self.user("ceo.pa"), [{"op_id": str(uuid.uuid4()), "type": "register.save", "payload": {
+            "register": "appointments", "id": str(uuid.uuid4()), "fields": {
+                "date": "2026-12-10", "start_time": "08:00", "end_time": "", "with_whom": "Mayor", "purpose": "Briefing",
+                "venue": "", "status": "SCHEDULED"}}}])[0]
+        self.assertEqual(res["status"], "applied", res)
+        self.assertEqual(res["record"]["venue"], "CEO's office")
+        res = sync.push(self.user("ceo.pa"), [{"op_id": str(uuid.uuid4()), "type": "register.save", "payload": {
+            "register": "appointments", "id": str(uuid.uuid4()), "fields": {"date": "2026-12-10", "start_time": "08:00", "with_whom": "Mayor"}}}])[0]
+        self.assertEqual(res["status"], "rejected", res)
+        self.assertIn("Purpose", res["error"])
+
     def test_notices_reach_residents(self):
         titles = [n.title for n in sync.entities_for(self.user("resident"))["public_notices"][0]]
         self.assertIn("Water interruption – Checheche, Friday", titles)

@@ -385,6 +385,7 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
                     add(zw.gov.chipingerdc.shared.ui.shareAction(shareText(o)))
                     if (o.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
                         ctx.sdk.deleteRecord(spec.entity, rid, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}", it)
+                        zw.gov.chipingerdc.shared.ui.Flash.show("The ${spec.noun} was deleted successfully.", spec.title)
                     })
                 }.let { if (it.isEmpty()) it else listOf(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(Screen.RegisterItem(key, rid)) }) + it }
                 RowCard(t, sub, spec.amount(o)?.let { a -> if (a.toDoubleOrNull() != null) "USD ${money(a)}" else a }?.takeIf { it.isNotBlank() && it != "null" && it != "USD 0.00" }, status.ifBlank { null }, spec.tone(o), o.s("local_note").ifBlank { null }, actions) {
@@ -405,7 +406,7 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
         val o = item ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             val (t, _) = spec.line(o)
-            SectionCard(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
+            SectionCard(listOf(o.s("reference"), t).filter { it.isNotBlank() && it != "(pending)" }.joinToString(" – ")) {
                 spec.fields.filter { it.kind != "gps" && it.kind != "route" }.forEach { f ->
                     val v = when (f.kind) {
                         "choice" -> o.s(f.key + "_label").ifBlank { f.choices.firstOrNull { it.first == o.s(f.key) }?.second ?: o.s(f.key) }
@@ -540,6 +541,11 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
                     })
                 }
                 ctx.back()
+                if (id == null) {
+                    // as the admin does after "Save": land on the register's list with a confirmation
+                    if (ctx.nav.current != Screen.Register(key)) ctx.nav.push(Screen.Register(key))
+                    zw.gov.chipingerdc.shared.ui.Flash.show("The ${spec.noun} was added successfully.", spec.title)
+                } else zw.gov.chipingerdc.shared.ui.Flash.show("The ${spec.noun} was changed successfully.", spec.title)
             })
         }
     }
@@ -648,6 +654,7 @@ fun DeleteRow(ctx: Ctx, entity: String, id: String, onEdit: (() -> Unit)? = null
         if (o.s("can_delete") == "true") add(zw.gov.chipingerdc.shared.ui.deleteAction(what) {
             ctx.sdk.deleteRecord(entity, id, "Delete $what", it)
             ctx.back()
+            zw.gov.chipingerdc.shared.ui.Flash.show(if (what == "this record") "The record was deleted successfully." else "“$what” was deleted successfully.", "*")
         })
     })
 }

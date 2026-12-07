@@ -910,11 +910,12 @@ def _form_save(user, p, form_cls, model, cap, entity, serializer, prepare=None):
     else:   # a new record: anything the phone left out takes the register's default (e.g. 0 goats, status Active)
         for name in form_cls._meta.fields:
             f = model._meta.get_field(name)
-            if name not in data and f.has_default():
+            if (name not in data or data[name] in ("", None)) and f.has_default():
                 data[name] = f.get_default()
     form = form_cls(data=data, instance=instance)
     if not form.is_valid():
-        raise ValidationError("; ".join(f"{k}: {' '.join(v)}" for k, v in form.errors.items()))
+        raise ValidationError("; ".join(
+            (f"{form.fields[k].label}: " if k in form.fields else "") + " ".join(v) for k, v in form.errors.items()))
     obj = form.save(commit=False)
     if instance is None:
         if p.get("id"):
