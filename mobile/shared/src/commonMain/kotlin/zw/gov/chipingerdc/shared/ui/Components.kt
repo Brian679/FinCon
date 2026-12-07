@@ -305,21 +305,17 @@ fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
     val share = zw.gov.chipingerdc.shared.rememberShareText()
     androidx.compose.foundation.layout.FlowRow(
         modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         actions.forEach { a ->
-            Box(
-                Modifier.background(if (a.danger || isOpposing(a.label)) CrdcColors.Danger else CrdcColors.ActionLight, RoundedCornerShape(15.dp))
-                    .clickable {
-                        when {
-                            a.shareText != null -> share(a.shareText)
-                            a.confirm != null -> asking = a
-                            else -> a.onClick()
-                        }
-                    }.heightIn(min = 26.dp).padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(a.label.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp, lineHeight = 13.sp) }
+            AdminButton(a.label, {
+                when {
+                    a.shareText != null -> share(a.shareText)
+                    a.confirm != null -> asking = a
+                    else -> a.onClick()
+                }
+            }, if (a.danger || isOpposing(a.label)) CrdcColors.Danger else CrdcColors.ActionLight, true, false, Modifier)
         }
     }
     asking?.let { a ->
@@ -701,16 +697,13 @@ val LocalObjectTools = compositionLocalOf { false }
 fun ObjectTools(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalObjectTools provides true) {
         androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
     }
 }
 
 @Composable
 private fun ToolPill(text: String, onClick: () -> Unit, bg: Color = CrdcColors.ActionLight) {
-    Box(Modifier.heightIn(min = 26.dp).background(bg, RoundedCornerShape(15.dp)).clickable { onClick() }.padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center) {
-        Text(text.uppercase(), color = Color.White, fontSize = 11.sp, letterSpacing = 0.5.sp, lineHeight = 13.sp)
-    }
+    AdminButton(text, onClick, bg, true, false, Modifier)
 }
 
 /** A list screen's own links ("+ Add …") as object-tools pills above the list, with the list's side margins. */

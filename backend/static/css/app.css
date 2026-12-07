@@ -295,7 +295,7 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 .map-page .map-canvas, .map-page .map-frame { height: 70vh; min-height: 360px; }
 .map-page .map-canvas { width: 100%; }
 .map-layers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.map-layers label { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--hairline-color, #ccc); border-radius: 14px; padding: 2px 10px; cursor: pointer; font-size: 0.85rem; }
+.map-layers label { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--hairline-color, #ccc); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 0.85rem; }
 .map-list { max-height: 62vh; overflow-y: auto; }
 .map-list tr.active td, .map-list tr.active th { background: var(--selected-row, #ffc); }
 .map-list tr { cursor: pointer; }
@@ -449,7 +449,7 @@ table.areas-overview tfoot th, table.areas-overview tfoot td { border-top: 2px s
 .vf-form { display: flex; gap: 8px; }
 .vf-form input { flex: 1; min-width: 0; font-size: 1rem; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 6px; text-transform: uppercase; }
 .vf-form input::placeholder { text-transform: none; }
-.vf-form button { background: var(--crdc-green); color: #fff; border: 0; border-radius: 6px; padding: 10px 22px; font-weight: 700; cursor: pointer; }
+.vf-form button { background: var(--button-bg); color: #fff; border: 0; border-radius: 4px; padding: 10px 15px; font-weight: 400; cursor: pointer; }
 .vf-form button:hover { background: var(--crdc-green-dark); }
 .vf-result { margin-top: 20px; border: 1px solid var(--hairline-color); border-radius: 10px; overflow: hidden; background: var(--body-bg); }
 .vf-banner { display: flex; align-items: center; gap: 14px; padding: 16px 18px; color: #fff; }
@@ -493,7 +493,7 @@ tr[data-href], [data-href][data-more] { cursor: pointer; }
 ul.object-tools li.ot-group { display: contents; }
 ul.object-tools > li > a, ul.object-tools > li > form, ul.object-tools > li > button { margin-left: 5px; }
 ul.object-tools form { display: inline; margin: 0; }
-ul.object-tools button { display: block; float: left; padding: 3px 12px; border: 0; border-radius: 15px; background: var(--object-tools-bg);
+ul.object-tools button { display: block; float: left; padding: 3px 12px; border: 0; border-radius: 4px; background: var(--object-tools-bg);
   color: var(--object-tools-fg); font-weight: 400; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; line-height: inherit; }
 ul.object-tools button:hover { background: var(--object-tools-hover-bg); }
 ul.object-tools a.dropdown-item, ul.object-tools button.dropdown-item { width: auto; }
@@ -548,7 +548,7 @@ main.content, #content { min-width: 0; }
    cancels or removes something (delete, reject, decline, cancel,
    suspend, revoke, return…) is red. Same shape everywhere: 4px corners,
    10px 15px padding, 13px text, sized to its label (never full width).
-   Object tools keep the admin's pill shape, in blue.
+   Object tools and toggle groups use the same rectangle – no pills.
    ===================================================================== */
 :root { --button-bg: #417690; --button-hover-bg: #205067; --default-button-bg: #205067; --default-button-hover-bg: #417690;
         --delete-button-bg: #ba2121; --delete-button-hover-bg: #a41515;
@@ -573,8 +573,8 @@ main.content, #content { min-width: 0; }
 .btn-success:hover, .btn-warning:hover, .btn-info:hover, .btn-secondary:hover, .btn-light:hover, .btn-dark:hover, .btn-outline-primary:hover,
 .btn-outline-secondary:hover, .btn-outline-success:hover, .btn-outline-warning:hover, .btn-outline-dark:hover { background: var(--button-hover-bg) !important; }
 /* toggle groups: the chosen option is the dark blue */
-.btn-group .btn { border-radius: 0 !important; margin-right: 1px; }
-.btn-group .btn:first-child { border-radius: 4px 0 0 4px !important; } .btn-group .btn:last-child { border-radius: 0 4px 4px 0 !important; }
+.btn-group { gap: 6px; flex-wrap: wrap; }
+.btn-group .btn, .btn-group > .btn:not(:first-child), .btn-group > .btn:not(:last-child) { border-radius: 4px !important; margin: 0 !important; }
 .btn-group .btn:not(.active) { background: var(--button-bg) !important; opacity: .75; }
 .btn-group .btn.active, .btn-check:checked + .btn { background: var(--default-button-bg) !important; opacity: 1; }
 /* opposing actions: red */
@@ -588,19 +588,29 @@ input[type=submit].danger, .submit-row a.deletelink { background: var(--delete-b
 .w-100.btn, .btn.w-100 { width: auto !important; }
 [disabled].button, input[disabled], button[disabled], .btn.disabled { opacity: .4; cursor: default; }
 /* object tools: admin pills, blue; a red pill for an opposing action */
-ul.object-tools li a, ul.object-tools button { background: var(--object-tools-bg) !important; color: #fff !important; border-radius: 15px !important;
-  padding: 3px 12px !important; font-size: 0.6875rem !important; text-transform: uppercase !important; letter-spacing: 0.5px !important;
-  font-weight: 400 !important; line-height: 1.5 !important; border: 0 !important; }
+ul.object-tools li a, ul.object-tools button { background: var(--object-tools-bg) !important; color: #fff !important; border-radius: 4px !important;
+  padding: 10px 15px !important; font-size: 0.8125rem !important; text-transform: none !important; letter-spacing: normal !important;
+  font-weight: 400 !important; line-height: 0.9375rem !important; border: 0 !important; height: auto !important; }
+ul.object-tools li { margin-left: 10px; }
+ul.object-tools li a.addlink, ul.object-tools li a.viewsitelink, ul.object-tools li a.historylink { background-image: none !important; padding-right: 15px !important; }
 ul.object-tools li a:hover, ul.object-tools button:hover { background: var(--object-tools-hover-bg) !important; }
 ul.object-tools li a.btn-oppose, ul.object-tools button.btn-oppose, ul.object-tools li a.deletelink { background: var(--delete-button-bg) !important; }
 ul.object-tools li a.btn-oppose:hover, ul.object-tools button.btn-oppose:hover { background: var(--delete-button-hover-bg) !important; }
 /* the public landing page uses the same blue buttons */
 .lp-btn { border-radius: 4px; font-weight: 400; padding: 10px 15px; }
 .lp-btn-gold { background: var(--button-bg); color: #fff !important; } .lp-btn-gold:hover { background: var(--button-hover-bg); }
-.lp-btn-ghost { background: var(--delete-button-bg); border-color: transparent; }
+.lp-btn-ghost { background: var(--button-bg); color: #fff !important; border-color: transparent; } .lp-btn-ghost:hover { background: var(--button-hover-bg); }
 body.login .submit-row input { width: 100%; }
 /* items inside a pop-up options menu stay plain links */
 .ctx-menu button, .ctx-menu a, #content .ctx-menu form button { background: none !important; color: var(--link-fg) !important; padding: 8px 16px !important;
   border-radius: 0 !important; width: 100% !important; text-align: left; text-transform: none !important; font-size: 0.875rem !important; display: block; }
 .ctx-menu .ctx-danger, #content .ctx-menu .ctx-danger { color: var(--delete-button-bg) !important; }
 .ctx-menu button:hover, .ctx-menu a:hover { background: var(--darkened-bg) !important; }
+/* the search button beside a list's search box: the same blue rectangle (the admin's list stylesheet would make it white) */
+#toolbar form input[type="submit"], #changelist-search input[type="submit"] { background: var(--button-bg) !important; color: #fff !important; border: 0 !important;
+  border-radius: 4px !important; padding: 7px 15px !important; font-size: 0.8125rem !important; box-shadow: none !important; margin-left: 6px; }
+#toolbar form input[type="submit"]:hover, #changelist-search input[type="submit"]:hover { background: var(--button-hover-bg) !important; }
+/* pagination and date shortcuts are links, not buttons */
+.paginator a:link, .paginator a:visited { border-radius: 0; }
+/* a module caption that links somewhere stays white on the green bar, like the admin's app captions */
+.module h2 a:link, .module h2 a:visited, .module caption a:link, .module caption a:visited { color: var(--header-link-color, #fff) !important; }
