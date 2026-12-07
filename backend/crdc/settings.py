@@ -178,10 +178,6 @@ SMS_HTTP_URL = config("SMS_HTTP_URL", default="")
 SMS_HTTP_TOKEN = config("SMS_HTTP_TOKEN", default="")
 SMS_SENDER_ID = config("SMS_SENDER_ID", default="ChipingeRDC")
 
-# Instant phone notifications (Firebase Cloud Messaging): path of the Firebase service-account JSON file.
-# Blank = off (the apps still check for notifications every few minutes).
-FIREBASE_CREDENTIALS = config("FIREBASE_CREDENTIALS", default="")
-
 # ---------------------------------------------------------------------------
 # Council business rules
 # ---------------------------------------------------------------------------

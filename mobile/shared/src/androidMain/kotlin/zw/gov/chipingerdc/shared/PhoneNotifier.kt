@@ -86,33 +86,6 @@ object PhoneNotifier {
         prefs.edit().putStringSet(key, list.map { it.id }.toSet()).apply()
     }
 
-    /** A notification that arrived instantly from the server (Firebase): show it now and remember it, so it is not shown twice. */
-    fun showPushed(context: Context, activity: Class<*>, user: String, id: String, title: String, body: String, createdAt: String) =
-        synchronized(this) {
-            if (id.isBlank() || title.isBlank()) return@synchronized
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val key = "seen-$user"
-            val seen = prefs.getStringSet(key, null)
-            if (seen != null && id in seen) return@synchronized
-            if (allowed(context)) {
-                ensureChannel(context)
-                val note = base(context, activity, "notification:$id", id.hashCode())
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                    .setWhen(millis(createdAt))
-                    .setShowWhen(true)
-                    .setGroup(GROUP)
-                    .setPublicVersion(base(context, activity, "notification:$id", id.hashCode())
-                        .setContentTitle("Chipinge Rural District Council").setContentText("New notification").build())
-                    .build()
-                runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), note) }
-            }
-            // Mark it as shown. (On a new phone the record starts at the first full check; showing it again there only
-            // replaces this same entry in the panel.)
-            if (seen != null) prefs.edit().putStringSet(key, seen + id).apply()
-        }
-
     private fun base(context: Context, activity: Class<*>, open: String, code: Int): NotificationCompat.Builder {
         val intent = Intent(context, activity).putExtra(OPEN_EXTRA, open)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

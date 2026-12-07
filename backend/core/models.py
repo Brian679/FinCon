@@ -255,21 +255,3 @@ class MessageLog(models.Model):
 
     def __str__(self):
         return f"{self.channel} to {self.to}: {self.subject or self.body[:40]}"
-
-
-class DeviceToken(models.Model):
-    """A phone that receives instant notifications through Firebase Cloud Messaging."""
-
-    class App(models.TextChoices):
-        CLIENT = "CLIENT", "Residents' app"
-        COUNCIL = "COUNCIL", "Council app"
-
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="devices")
-    token = models.CharField(max_length=512, unique=True)
-    app = models.CharField(max_length=10, choices=App.choices, default=App.CLIENT)
-    platform = models.CharField(max_length=20, default="android")
-    created_at = models.DateTimeField(auto_now_add=True)
-    last_seen = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return f"{self.user} · {self.get_app_display()}"

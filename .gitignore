@@ -12,7 +12,3 @@ backend/media/
 .idea/
 .vscode/
 .DS_Store
-
-# Firebase server key (service account) - never commit
-*firebase-adminsdk*.json
-firebase-service-account*.json

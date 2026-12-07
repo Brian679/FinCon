@@ -27,13 +27,3 @@ class ServiceStandardAdmin(admin.ModelAdmin):
 
 admin.site.register(Notification)
 admin.site.register(SequenceCounter)
-
-
-from .models import DeviceToken  # noqa: E402
-
-
-@admin.register(DeviceToken)
-class DeviceTokenAdmin(admin.ModelAdmin):
-    list_display = ("user", "app", "platform", "last_seen")
-    list_filter = ("app",)
-    search_fields = ("user__username", "user__first_name", "user__last_name")
