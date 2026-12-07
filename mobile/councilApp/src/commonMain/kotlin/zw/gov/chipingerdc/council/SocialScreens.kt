@@ -79,7 +79,7 @@ fun tidyLine(text: String): String = text.split("\n").map { line ->
     line.split(" · ").map { it.trim() }.filter { it.isNotEmpty() && it != "null" && it != "-" }.joinToString(" · ")
 }.filter { it.isNotBlank() }.joinToString("\n")
 
-private fun ward(o: JsonObject) = o.s("ward").ifBlank { "-" }
+private fun ward(o: JsonObject) = o.s("ward").ifBlank { "–" }
 
 val REGISTERS: Map<String, RegisterSpec> = (listOf(
     RegisterSpec("wildlife", Entities.WILDLIFE, "Wildlife database", "wildlife record", listOf("wildlife.view", "wildlife.manage"), listOf("wildlife.manage"),
@@ -221,7 +221,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         amount = { "USD " + money(it.s("amount")) },
         tone = { when (it.s("status")) { "ISSUED" -> "UNPAID"; "COURT" -> "URGENT"; "WAIVED" -> "WAITING"; else -> it.s("status") } },
         extra = { listOf("Offence" to it.s("offence_name"), "Offender" to it.s("offender_name"), "ID" to it.s("national_id"), "Phone" to it.s("phone"),
-            "Vehicle" to it.s("vehicle_reg"), "Where" to "${it.s("location")}, ward ${ward(it)}", "Date" to prettyDate(it.s("date")),
+            "Vehicle" to it.s("vehicle_reg"), "Where" to it.s("location") + (if (it.s("ward").isNotBlank()) ", ward ${it.s("ward")}" else ""), "Date" to prettyDate(it.s("date")),
             "Amount" to "USD ${money(it.s("amount"))}", "Issued by" to it.s("issued_by_name"), "Decision" to it.s("decision_reason")) },
         actions = listOf(
             RAction("Waive the fine (Treasurer / CEO)", "fine.decide", "fine", listOf("waive" to "Waive"), listOf(FieldSpec("reason", "Reason", "multiline")),
@@ -408,13 +408,17 @@ fun RegisterItemScreen(ctx: Ctx, key: String, id: String) {
             SectionCard(listOf(o.s("reference"), t).filter { it.isNotBlank() }.joinToString(" – ")) {
                 spec.fields.filter { it.kind != "gps" && it.kind != "route" }.forEach { f ->
                     val v = when (f.kind) {
-                        "choice" -> o.s(f.key + "_label").ifBlank { o.s(f.key) }
+                        "choice" -> o.s(f.key + "_label").ifBlank { f.choices.firstOrNull { it.first == o.s(f.key) }?.second ?: o.s(f.key) }
                         "account", "ref", "staff", "area", "employee", "pick" -> o.s(f.key + "_name")
                         "bool" -> if (o.s(f.key) == "true") "Yes" else "No"
                         "date" -> prettyDate(o.s(f.key))
-                        else -> o.s(f.key)
+                        else -> o.s(f.key).let { x -> when {
+                            "(USD)" in f.label && x.toDoubleOrNull() != null -> "USD " + money(x)
+                            x == "true" -> "Yes"; x == "false" -> "No"
+                            Regex("\\d{2}:\\d{2}:\\d{2}").matches(x) -> x.take(5)
+                            else -> x } }
                     }
-                    KeyValue(f.label.substringBefore(" –").replace(Regex(" \\((YYYY|one per|e\\.g\\.)[^)]*\\)"), ""), v)
+                    KeyValue(f.label.substringBefore(" –").replace(Regex(" \\((YYYY|HH:MM|USD|blank|one per|e\\.g\\.)[^)]*\\)"), ""), v)
                 }
                 spec.extra(o).filter { it.second.isNotBlank() }.forEach { (k, v) -> KeyValue(k, v) }
                 if (spec.fields.any { it.kind == "route" }) zw.gov.chipingerdc.shared.ui.RouteRow(o.s("start_gps"), o.s("route"), o.s("end_gps"), o.s("length_km"))
@@ -454,7 +458,7 @@ fun RegisterFormScreen(ctx: Ctx, key: String, id: String?) {
     val values = remember(id, existing != null) {
         mutableStateMapOf<String, String>().apply {
             spec.fields.forEach { f ->
-                put(f.key, existing?.s(f.key) ?: when {
+                put(f.key, existing?.s(f.key)?.let { x -> if (Regex("\\d{2}:\\d{2}:\\d{2}").matches(x)) x.take(5) else x } ?: when {
                     f.kind == "choice" -> f.choices.first().first
                     f.kind == "bool" -> "true"
                     f.key == "year" -> ctx.sdk.nowIso().take(4)

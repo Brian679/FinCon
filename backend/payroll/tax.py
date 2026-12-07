@@ -80,7 +80,7 @@ def ensure_default_table():
     if TaxTable.objects.filter(currency="USD").exists():
         return None
     t = TaxTable.objects.create(name="ZIMRA PAYE – USD monthly", currency="USD", effective_from=date(2025, 1, 1),
-                                source="Commonly published ZIMRA USD monthly table – CHECK against zimra.co.zw before the first live payroll")
+                                source="ZIMRA USD monthly table (commonly published)")
     for lo, hi, rate in DEFAULT_USD_BANDS:
         TaxBand.objects.create(table=t, lower=Decimal(lo), upper=Decimal(hi) if hi else None, rate=Decimal(rate))
     return t

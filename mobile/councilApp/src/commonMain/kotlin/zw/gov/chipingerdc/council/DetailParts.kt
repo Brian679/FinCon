@@ -84,7 +84,7 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             // what this officer can do now
             val canSubmit = mine && r.status in listOf("RETURNED", "DRAFT")
             if (fundsStage(me, r) != null || canPreparePayment(me, r) || canConfirm(me, r) || canSubmit) zw.gov.chipingerdc.shared.ui.SubmitRow {
-                fundsStage(me, r)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
+                fundsStage(me, r)?.let { PrimaryButton("Approve or reject", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
                 if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
                 if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
                 if (canSubmit) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
@@ -195,7 +195,7 @@ fun RequisitionDetailScreen(ctx: Ctx, id: String) {
             }
             val canOrder = requisitionReady(req) && ctx.me.can("procurement.order") && req.localNote == null
             if (requisitionStage(ctx.me, req) != null || canOrder) zw.gov.chipingerdc.shared.ui.SubmitRow {
-                requisitionStage(ctx.me, req)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.RequisitionPart(req.id, "decide")) }) }
+                requisitionStage(ctx.me, req)?.let { PrimaryButton("Approve or reject", onClick = { ctx.go(Screen.RequisitionPart(req.id, "decide")) }) }
                 if (canOrder) PrimaryButton("Issue purchase order", onClick = { ctx.go(Screen.RequisitionPart(req.id, "order")) })
             }
             SectionCard("Open") {
@@ -221,7 +221,7 @@ fun RequisitionPartScreen(ctx: Ctx, id: String, part: String) {
                     KeyValue("Total", "USD ${money(req.total)}")
                 }
                 "decide" -> requisitionStage(ctx.me, req)?.let { stage ->
-                    DecisionPanel(stage, rejectText = "Decline") { ok, comment ->
+                    DecisionPanel(stage) { ok, comment ->
                         ctx.sdk.markPending(Entities.REQUISITIONS, req.id, "Processing")
                         ctx.sdk.enqueue("requisition.decide", "Requisition ${req.number}: ${if (ok) "approve" else "reject"}", Entities.REQUISITIONS, req.id) {
                             put("requisition", req.id); put("approve", ok); put("comment", comment)

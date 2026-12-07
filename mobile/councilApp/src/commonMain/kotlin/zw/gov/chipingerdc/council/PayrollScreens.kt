@@ -322,7 +322,7 @@ fun TaxTablesScreen(ctx: Ctx) {
     AppScreen("PAYE tax tables", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             if (t == null) { Empty("No tax table available."); return@ScrollColumn }
-            if (!t.confirmed) Message("Pending verification against the ZIMRA published table.", MessageKind.WARNING)
+            if (!t.confirmed) Message("Not yet checked against the ZIMRA tax tables.", MessageKind.WARNING)
             SectionCard("${t.name} · from ${t.effectiveFrom}") {
                 t.bands.sortedBy { it.lower.toDouble() }.forEach { b -> KeyValue("${money(b.lower)} – ${b.upper?.let { money(it) } ?: "and above"}", "${b.rate}%") }
                 KeyValue("AIDS levy", "${t.aidsLevyRate}% of tax")

@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import zw.gov.chipingerdc.shared.ui.FieldSpec
 import zw.gov.chipingerdc.shared.ui.prettyDate
+import zw.gov.chipingerdc.shared.ui.money
 
 /** Statutory council functions: ward councillors, cemeteries, the pound, dip tanks and council stores (same registers as the website). */
 private fun JsonObject.v(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content ?: ""
@@ -95,8 +96,8 @@ val STATUTORY_REGISTERS: List<RegisterSpec> = listOf(
             RField("other_items", "Other reconciling items (+/−)", "number"), RField("explanation", "Reconciling items explained", "multiline")),
         line = { "${it.v("bank_account_name")} – ${prettyDate(it.v("period_end"))}" to
             "${it.v("reference")} · statement USD ${it.v("statement_balance")} · cash book USD ${it.v("cashbook_balance")}\nDifference USD ${it.v("difference")}" },
-        extra = { listOf("Adjusted bank balance" to it.v("adjusted_bank"), "Adjusted cash book" to it.v("adjusted_cashbook"),
-            "Unexplained difference" to it.v("difference"), "Reviewed by" to it.v("reviewed_by_name"), "Review comment" to it.v("review_note")) },
+        extra = { listOf("Adjusted bank balance" to "USD " + money(it.v("adjusted_bank")), "Adjusted cash book" to "USD " + money(it.v("adjusted_cashbook")),
+            "Unexplained difference" to "USD " + money(it.v("difference")), "Reviewed by" to it.v("reviewed_by_name"), "Review comment" to it.v("review_note")) },
         actions = listOf(
             RAction("Submit to the Treasurer", "bankrec.action", "reconciliation", listOf("submit" to "Submit for review"), emptyList(),
                 listOf("bankrec.prepare")) { o, _ -> o.v("status") in listOf("DRAFT", "RETURNED") },
@@ -114,7 +115,7 @@ val STATUTORY_REGISTERS: List<RegisterSpec> = listOf(
         line = { "${it.v("property_name")} (${it.v("roll_year")})" to
             "${it.v("reference")} · value USD ${it.v("total_value")}\nRates USD ${it.v("monthly_rates")} a month (now USD ${it.v("current_rates")})" },
         amount = { it.v("total_value") },
-        extra = { listOf("Annual rates" to it.v("annual_rates"), "Owner's objection" to it.v("objection"), "Approved by" to it.v("approved_by_name")) },
+        extra = { listOf("Annual rates" to "USD " + money(it.v("annual_rates")), "Owner's objection" to it.v("objection"), "Approved by" to it.v("approved_by_name")) },
         actions = listOf(
             RAction("Approve – updates the rates and tells the owner", "valuation.action", "valuation", listOf("approve" to "Approve"), emptyList(),
                 listOf("valuation.approve")) { o, c -> o.v("status") != "APPROVED" && (o.v("created_by") != c.me.id.toString() || c.me.isCeo) },

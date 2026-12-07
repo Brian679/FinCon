@@ -149,7 +149,7 @@ fun IncidentsScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No incidents.") }
             items(list.matching(listQuery), key = { it.id }) { i ->
-                RowCard(i.title, "${i.reference} · ${i.incidentTypeLabel} · ${i.location}, ward ${i.ward ?: "-"}\n${prettyDate(i.occurredAt)} · ${i.householdsAffected} households",
+                RowCard(i.title, "${i.reference} · ${i.incidentTypeLabel} · ${withWard(i.location, i.ward)}\n${prettyDate(i.occurredAt)} · ${i.householdsAffected} households",
                     null, i.statusLabel, if (i.status == "CLOSED") "CLOSED" else "URGENT", i.localNote, actions = rowActions(ctx, Screen.IncidentDetail(i.id))) { ctx.go(Screen.IncidentDetail(i.id)) }
             }
         }
@@ -203,7 +203,7 @@ fun IncidentDetailScreen(ctx: Ctx, id: String) {
         val i = inc ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${i.reference} – ${i.title}") {
-                KeyValue("Type", i.incidentTypeLabel); KeyValue("Where", "${i.location}, ward ${i.ward ?: "-"}"); KeyValue("When", prettyDate(i.occurredAt))
+                KeyValue("Type", i.incidentTypeLabel); KeyValue("Where", withWard(i.location, i.ward)); KeyValue("When", prettyDate(i.occurredAt))
                 KeyValue("Households", i.householdsAffected.toString()); KeyValue("Injured / deaths", "${i.peopleInjured} / ${i.deaths}")
                 KeyValue("Livestock / crops", "${i.livestockLost} / ${i.cropsHectares} ha"); KeyValue("Lead officer", i.leadOfficerName)
                 Text(i.description); KeyValue("Response log", i.response)
@@ -236,7 +236,7 @@ fun ActivitiesScreen(ctx: Ctx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No activities.") }
             items(list.sortedByDescending { it.date }.matching(listQuery), key = { it.id }) { a ->
-                RowCard(a.title, "${a.reference} · ${a.activityTypeLabel}\n${prettyDate(a.date)} · ward ${a.ward ?: "-"} · ${a.participants} people · ${a.officerName}",
+                RowCard(a.title, "${a.reference} · ${a.activityTypeLabel}\n${prettyDate(a.date)} ${a.ward?.let { "· ward $it " } ?: ""}· ${a.participants} people · ${a.officerName}",
                     null, a.statusLabel, a.status, a.localNote, actions = rowActions(ctx, Screen.ActivityDetail(a.id))) { ctx.go(Screen.ActivityDetail(a.id)) }
             }
         }
@@ -286,7 +286,7 @@ fun ActivityDetailScreen(ctx: Ctx, id: String) {
         ScrollColumn {
             SectionCard("${a.reference} – ${a.title}") {
                 KeyValue("Type", a.activityTypeLabel); KeyValue("Department", a.departmentLabel); KeyValue("Date", prettyDate(a.date))
-                KeyValue("Venue", "${a.venue} · ward ${a.ward ?: "-"}"); KeyValue("Participants", a.participants.toString()); KeyValue("Officer", a.officerName)
+                KeyValue("Venue", withWard(a.venue, a.ward)); KeyValue("Participants", a.participants.toString()); KeyValue("Officer", a.officerName)
                 KeyValue("Report", a.report); Row { StatusChip(a.statusLabel, a.status) }
                 a.localNote?.let { InfoBox(it) }
             }
@@ -321,7 +321,7 @@ fun ProjectDetailScreen(ctx: Ctx, id: String) {
         val p = pr ?: return@AppScreen Empty("Record not found.")
         ScrollColumn {
             SectionCard("${p.code} – ${p.name}") {
-                KeyValue("Category", p.categoryLabel); KeyValue("Where", "${p.location} · ward ${p.ward ?: "-"}")
+                KeyValue("Category", p.categoryLabel); KeyValue("Where", withWard(p.location, p.ward))
                 KeyValue("Budget", "USD ${money(p.budget)} · ${p.funder.ifBlank { "Council" }}"); KeyValue("Dates", "${prettyDate(p.startDate)} – ${prettyDate(p.endDate)}")
                 Progress(p.progress); Text("${p.progress}% complete · ${p.statusLabel}", fontSize = 12.sp)
             }
@@ -364,7 +364,7 @@ fun PlanDetailScreen(ctx: Ctx, id: String) {
         ScrollColumn {
             SectionCard("${p.reference} – ${p.applicantName}") {
                 KeyValue("Stand", "${p.standNumber}, ${p.location}"); KeyValue("Development", p.developmentTypeLabel); KeyValue("Floor area", "${p.floorArea} m²")
-                KeyValue("Description", p.description); KeyValue("Fee", "USD ${money(p.fee)} · ${p.billStatus ?: "no bill"}")
+                KeyValue("Description", p.description); KeyValue("Fee", "USD ${money(p.fee)}" + (p.billStatus?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
                 KeyValue("Charter deadline", prettyDate(p.dueAt)); KeyValue("Review notes", p.reviewNotes); KeyValue("Decision", p.decisionNotes)
                 KeyValue("Plan file", p.drawingName.ifBlank { "Not uploaded yet" })
                 KeyValue("Inspections", p.inspectionLog); Row { StatusChip(p.statusLabel, p.status) }
@@ -420,7 +420,7 @@ fun AssetDetailScreen(ctx: Ctx, id: String) {
         ScrollColumn {
             SectionCard("${a.assetNumber} – ${a.name}") {
                 KeyValue("Category", a.categoryLabel); KeyValue("Department", a.departmentLabel); KeyValue("Serial / reg.", a.serialNumber)
-                KeyValue("Location", "${a.location} · ward ${a.ward ?: "-"}"); KeyValue("Cost / book value", "USD ${money(a.cost)} / USD ${money(a.bookValue)}")
+                KeyValue("Location", withWard(a.location, a.ward)); KeyValue("Cost / book value", "USD ${money(a.cost)} / USD ${money(a.bookValue)}")
                 KeyValue("Custodian", a.custodianName); a.nextServiceDue?.let { KeyValue("Next service", prettyDate(it) + if (dueWithin(it, -1)) " – OVERDUE" else "") }
                 KeyValue("Status", a.statusLabel); Row { StatusChip(a.conditionLabel, if (a.condition == "BROKEN") "URGENT" else a.condition) }
                 a.localNote?.let { InfoBox(it) }
@@ -653,3 +653,8 @@ fun PoliciesScreen(ctx: Ctx) {
         }
     }
 }
+
+
+/** "Mt Selinda · ward 6", or just the place when no ward is recorded. */
+internal fun withWard(place: String, ward: Any?): String =
+    if (ward == null || ward.toString().isBlank()) place else "$place · ward $ward"

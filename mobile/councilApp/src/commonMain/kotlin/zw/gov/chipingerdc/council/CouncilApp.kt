@@ -228,7 +228,7 @@ fun CouncilRouter(ctx: Ctx, profileOpen: Boolean = false, menuOpen: Boolean = fa
             ProfileItem("Log out", danger = true) { ctx.sdk.logout() },
         ),
     )
-    CompositionLocalProvider(LocalProfile provides profile) {
+    zw.gov.chipingerdc.shared.ui.SafeLinks { CompositionLocalProvider(LocalProfile provides profile) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (maxWidth >= 900.dp) {
                 // Desktop / tablet: menu on the left, the open register on the right.
@@ -262,7 +262,7 @@ fun CouncilRouter(ctx: Ctx, profileOpen: Boolean = false, menuOpen: Boolean = fa
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable

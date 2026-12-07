@@ -150,7 +150,7 @@ fun ClientRouter(ctx: CCtx, profileOpen: Boolean = false, menuOpen: Boolean = fa
             ProfileItem("Log out", danger = true) { ctx.sdk.logout() },
         ),
     )
-    CompositionLocalProvider(LocalProfile provides profile) {
+    zw.gov.chipingerdc.shared.ui.SafeLinks { CompositionLocalProvider(LocalProfile provides profile) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (maxWidth >= 900.dp) {
                 // Desktop / tablet: the menu on the left, the dashboard or the open service on the right.
@@ -185,7 +185,7 @@ fun ClientRouter(ctx: CCtx, profileOpen: Boolean = false, menuOpen: Boolean = fa
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable

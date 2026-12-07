@@ -1011,3 +1011,15 @@ private fun FilterButton(active: Int, open: Boolean, onClick: () -> Unit) {
             contentAlignment = Alignment.Center) { Text(active.toString(), color = Color.White, fontSize = 9.sp) }
     }
 }
+
+/** Opens links through the system, but never lets a missing browser / dialler crash the screen. */
+@Composable
+fun SafeLinks(content: @Composable () -> Unit) {
+    val base = androidx.compose.ui.platform.LocalUriHandler.current
+    val safe = remember(base) {
+        object : androidx.compose.ui.platform.UriHandler {
+            override fun openUri(uri: String) { runCatching { base.openUri(uri) } }
+        }
+    }
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides safe, content = content)
+}
