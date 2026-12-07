@@ -423,6 +423,71 @@ fun Kpi(label: String, value: String, sub: String? = null, color: Color = CrdcCo
 }
 
 /** Django admin form row: bold label, bordered input. */
+/** Inside a filter panel or a row of inputs, fields keep the label above the box. */
+val LocalStackedFields = compositionLocalOf { false }
+
+/**
+ * A Django admin form-row: the label in a 160dp column on the left with the input beside it (on a wide screen),
+ * the label above the input on a phone or wherever the row is narrow; help and errors under the input; a hairline
+ * under the row. Rows passed a [modifier] (side by side in a Row) stay stacked and unruled.
+ */
+@Composable
+fun FormRow(label: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val standalone = modifier == Modifier && !LocalStackedFields.current
+    val labelText = @Composable { m: Modifier ->
+        Text("$label:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Medium, modifier = m)
+    }
+    if (!standalone) {
+        Column(modifier.fillMaxWidth()) {
+            labelText(Modifier.padding(bottom = 4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        }
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().bottomRule().padding(top = 2.dp, bottom = 10.dp)) {
+        if (maxWidth >= 520.dp) Row(Modifier.fillMaxWidth()) {
+            labelText(Modifier.width(170.dp).padding(top = 10.dp, end = 10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        } else Column(Modifier.fillMaxWidth()) {
+            labelText(Modifier.padding(bottom = 4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        }
+    }
+}
+
+/** Help text under an input (admin .help). */
+@Composable
+fun HelpText(text: String, error: Boolean = false) =
+    Text(text, fontSize = 12.sp, color = if (error) CrdcColors.Danger else CrdcColors.Muted)
+
+private val INPUT_MAX = 460.dp
+/** A button set beside an input rather than in a submit row of its own. */
+private val INLINE = Modifier.heightIn(min = 35.dp)
+private val TEXTAREA_MAX = 680.dp
+
+@Composable
+private fun TextInput(value: String, onChange: (String) -> Unit, number: Boolean, password: Boolean, singleLine: Boolean, minLines: Int, error: Boolean) {
+    val single = singleLine && minLines == 1
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = single,
+        minLines = minLines,
+        textStyle = TextStyle(fontSize = 15.sp, color = CrdcColors.Body),
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = when {
+            password -> KeyboardType.Password
+            number -> KeyboardType.Decimal
+            else -> KeyboardType.Text
+        }),
+        modifier = Modifier.widthIn(max = if (single) INPUT_MAX else TEXTAREA_MAX).fillMaxWidth(),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).border(1.dp, if (error) CrdcColors.Danger else CrdcColors.Border, Radius4)
+                .background(Color.White, Radius4).padding(horizontal = 8.dp, vertical = 9.dp)) { inner() }
+        },
+    )
+}
+
 @Composable
 fun Field(
     label: String,
@@ -434,27 +499,12 @@ fun Field(
     singleLine: Boolean = true,
     minLines: Int = 1,
     error: String? = null,
+    help: String? = null,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        Text("$label:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Medium, modifier = Modifier.padding(bottom = 4.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onChange,
-            singleLine = singleLine && minLines == 1,
-            minLines = minLines,
-            textStyle = TextStyle(fontSize = 15.sp, color = CrdcColors.Body),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = when {
-                password -> KeyboardType.Password
-                number -> KeyboardType.Decimal
-                else -> KeyboardType.Text
-            }),
-            decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).border(1.dp, if (error != null) CrdcColors.Danger else CrdcColors.Border, Radius4)
-                    .background(Color.White, Radius4).padding(horizontal = 8.dp, vertical = 9.dp)) { inner() }
-            },
-        )
-        if (error != null) Text(error, color = CrdcColors.Danger, fontSize = 12.sp)
+    FormRow(label, modifier) {
+        if (error != null) HelpText(error, error = true)
+        TextInput(value, onChange, number, password, singleLine, minLines, error != null)
+        if (help != null) HelpText(help)
     }
 }
 
@@ -462,12 +512,11 @@ fun Field(
 @Composable
 fun <T> Picker(label: String, options: List<T>, selected: T?, toLabel: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
-        Text("$label:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CrdcColors.Medium, modifier = Modifier.padding(bottom = 4.dp))
-        Box {
+    FormRow(label, modifier) {
+        Box(Modifier.widthIn(max = INPUT_MAX).fillMaxWidth()) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 40.dp).border(1.dp, CrdcColors.Border, Radius4).clickable { open = true }
-                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                Modifier.fillMaxWidth().heightIn(min = 40.dp).border(1.dp, CrdcColors.Border, Radius4).background(Color.White, Radius4)
+                    .clickable { open = true }.padding(horizontal = 8.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(selected?.let(toLabel) ?: "---------", fontSize = 15.sp, color = CrdcColors.Body, modifier = Modifier.weight(1f),
@@ -844,6 +893,7 @@ fun googleMapsLink(gps: String): String? = parseGps(gps)?.let { (lat, lng) -> "h
 
 /** A GPS position field: typed, or taken from the device ("Use current location"), with a link to Google Maps. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -855,13 +905,15 @@ fun GpsField(label: String, value: String, onChange: (String) -> Unit) {
             note = fix.accuracyMetres?.let { "Accurate to about ${it.toInt()} m" }
         } else note = error
     }
-    Field(label, value, onChange)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SecondaryButton(if (busy) "Finding your position…" else "Use current location", { busy = true; note = null; locate() })
-        googleMapsLink(value)?.let { link -> SecondaryButton("View on Google Maps", { uri.openUri(link) }) }
+    FormRow(label) {
+        if (value.isNotBlank() && parseGps(value) == null) HelpText("Enter latitude, longitude, e.g. -20.188300, 32.623600", error = true)
+        TextInput(value, onChange, false, false, true, 1, value.isNotBlank() && parseGps(value) == null)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SecondaryButton(if (busy) "Finding your position…" else "Use current location", { busy = true; note = null; locate() }, INLINE)
+            googleMapsLink(value)?.let { link -> SecondaryButton("View on Google Maps", { uri.openUri(link) }, INLINE) }
+        }
+        note?.let { HelpText(it) }
     }
-    note?.let { Text(it, fontSize = 12.sp, color = CrdcColors.Muted) }
-    if (value.isNotBlank() && parseGps(value) == null) Text("Enter latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
 }
 
 /** GPS points along a line (a road): one "lat, lng" per line; each tap adds the device's current position as the next point. */
@@ -878,11 +930,15 @@ fun RouteField(label: String, value: String, onChange: (String) -> Unit) {
         } else note = error
     }
     val lines = value.lines().filter { it.isNotBlank() }
-    Field(label, value, onChange, singleLine = false, minLines = 3)
-    SecondaryButton(if (busy) "Finding your position…" else "Add my current location", { busy = true; note = null; locate() })
-    Text(listOfNotNull("${lines.count { parseGps(it) != null }} route point" + if (lines.count { parseGps(it) != null } == 1) "" else "s", note).joinToString(" · "),
-        fontSize = 12.sp, color = CrdcColors.Muted)
-    if (lines.any { parseGps(it) == null }) Text("Each line must be latitude, longitude, e.g. -20.188300, 32.623600", fontSize = 12.sp, color = CrdcColors.Danger)
+    val bad = lines.any { parseGps(it) == null }
+    FormRow(label) {
+        if (bad) HelpText("Each line must be latitude, longitude, e.g. -20.188300, 32.623600", error = true)
+        TextInput(value, onChange, false, false, false, 3, bad)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SecondaryButton(if (busy) "Finding your position…" else "Add my current location", { busy = true; note = null; locate() }, INLINE)
+            HelpText(listOfNotNull("${lines.count { parseGps(it) != null }} route point" + if (lines.count { parseGps(it) != null } == 1) "" else "s", note).joinToString(" · "))
+        }
+    }
 }
 
 /** A road drawn as a line: start, route points and end, opened as a route in Google Maps. */
@@ -926,12 +982,12 @@ fun SearchWithFilter(label: String, value: String, onChange: (String) -> Unit, a
                      onClear: (() -> Unit)? = null, filters: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { Field(label, value, onChange) }
+            Box(Modifier.weight(1f)) { Field(label, value, onChange, Modifier.fillMaxWidth()) }
             FilterButton(active, open, onToggle)
         }
         if (open) Column(Modifier.fillMaxWidth().padding(top = 8.dp).border(1.dp, CrdcColors.Hairline).background(CrdcColors.Darkened).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            filters()
+            CompositionLocalProvider(LocalStackedFields provides true) { filters() }
             if (onClear != null && active > 0) Text("Clear filters", color = CrdcColors.Blue, fontSize = 13.sp, modifier = Modifier.clickable { onClear() })
         }
     }
