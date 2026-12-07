@@ -53,7 +53,7 @@
       {% elif SITE_KIND == 'staff' %}
         <a href="{% url 'accounts:login' %}">Staff log in</a>
       {% else %}
-        <span class="hide-sm"><a href="{% url 'portal:register' %}">Create account</a> / </span><a href="{% url 'portal:login' %}">Log in</a>
+        <span class="hide-sm"><a href="{% url 'portal:register' %}">Create account</a> /&nbsp;</span><a href="{% url 'portal:login' %}">Log in</a>
       {% endif %}
     </div>{% endblock %}
   </header>
