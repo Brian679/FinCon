@@ -99,6 +99,8 @@ class PhoneMessageForm(forms.Form):
         self.fields["for_department"].choices = [("", "—")] + list(Department.choices)
         for f in self.fields.values():
             w = f.widget
+            if isinstance(w, forms.RadioSelect):
+                continue
             w.attrs.setdefault("class", "form-check-input" if isinstance(w, forms.CheckboxInput) else
                                "form-select" if isinstance(w, forms.Select) else "form-control")
 

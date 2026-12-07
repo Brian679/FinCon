@@ -91,7 +91,9 @@ class BootstrapFormMixin:
                 w.attrs.update({"data-gps": "1", "placeholder": "-20.188300, 32.623600", "autocomplete": "off"})
             if name == "route":
                 w.attrs.update({"data-gps-route": "1", "rows": 6, "placeholder": "-20.190100, 32.625400\n-20.194800, 32.631200", "autocomplete": "off"})
-            if isinstance(w, (forms.CheckboxInput,)):
+            if isinstance(w, forms.RadioSelect):   # radio buttons and checkbox lists: plain boxes, as in the admin
+                pass
+            elif isinstance(w, (forms.CheckboxInput,)):
                 w.attrs.setdefault("class", "form-check-input")
             elif isinstance(w, (forms.Select, forms.SelectMultiple)):
                 w.attrs.setdefault("class", "form-select")

@@ -3,9 +3,8 @@
 <h1>{{ title }} &nbsp;<span class="badge text-bg-{% if c.status == 'ACTIVE' %}success{% elif c.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ c.status_label }}</span></h1>
 {% if manage and not c.revoked_at %}{% url 'accounts:contract_edit' c.pk as edit_url %}{% endif %}
 {% object_tools edit=edit_url print=True share=request.path %}{% if assign_url %}<a href="{{ assign_url }}">Assign a task</a>{% endif %}{% if manage and not c.revoked_at %}<form method="post">{% csrf_token %}<button name="action" value="new_code" onclick="return confirm('Issue a new access code? The current code stops working.')">New access code</button></form>{% endif %}{% endobject_tools %}
-{% if code %}<div class="module"><h2>Access code</h2>
-<p class="p-2 mb-0"><span class="font-monospace fs-3 fw-bold">{{ code }}</span></p>
-<p class="p-2 mb-0 small">Shown once only. Hand it to {{ c.user.get_full_name }} in person. It is entered in the username box with the password left empty.</p></div>{% endif %}
+{% if code %}<div class="module"><h2>Access code – shown once</h2>
+<p class="p-2 mb-0"><span class="font-monospace fs-3 fw-bold">{{ code }}</span></p></div>{% endif %}
 <div class="row g-4">
 <div class="col-xl-7">
 <fieldset class="module aligned"><h2>Contracted person</h2>

@@ -4,7 +4,7 @@
   <div class="form-row field-{{ field.name }}{% if field.errors %} errors{% endif %}">
     {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     <div>
-      {% if field.field.widget.input_type == 'checkbox' %}
+      {% if field.field.widget.input_type == 'checkbox' and not field.field.widget.allow_multiple_selected %}
       <div class="flex-container checkbox-row">{{ field }}<label class="vCheckboxLabel" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
       {% else %}
       <div class="flex-container">

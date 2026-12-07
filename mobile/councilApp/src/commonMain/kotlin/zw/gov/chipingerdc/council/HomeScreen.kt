@@ -393,7 +393,7 @@ fun HomeScreen(ctx: Ctx) {
                         Kpi("Leases expiring (90 days)", growth.expiring.size.toString(), "${growth.expired} expired", if (growth.expiring.isEmpty() && growth.expired == 0) CrdcColors.Green else CrdcColors.Danger, m) { ctx.go(Screen.Leases) }
                     }
                 }
-                add { m -> Kpi("Faults / service requests", openFaults.size.toString(), "${openFaults.count { isPast(it.dueAt) }} overdue", CrdcColors.Blue, m) { ctx.go(Screen.Requests) } }
+                if (!me.isContractor) add { m -> Kpi("Faults / service requests", openFaults.size.toString(), "${openFaults.count { isPast(it.dueAt) }} overdue", CrdcColors.Blue, m) { ctx.go(Screen.Requests) } }
                 if (me.can("complaints.view_all", "complaints.manage", "complaints.department") || openComplaints.isNotEmpty()) add { m ->
                     Kpi("Complaints to handle", openComplaints.size.toString(), "${openComplaints.count { it.acknowledgedAt == null }} not acknowledged", if (openComplaints.isEmpty()) CrdcColors.Green else CrdcColors.Danger, m) { ctx.go(Screen.Complaints) }
                 }
@@ -425,7 +425,7 @@ fun HomeScreen(ctx: Ctx) {
                 }
             }
             // 2. what needs me – each list shows its own count
-            SectionCard("Pending Approval (${approvals.size})") {
+            if (!me.isContractor || approvals.isNotEmpty()) SectionCard("Pending Approval (${approvals.size})") {
                 if (approvals.isEmpty()) Empty("No items pending approval.")
                 approvals.take(5).forEach { a -> RowCard(a.ref, "${a.kind} · ${a.text}", null, a.stage, "PENDING") { a.screen?.let(ctx::go) ?: ctx.go(Screen.Approvals) } }
                 if (approvals.size > 5) Text("See all ${approvals.size} ›", color = CrdcColors.Blue, fontSize = 13.sp,
