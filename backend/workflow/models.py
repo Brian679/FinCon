@@ -324,8 +324,7 @@ class FundsRequest(SyncModel):
     purchase_confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     purchase_confirmed_at = models.DateTimeField(null=True, blank=True)
     confirmation_note = models.CharField(max_length=255, blank=True)
-    requires_payment = models.BooleanField("Money must be paid out", default=True,
-                                           help_text="Untick if the request is for an item from stores or a service with no payment.")
+    requires_payment = models.BooleanField("Money must be paid out", default=True,)
     payee_name = models.CharField("Pay to", max_length=200, blank=True)
     payment_method = models.CharField(max_length=6, choices=PaymentMethod.choices, default=PaymentMethod.EFT)
     payment_details = models.CharField("Bank / mobile money details", max_length=255, blank=True)

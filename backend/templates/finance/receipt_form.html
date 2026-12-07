@@ -8,11 +8,6 @@
 <div class="submit-row"><input type="submit" class="default" value="Issue receipt"></div>
 </form></div></div></div>
 <div class="col-lg-4"><div class="card shadow-sm"><div class="card-body small">
-<h2 class="h6">Receipting rules</h2>
-<ul class="mb-2"><li>A receipt cannot be edited or deleted. An error is corrected by a cancellation request approved by the Accountant or Treasurer.</li>
-<li>Non-cash payments require the transaction reference.</li>
-<li>A payment settles the bill selected; with no bill selected it settles the oldest open bill of the revenue head chosen.</li>
-<li>The cash-up is submitted at the close of each day.</li></ul>
 <h2 class="h6">Exchange rates (per 1 USD)</h2>
 {% for cur, rate in rates.items %}<div>{{ cur }}: {{ rate }}</div>{% empty %}<div class="text-muted">USD only.</div>{% endfor %}
 </div></div></div></div>

@@ -314,7 +314,7 @@ def farm_scheme_form(request, pk=None):
         s.created_by = s.created_by or request.user
         s.save()
         return redirect("social:farm_scheme", pk=s.pk)
-    return render(request, "generic/form.html", {"form": form, "title": f"Change {inst.name}" if inst else "New farm / farming scheme"})
+    return render(request, "generic/form.html", {"form": form, "title": f"Edit {inst.name}" if inst else "New farm / farming scheme"})
 
 
 class FarmList(GenericListView):

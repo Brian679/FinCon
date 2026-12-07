@@ -66,7 +66,6 @@ class ContractForm(BootstrapFormMixin, forms.Form):
         self.department_code = dept
         if issuer.is_ceo and not editing:
             self.fields["department"].initial = dept
-            self.fields["department"].help_text = "Changing the department changes the engagements and duties offered."
         else:
             self.fields["department"].choices = [(dept, Department(dept).label)]
             self.fields["department"].initial = dept

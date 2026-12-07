@@ -151,7 +151,7 @@ def role_form(request, pk=None):
     presets_meta = {code: [roles.role_department(code) or "", roles.role_level(code) or ""] for code in presets}
     return render(request, "accounts/role_form.html", {
         "form": form, "groups": groups, "presets": json.dumps(presets), "presets_meta": json.dumps(presets_meta),
-        "title": f"Change role: {instance.name}" if instance else "Add role", "object": instance,
+        "title": f"Edit role: {instance.name}" if instance else "New role", "object": instance,
         "holders": User.objects.filter(role=instance.code, user_type=User.UserType.STAFF).order_by("last_name") if instance else [],
     })
 
@@ -245,7 +245,7 @@ def contract_edit(request, pk):
         else:
             messages.success(request, f"{c.reference} updated.")
             return redirect("accounts:contract", pk=c.pk)
-    return _contract_form(request, form, f"Change {c.reference} – {u.get_full_name()}")
+    return _contract_form(request, form, f"Edit {c.reference} – {u.get_full_name()}")
 
 
 @staff_required

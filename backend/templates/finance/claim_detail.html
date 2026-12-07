@@ -1,22 +1,21 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ claim.reference }} – stand {{ claim.stand_number }} <span class="badge text-bg-secondary">{{ claim.get_status_display }}</span></h1>
-<div class="row g-3"><div class="col-lg-6">
-<div class="card shadow-sm"><div class="card-body"><dl class="row mb-0">
-<dt class="col-sm-4 fw-normal text-muted">Client</dt><dd class="col-sm-8">{{ claim.user.get_full_name }} ({{ claim.user.username }})</dd>
-<dt class="col-sm-4 fw-normal text-muted">Claim</dt><dd class="col-sm-8">{{ claim.get_claim_type_display }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Stand</dt><dd class="col-sm-8">{{ claim.stand_number }} · {{ claim.area|default:claim.location }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Business</dt><dd class="col-sm-8">{{ claim.business_name|default:"—" }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">ID / phone given</dt><dd class="col-sm-8">{{ claim.id_number }} · {{ claim.phone }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Notes</dt><dd class="col-sm-8">{{ claim.notes|default:"—" }}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Matched stand</dt><dd class="col-sm-8">{% if claim.matched_property %}{{ claim.matched_property }} – owner {{ claim.matched_property.account }} ({{ claim.matched_property.account.phone }}, ID {{ claim.matched_property.account.id_number|default:"—" }}){% else %}Not found in the register{% endif %}</dd>
-<dt class="col-sm-4 fw-normal text-muted">Decision</dt><dd class="col-sm-8">{{ claim.decision_note|default:"—" }} {% if claim.decided_by %}({{ claim.decided_by }}){% endif %}</dd>
-</dl></div></div>
-<div class="card shadow-sm mt-3"><div class="card-header">Stands with this number in the register</div><table class="table table-sm mb-0">{% for p in similar %}<tr><td>{{ p }}</td><td>{{ p.account }}</td><td>{{ p.account.phone }}</td></tr>{% empty %}<tr><td class="text-muted p-3">None</td></tr>{% endfor %}</table></div>
-</div><div class="col-lg-6">
-{% if claim.status == 'PENDING' %}<div class="card shadow-sm border-warning"><div class="card-header">Verify & decide</div><div class="card-body">
-<p class="small text-muted">Check the client's documents (ID, agreement of sale / lease, shop licence) before approving.</p>
-<form method="post">{% csrf_token %}{% include "generic/_form_fields.html" %}<div class="submit-row"><button class="default" name="decision" value="approve">Approve and link</button><button class="deletebutton" name="decision" value="reject">Reject</button></div></form></div></div>{% endif %}
+<h1>{{ claim.reference }} – stand {{ claim.stand_number }} &nbsp;<span class="badge text-bg-{% if claim.status == 'APPROVED' %}success{% elif claim.status == 'PENDING' %}warning{% else %}secondary{% endif %}">{{ claim.get_status_display }}</span></h1>
+<div class="row g-4"><div class="col-xl-7">
+<fieldset class="module aligned"><h2>Details</h2>
+<div class="form-row"><div class="flex-container"><label>Client:</label><div class="readonly">{{ claim.user.get_full_name }} ({{ claim.user.username }})</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Claim:</label><div class="readonly">{{ claim.get_claim_type_display }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Stand:</label><div class="readonly">{{ claim.stand_number }} · {{ claim.area|default:claim.location }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Business:</label><div class="readonly">{{ claim.business_name|default:"—" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>ID / phone given:</label><div class="readonly">{{ claim.id_number }} · {{ claim.phone }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Notes:</label><div class="readonly">{{ claim.notes|default:"—" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Matched stand:</label><div class="readonly">{% if claim.matched_property %}{{ claim.matched_property }} – owner {{ claim.matched_property.account }} ({{ claim.matched_property.account.phone }}, ID {{ claim.matched_property.account.id_number|default:"—" }}){% else %}Not found in the register{% endif %}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Decision:</label><div class="readonly">{{ claim.decision_note|default:"—" }} {% if claim.decided_by %}({{ claim.decided_by }}){% endif %}</div></div></div>
+</fieldset>
+<div class="module"><h2>Stands with this number in the register</h2><table class="w-100">{% for p in similar %}<tr><td>{{ p }}</td><td>{{ p.account }}</td><td>{{ p.account.phone }}</td></tr>{% empty %}<tr><td class="quiet">None</td></tr>{% endfor %}</table></div>
+</div><div class="col-xl-5">
+{% if claim.status == 'PENDING' %}<div class="module"><h2>Decision</h2>
+<form method="post">{% csrf_token %}{% include "generic/_form_fields.html" %}<div class="submit-row"><button class="default" name="decision" value="approve">Approve and link</button><button class="deletebutton" name="decision" value="reject">Reject</button></div></form></div>{% endif %}
 {% include "finance/_history.html" %}
 </div></div>
 {% endblock %}

@@ -25,7 +25,7 @@ class User(AbstractUser):
     role = models.CharField(max_length=30, blank=True, db_index=True)   # a code from roles.ROLES or a CustomRole
     employee_number = models.CharField(max_length=30, unique=True, null=True, blank=True)
     phone = models.CharField(max_length=30, blank=True)
-    national_id = models.CharField(max_length=30, blank=True)
+    national_id = models.CharField("National ID", max_length=30, blank=True)
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     must_change_password = models.BooleanField(default=False)
     annual_leave_days = models.PositiveSmallIntegerField("Annual leave days a year", default=22)

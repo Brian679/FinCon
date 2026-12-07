@@ -50,7 +50,7 @@
     <h2 id="changelist-filter-header">Filter</h2>
     {% if current_filter %}<div id="changelist-filter-extra-actions"><h3><a href="?q={{ q }}{{ extra_qs }}">&#10006; Clear all filters</a></h3></div>{% endif %}
     <details open>
-      <summary>By {{ filter_field|default:"status" }}</summary>
+      <summary>By {{ filter_label|default:"status" }}</summary>
       <ul>
         <li{% if not current_filter %} class="selected"{% endif %}><a href="?q={{ q }}{{ extra_qs }}">All</a></li>
         {% for val, label in filter_choices %}<li{% if val == current_filter %} class="selected"{% endif %}><a href="?{{ filter_field }}={{ val }}&q={{ q }}{{ extra_qs }}">{{ label }}</a></li>{% endfor %}

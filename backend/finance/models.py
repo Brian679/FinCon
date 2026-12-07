@@ -213,7 +213,7 @@ class TradingArea(SyncModel):
         ordering = ["name"]
 
     def __str__(self):
-        return f"{self.name} ({self.get_kind_display()}, Ward {self.ward or '-'})"
+        return f"{self.name} ({self.get_kind_display()}" + (f", Ward {self.ward})" if self.ward else ")")
 
     @property
     def is_section(self):
@@ -348,7 +348,7 @@ class Property(SyncModel):
     gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
     land_use = models.CharField(max_length=4, choices=LandUse.choices, default=LandUse.RESIDENTIAL)
-    size_sqm = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    size_sqm = models.DecimalField("Size (m²)", max_digits=12, decimal_places=2, null=True, blank=True)
     hectares = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
                                    help_text="Farms: size in hectares – the farm levy is charged per hectare")
     valuation = models.DecimalField(**MONEY, default=ZERO)
@@ -997,7 +997,7 @@ class Fine(SyncModel):
     offence = models.ForeignKey(Offence, on_delete=models.PROTECT, related_name="fines")
     account = models.ForeignKey(ClientAccount, on_delete=models.PROTECT, related_name="fines")
     offender_name = models.CharField(max_length=200)
-    national_id = models.CharField(max_length=30, blank=True)
+    national_id = models.CharField("National ID", max_length=30, blank=True)
     phone = models.CharField(max_length=20, blank=True)
     vehicle_reg = models.CharField(max_length=20, blank=True)
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -1071,7 +1071,7 @@ class CertificateRequest(SyncModel):
     account = models.ForeignKey(ClientAccount, on_delete=models.PROTECT, related_name="certificate_requests")
     property = models.ForeignKey(Property, null=True, blank=True, on_delete=models.PROTECT, related_name="certificate_requests")
     applicant_name = models.CharField(max_length=200)
-    national_id = models.CharField(max_length=30, blank=True)
+    national_id = models.CharField("National ID", max_length=30, blank=True)
     phone = models.CharField(max_length=30, blank=True)
     address = models.CharField(max_length=255, blank=True, help_text="Where the applicant lives (village / stand / street)")
     ward = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -1125,7 +1125,7 @@ class StandBeneficiary(SyncModel):
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="beneficiaries")
     full_name = models.CharField(max_length=200)
     relationship = models.CharField(max_length=10, choices=Relationship.choices)
-    national_id = models.CharField(max_length=30, blank=True)
+    national_id = models.CharField("National ID", max_length=30, blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
     phone = models.CharField(max_length=30, blank=True)
     lives_here = models.BooleanField(default=True, help_text="Lives / works at this stand")

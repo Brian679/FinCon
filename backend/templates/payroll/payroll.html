@@ -6,7 +6,7 @@
   <li><a href="{% url 'payroll:arrears' %}">Salaries owed</a></li>
   <li><a href="{% url 'payroll:tax' %}">PAYE tax tables</a></li>
 </ul>
-{% if tax_unconfirmed %}<p class="errornote">&#9888; The PAYE table has not yet been checked against ZIMRA's published table – <a href="{% url 'payroll:tax' %}">check it before paying salaries</a>.</p>{% endif %}
+{% if tax_unconfirmed %}<p class="errornote">&#9888; <a href="{% url 'payroll:tax' %}">PAYE table</a> not yet checked against the ZIMRA tax tables.</p>{% endif %}
 <fieldset class="module aligned"><h2>{{ period_label }}</h2>
 <div class="form-row"><div class="flex-container"><label>Payslips:</label><div class="readonly">{{ sum.count }} ({{ sum.drafts }} draft)</div></div></div>
 <div class="form-row"><div class="flex-container"><label>Gross:</label><div class="readonly">{{ sum.text.gross }}</div></div></div>

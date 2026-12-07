@@ -125,7 +125,7 @@ def layer_form(request, pk=None):
         return redirect("gis:layers")
     features = layer.features.alive().order_by("name") if layer else []
     return render(request, "gis/layer_form.html", {"form": form, "object": layer, "features": features,
-                                                   "title": f"Change layer: {layer}" if layer else "Add layer"})
+                                                   "title": f"Edit layer: {layer}" if layer else "New layer"})
 
 
 @cap_required("gis.manage")

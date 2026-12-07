@@ -5,8 +5,7 @@
 <form method="post">{% csrf_token %}
 <fieldset class="module aligned"><h2>Property code</h2>
 <div class="form-row"><div class="flex-container"><label class="required" for="code">Property code:</label>
-<input id="code" class="vTextField" name="code" value="{{ code }}" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000" style="letter-spacing:3px;font-family:monospace" required maxlength="20" autofocus></div>
-<div class="help">The code is printed on the council's letter for the property.</div></div>
+<input id="code" class="vTextField" name="code" value="{{ code }}" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000" style="letter-spacing:3px;font-family:monospace" required maxlength="20" autofocus></div></div>
 </fieldset>
 <div class="submit-row"><input type="submit" class="default" value="Link property"></div></form>
 {% endblock %}

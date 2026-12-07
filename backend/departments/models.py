@@ -93,7 +93,7 @@ class StandApplication(SyncModel):
     reference = models.CharField(max_length=30, unique=True, editable=False)
     applicant = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="stand_applications")
     applicant_name = models.CharField(max_length=200)
-    national_id = models.CharField(max_length=30)
+    national_id = models.CharField("National ID", max_length=30)
     phone = models.CharField(max_length=30, blank=True)
     stand_type = models.CharField(max_length=4, choices=StandType.choices, default=StandType.RESIDENTIAL)
     preferred_location = models.CharField(max_length=200)
@@ -1036,7 +1036,7 @@ class AvailableStand(SyncModel):
     stand_number = models.CharField(max_length=40)
     area = models.ForeignKey("finance.TradingArea", on_delete=models.PROTECT, related_name="available_stands")
     stand_type = models.CharField(max_length=4, choices=StandApplication.StandType.choices, default=StandApplication.StandType.RESIDENTIAL)
-    size_sqm = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    size_sqm = models.DecimalField("Size (m²)", max_digits=10, decimal_places=2, null=True, blank=True)
     price = models.DecimalField(max_digits=14, decimal_places=2, default=0, help_text="Selling price (USD)")
     monthly_rates = models.DecimalField("Monthly rates once allocated (USD)", max_digits=14, decimal_places=2, default=0,
                                         help_text="Commercial, industrial and institutional stands – billed every six months. "
@@ -1254,7 +1254,7 @@ class VehicleTrip(SyncModel):
         ordering = ["-date", "-created_at"]
 
     def __str__(self):
-        return f"{self.vehicle.reg_number} {self.date} {self.destination}"
+        return f"{self.vehicle.reg_number} – {self.date:%d %b %Y} – {self.destination}"
 
     @property
     def distance(self):
@@ -1291,7 +1291,7 @@ class FuelIssue(SyncModel):
         ordering = ["-date", "-created_at"]
 
     def __str__(self):
-        return f"{self.vehicle.reg_number} {self.date} {self.litres} l"
+        return f"{self.vehicle.reg_number} – {self.date:%d %b %Y} – {self.litres:,.2f} litres"
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -1330,7 +1330,7 @@ class SupplierQuotation(SyncModel):
         ordering = ["amount"]
 
     def __str__(self):
-        return f"{self.supplier_name} {self.amount}"
+        return f"{self.quote_number or 'Quotation'} – {self.supplier_name}, USD {self.amount:,.2f}"
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -1390,7 +1390,7 @@ class Applicant(SyncModel):
 
     vacancy = models.ForeignKey(Vacancy, on_delete=models.CASCADE, related_name="applicants")
     full_name = models.CharField(max_length=150)
-    national_id = models.CharField(max_length=30, blank=True)
+    national_id = models.CharField("National ID", max_length=30, blank=True)
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
     qualifications = models.TextField(blank=True)
@@ -1605,7 +1605,7 @@ class Burial(SyncModel):
                                 help_text="Council account the burial fee is charged to (the family / next of kin)")
     fee = models.DecimalField("Burial fee (USD)", max_digits=10, decimal_places=2, default=0)
     bill = models.ForeignKey("finance.Bill", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
-    gps = models.CharField(max_length=60, blank=True, validators=[validate_gps])
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -1746,7 +1746,7 @@ class DipTank(SyncModel):
     name = models.CharField(max_length=120)
     ward = models.PositiveSmallIntegerField()
     village = models.CharField(max_length=120, blank=True)
-    gps = models.CharField(max_length=60, blank=True, validators=[validate_gps])
+    gps = models.CharField("GPS position", max_length=60, blank=True, validators=[validate_gps], help_text="Latitude, longitude")
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.WORKING, db_index=True)
     cattle_registered = models.PositiveIntegerField(default=0)
     cattle_last_dipped = models.PositiveIntegerField("Cattle at the last dipping", default=0)

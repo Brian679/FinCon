@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load more %}
 {% block content %}
 <h1>Audit trail</h1>
 <ul class="object-tools no-print"><li><a href="?verify=1">Verify the audit chain</a></li></ul>
@@ -16,7 +16,7 @@
 {% for e in page %}<tr>
 <td class="text-nowrap small">{{ e.timestamp|date:"d M Y H:i:s" }}</td><td>{{ e.username|default:"system" }}{% if e.department %}<div class="small quiet">{{ e.department }}</div>{% endif %}</td>
 <td class="text-nowrap">{% if e.action == 'DENIED' or e.action == 'LOGIN_FAILED' or e.action == 'VOID' or e.action == 'DELETE' %}<img src="/static/admin/img/icon-deletelink.svg" alt="">{% elif e.action == 'APPROVE' or e.action == 'PAYMENT' or e.action == 'CREATE' %}<img src="/static/admin/img/icon-addlink.svg" alt="">{% else %}<img src="/static/admin/img/icon-changelink.svg" alt="">{% endif %} {{ e.get_action_display }}</td>
-<td class="small">{{ e.model }}<br>{{ e.object_repr|truncatechars:60 }}</td>
+<td class="small">{{ e.model|model_label }}<br>{{ e.object_repr|truncatechars:60 }}</td>
 <td class="small">{{ e.message|truncatechars:120 }}{% if e.changes %}<details><summary class="quiet">{{ e.changes|length }} field{{ e.changes|length|pluralize }}</summary><pre class="small mb-0">{% for k, v in e.changes.items %}{{ k }}: {{ v.0 }} → {{ v.1 }}
 {% endfor %}</pre></details>{% endif %}</td>
 <td class="small">{{ e.ip_address|default:"" }}<br>{{ e.channel }}</td></tr>
@@ -29,6 +29,6 @@
 <details open><summary>By action</summary><ul><li{% if not request.GET.action %} class="selected"{% endif %}><a href="?model={{ request.GET.model }}&q={{ request.GET.q }}">All</a></li>
 {% for v, l in actions %}<li{% if request.GET.action == v %} class="selected"{% endif %}><a href="?action={{ v }}&model={{ request.GET.model }}&q={{ request.GET.q }}">{{ l }}</a></li>{% endfor %}</ul></details>
 <details><summary>By record type</summary><ul><li{% if not request.GET.model %} class="selected"{% endif %}><a href="?action={{ request.GET.action }}&q={{ request.GET.q }}">All</a></li>
-{% for m in models %}<li{% if request.GET.model == m %} class="selected"{% endif %}><a href="?model={{ m }}&action={{ request.GET.action }}&q={{ request.GET.q }}">{{ m }}</a></li>{% endfor %}</ul></details>
+{% for m in models %}<li{% if request.GET.model == m %} class="selected"{% endif %}><a href="?model={{ m }}&action={{ request.GET.action }}&q={{ request.GET.q }}">{{ m|model_label }}</a></li>{% endfor %}</ul></details>
 </nav></div>
 {% endblock %}

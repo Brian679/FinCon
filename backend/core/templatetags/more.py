@@ -102,3 +102,15 @@ def delete_link(context, obj, next_url=None, label="Delete"):
     """The admin's red Delete link for the submit row, or nothing when the record may not be deleted."""
     url = _delete_url(context.get("request"), obj, next_url)
     return format_html('<a href="{}" class="deletelink">{}</a>', mark_safe(url), label) if url else ""
+
+
+@register.filter
+def model_label(value):
+    """'accounts.User' -> 'User'; any app.Model label -> the model's verbose name."""
+    from django.apps import apps
+
+    try:
+        m = apps.get_model(value)
+        return str(m._meta.verbose_name).capitalize()
+    except (LookupError, ValueError, TypeError):
+        return value

@@ -756,7 +756,7 @@ class PayeTests(CouncilTestCase):
         c.login(username="treasurer", password=PW)
         page = c.get("/staff/finance/payroll/tax/?gross=1230&pension=73.80")
         self.assertContains(page, "259.98")
-        self.assertContains(page, "not yet been checked")
+        self.assertContains(page, "Not yet checked against the")
         c.login(username="accountant", password=PW)
         self.assertEqual(c.get("/staff/finance/payroll/tax/").status_code, 200)
         r = c.post("/staff/finance/payroll/tax/", {"action": "save"})

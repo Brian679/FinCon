@@ -1,6 +1,6 @@
 """Small generic list / form / detail framework shared by all departments so
 each register is a few lines of configuration."""
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 
 from django import forms
@@ -61,6 +61,8 @@ def fmt(value):
         return timezone.localtime(value).strftime("%d %b %Y %H:%M")
     if isinstance(value, date):
         return value.strftime("%d %b %Y")
+    if isinstance(value, time):
+        return value.strftime("%H:%M")
     return str(value)
 
 
@@ -177,6 +179,12 @@ class GenericListView(CapRequiredMixin, ListView):
             qs = qs.filter(**{self.filter_field: fval})
         return qs
 
+    def _filter_label(self):
+        try:
+            return str(self.model._meta.get_field(self.filter_field).verbose_name).lower()
+        except Exception:
+            return (self.filter_field or "status").replace("_", " ")
+
     def filter_choices(self):
         if not self.filter_field:
             return []
@@ -271,6 +279,7 @@ class GenericListView(CapRequiredMixin, ListView):
             headers=[c[0] for c in self.columns],
             rows=rows,
             filter_field=self.filter_field,
+            filter_label=self._filter_label(),
             filter_choices=self.filter_choices(),
             current_filter=self.request.GET.get(self.filter_field or "", ""),
             q=self.request.GET.get("q", ""),

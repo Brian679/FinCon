@@ -92,7 +92,7 @@ class HuntingQuota(SyncModel):
 
     def __str__(self):
         where = self.concession or (f"ward {self.ward}" if self.ward else "district")
-        return f"{self.year} {self.get_species_display()} – {where}: {self.quota}"
+        return f"{self.year} {self.get_species_display()} quota – {where} ({self.quota})"
 
     @property
     def used(self):

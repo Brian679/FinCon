@@ -3,8 +3,7 @@
 <h1>PAYE tax tables</h1>
 <ul class="object-tools">{% for t in tables %}<li><a href="?table={{ t.pk }}">{{ t.currency }} from {{ t.effective_from|date:"d M Y" }}</a></li>{% endfor %}
 {% if can_edit %}<li><a class="addlink" href="?new=1">New table</a></li>{% endif %}</ul>
-{% if table and not table.confirmed %}<p class="errornote">&#9888; This table has not yet been checked against the table ZIMRA publishes. The Treasurer should compare every band with
-<a href="https://www.zimra.co.zw/domestic-taxes/tax-tables" target="_blank" rel="noopener">zimra.co.zw</a>, correct it if needed and tick "Checked against ZIMRA's published table".</p>{% endif %}
+{% if table and not table.confirmed %}<p class="errornote">&#9888; Not yet checked against the <a href="https://www.zimra.co.zw/domestic-taxes/tax-tables" target="_blank" rel="noopener">ZIMRA tax tables</a>.</p>{% endif %}
 <p class="help">PAYE = tax on (gross − pension up to the allowed maximum − NSSA) using the bands below, less tax credits, plus the AIDS levy on that tax.
 NSSA = rate × pay up to the insurable earnings ceiling. Payroll uses the table in force on the first day of the month.</p>
 <div class="row g-4"><div class="col-xl-7">

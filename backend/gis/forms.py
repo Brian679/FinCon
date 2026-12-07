@@ -1,16 +1,18 @@
 from django import forms
 
+from core.crud import BootstrapFormMixin
+
 from .models import GisLayer
 
 
-class LayerForm(forms.ModelForm):
+class LayerForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = GisLayer
         fields = ["name", "kind", "colour", "department", "visible", "description"]
-        widgets = {"colour": forms.TextInput(attrs={"type": "color"}), "description": forms.Textarea(attrs={"rows": 3})}
+        widgets = {"colour": forms.TextInput(attrs={"type": "color", "class": "form-control form-control-color"}), "description": forms.Textarea(attrs={"rows": 3})}
 
 
-class ImportForm(forms.Form):
+class ImportForm(BootstrapFormMixin, forms.Form):
     file = forms.FileField(label="File", widget=forms.ClearableFileInput(attrs={"accept": ".geojson,.json,.kml,.kmz,.zip"}))
     layer = forms.ModelChoiceField(queryset=GisLayer.objects.none(), required=False, empty_label="New layer")
     new_name = forms.CharField(label="New layer name", max_length=120, required=False)

@@ -668,3 +668,13 @@ body.login .errornote { margin-bottom: 10px; }
   padding: 0; font-weight: 400; color: var(--body-fg); cursor: pointer; }
 .form-row div[id^="id_"] > div > label > input[type=checkbox],
 .form-row div[id^="id_"] > div > label > input[type=radio] { margin: 0; width: auto; }
+
+/* tab bars: no list bullets */
+ul.nav-tabs, ul.nav-tabs li { list-style: none; padding-left: 0; }
+ul.nav-tabs { padding-left: 0; margin-left: 0; }
+/* live search above a results table: same grey bar as the admin changelist toolbar */
+.table-toolbar { background: var(--darkened-bg); padding: 8px 10px; margin-bottom: 0; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--hairline-color); }
+.table-toolbar img { width: 14px; height: 14px; }
+.table-toolbar input.table-search { width: 22em; max-width: 100%; height: 26px; padding: 2px 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.8125rem; }
+/* content after the floated object-tools always starts on a new line, full width */
+.colM > .row, .colM > .module, .colM > fieldset, .colM > form, .colM > .results, #content-main > .row { clear: both; }

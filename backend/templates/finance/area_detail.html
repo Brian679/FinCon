@@ -43,7 +43,7 @@
 <td data-x="hide-sm">{% if r.licence == 'VALID' %}Valid{% elif r.licence == 'UNPAID' %}<span class="text-warning-emphasis">Fee unpaid</span>{% elif r.licence == 'PROCESSING' %}Processing{% elif r.licence == 'N/A' %}<span class="quiet">n/a</span>{% else %}<span class="text-danger">{% if r.licence == 'EXPIRED' %}Expired{% else %}No licence{% endif %}</span>{% endif %}</td>
 <td data-x="hide-sm">{% if r.registered %}<img src="/static/admin/img/icon-yes.svg" alt="Yes">{% else %}<img src="/static/admin/img/icon-no.svg" alt="No">{% endif %}</td>
 <td>{% if r.ok %}<span class="badge text-bg-success">PAID UP</span>{% elif r.total > 0 %}<span class="badge text-bg-danger">OWING USD {{ r.total|floatformat:2 }}</span>{% else %}<span class="badge text-bg-warning">NO VALID LICENCE</span>{% endif %}</td>
-</tr>{% empty %}<tr><td colspan="8" class="quiet">No stands registered here yet. Use <a href="{% url 'finance:register_import' %}">Import stands &amp; shops</a> or add stands on client accounts.</td></tr>{% endfor %}
+</tr>{% empty %}<tr><td colspan="8" class="quiet">No stands registered.{% if 'accounts.manage' in user.capabilities %} <a href="{% url 'finance:register_import' %}">Import stands &amp; shops</a>{% endif %}</td></tr>{% endfor %}
 </table></div>
 </form>
 <p class="paginator">{{ rows|length }} stand{{ rows|length|pluralize }}</p>
