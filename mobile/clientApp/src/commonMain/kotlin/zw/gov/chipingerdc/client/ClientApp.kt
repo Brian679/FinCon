@@ -76,6 +76,13 @@ sealed interface CScreen {
     data class StandPerson(val propertyId: String, val id: String?) : CScreen
 }
 
+/** After a form is sent: back to the list it belongs to, with the admin-style confirmation on top. */
+fun CCtx.doneTo(list: CScreen, title: String, note: String) {
+    nav.pop()
+    if (nav.current != list) nav.push(list)
+    zw.gov.chipingerdc.shared.ui.Flash.show(note, title)
+}
+
 class CCtx(val sdk: CouncilSdk, val nav: Navigator<CScreen>, val me: Me, val sync: SyncState, val pending: Long, val fromMenu: Boolean = false,
            val afterGo: () -> Unit = {}) {
     fun go(s: CScreen) {

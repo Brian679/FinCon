@@ -342,7 +342,7 @@ fun ReportProblemScreen(ctx: CCtx) {
                     put("id", id); put("category", category); put("location", location); ward.toIntOrNull()?.let { put("ward", it) }
                     put("description", description); put("captured_at", now)
                 }
-                ctx.back()
+                ctx.doneTo(CScreen.Problems, "Reported problems", "Your report was sent.")
             })
         }
     }

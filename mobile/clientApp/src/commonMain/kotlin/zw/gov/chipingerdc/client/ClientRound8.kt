@@ -285,7 +285,7 @@ fun NewFeedbackScreen(ctx: CCtx) {
                 ctx.sdk.enqueue("complaint.create", "Feedback", Entities.COMPLAINTS, id, opt) {
                     put("id", id); put("details", text); put("captured_at", now)
                 }
-                ctx.back()
+                ctx.doneTo(CScreen.Feedback, "Feedback", "Your feedback was sent.")
             })
         }
     }
@@ -541,7 +541,7 @@ fun NewPlanScreen(ctx: CCtx) {
                     runCatching { ctx.sdk.sync.sync() }
                     chosen.forEach { f -> runCatching { uploadPlanFile(ctx.sdk, id, f) } }
                 }
-                ctx.back()
+                ctx.doneTo(CScreen.Plans, "Building plans", "Your building plan was submitted.")
             })
         }
     }
