@@ -617,3 +617,11 @@ body.login .errornote { margin-bottom: 10px; }
 #content td:has(> input[type=checkbox]) { vertical-align: middle; }
 /* menu filter text lines up with the menu items under it */
 #nav-filter { padding: 6px 16px; margin: 0 0 8px; }
+
+/* Landing page: explanatory text is justified like a printed council document (both edges straight) */
+.lp .lp-text p, .lp .lp-faq details p, .lp .lp-notice p {
+    text-align: justify; text-justify: inter-word; hyphens: auto; -webkit-hyphens: auto; }
+.lp .lp-vision { text-align: left; }
+.lp .lp-faq details p { margin: 0; padding: 4px 10px 10px; line-height: 1.6; }
+.lp .lp-notice p { line-height: 1.6; }
+.lp .lp-facts td { line-height: 1.5; }
