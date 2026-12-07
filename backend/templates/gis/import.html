@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block breadcrumbs %} &rsaquo; <a href="{% url 'gis:map' %}">GIS</a> &rsaquo; Import{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div id="content-main">
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    <h2>File</h2>
+    {% for f in form %}
+    <div class="form-row{% if f.errors %} errors{% endif %}">
+      {{ f.errors }}
+      <div class="flex-container{% if f.name == 'replace' %} checkbox-row{% endif %}">
+        {% if f.name == 'replace' %}{{ f }}<label class="vCheckboxLabel" for="{{ f.id_for_label }}">{{ f.label }}</label>
+        {% else %}<label{% if f.field.required %} class="required"{% endif %} for="{{ f.id_for_label }}">{{ f.label }}:</label>{{ f }}{% endif %}
+      </div>
+      {% if f.name == 'file' %}<div class="help">GeoJSON, KML, KMZ or zipped Shapefile (WGS 84)</div>{% endif %}
+    </div>{% endfor %}
+  </fieldset>
+  <div class="submit-row">
+    <input type="submit" value="Import" class="default">
+    <a href="{% url 'gis:layers' %}" class="button cancel-link">Cancel</a>
+  </div>
+</form>
+</div>
+{% endblock %}

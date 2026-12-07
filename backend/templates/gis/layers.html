@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block breadcrumbs %} &rsaquo; <a href="{% url 'gis:map' %}">GIS</a> &rsaquo; Layers{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<ul class="object-tools">
+  <li><a href="{% url 'gis:map' %}">Map</a></li>
+  {% if can_manage %}<li><a href="{% url 'gis:import' %}">Import</a></li><li><a href="{% url 'gis:layer_new' %}" class="addlink">Add</a></li>{% endif %}
+</ul>
+<div class="module">
+  {% if layers %}
+  <table class="w-100" id="result_list">
+    <thead><tr><th>Layer</th><th>Type</th><th>Department</th><th>Features</th><th>Area (ha)</th><th>Length (km)</th><th>Export</th></tr></thead>
+    <tbody>{% for l in layers %}
+      <tr{% if can_manage %} data-href="{% url 'gis:layer_edit' l.pk %}"{% endif %}>
+        <th><span class="map-dot" style="background:{{ l.colour }}"></span>{% if can_manage %}<a href="{% url 'gis:layer_edit' l.pk %}">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</th>
+        <td>{{ l.get_kind_display }}</td><td>{{ l.get_department_display|default:"–" }}</td><td>{{ l.n }}</td>
+        <td>{% if l.ha %}{{ l.ha|floatformat:2 }}{% else %}–{% endif %}</td><td>{% if l.km %}{{ l.km|floatformat:2 }}{% else %}–{% endif %}</td>
+        <td class="text-nowrap"><a href="{% url 'gis:export' l.pk 'geojson' %}">GeoJSON</a> · <a href="{% url 'gis:export' l.pk 'kml' %}">KML</a> · <a href="{% url 'gis:export' l.pk 'csv' %}">CSV</a></td>
+      </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="module-note">None yet.</p>{% endif %}
+</div>
+{% endblock %}

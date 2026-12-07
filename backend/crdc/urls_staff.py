@@ -15,6 +15,7 @@ urlpatterns = [
     path("staff/", include("workflow.urls")),
     path("staff/", include("payroll.urls")),
     path("staff/", include("departments.urls")),
+    path("staff/gis/", include("gis.urls")),
     path("api/v1/", include("api.urls")),
     path("verify/", __import__("core.verify", fromlist=["verify"]).verify, name="verify"),
     path("verify/permit/", __import__("core.verify", fromlist=["x"]).permit_verify, name="permit_verify"),

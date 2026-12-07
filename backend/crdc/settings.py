@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "social",
     "portal",
     "api",
+    "gis",
 ]
 
 MIDDLEWARE = [

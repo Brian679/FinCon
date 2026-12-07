@@ -631,3 +631,31 @@ body.login .errornote { margin-bottom: 10px; }
 .role-caps td { line-height: 2; }
 .role-cap { display: inline-flex; align-items: center; gap: 5px; margin-right: 18px; white-space: nowrap; font-size: 0.8125rem; color: var(--body-fg); }
 .role-cap input { margin: 0; }
+
+/* GIS */
+.gis-page { display: grid; grid-template-columns: minmax(260px, 1fr) 3fr; gap: 16px; align-items: start; }
+.gis-side .table-search { width: 100%; margin: 0 0 10px; }
+.gis-side .module h3 { margin: 10px 0 4px; font-size: .8125rem; }
+.gis-side .module ul { margin: 0 0 6px 18px; padding: 0; }
+.gis-layers { padding: 6px 10px; }
+.gis-layers label { display: block; padding: 3px 0; cursor: pointer; }
+.gis-layers input { margin-right: 6px; vertical-align: middle; }
+#gis-panel-body { padding: 8px 10px; }
+.gis-props th { width: 40%; font-weight: 600; }
+.gis-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.gis-form .form-row { padding: 6px 0; border-bottom: 1px solid var(--hairline-color, #e8e8e8); }
+.gis-form label { display: block; font-weight: 600; margin-bottom: 3px; }
+.gis-form input[type=text], .gis-form input[type=number], .gis-form select, .gis-form textarea { width: 100%; box-sizing: border-box; }
+.gis-form .submit-row { margin-top: 10px; }
+.gis-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--hairline-color, #e8e8e8); }
+.gis-toolbar label { font-weight: 600; }
+.gis-toolbar select { max-width: 220px; }
+.gis-coords { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--body-quiet-color, #666); font-size: .75rem; }
+.gis-canvas { height: 72vh; min-height: 380px; width: 100%; }
+.gis-pin span { display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,.6); box-sizing: border-box; }
+.leaflet-container a.button { color: #fff; }
+@media (max-width: 900px) {
+  .gis-page { grid-template-columns: 1fr; }
+  .gis-side { order: 2; }
+  .gis-canvas { height: 60vh; min-height: 300px; }
+}

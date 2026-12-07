@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block breadcrumbs %} &rsaquo; <a href="{% url 'gis:map' %}">GIS</a> &rsaquo; <a href="{% url 'gis:layers' %}">Layers</a> &rsaquo; {{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if object %}<ul class="object-tools">
+  <li><a href="{% url 'gis:import' %}?layer={{ object.pk }}">Import</a></li>
+  <li><a href="{% url 'gis:export' object.pk 'geojson' %}">GeoJSON</a></li>
+  <li><a href="{% url 'gis:export' object.pk 'kml' %}">KML</a></li>
+  <li><a href="{% url 'gis:export' object.pk 'csv' %}">CSV</a></li>
+</ul>{% endif %}
+<div id="content-main">
+<form method="post" novalidate>
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    <h2>Layer</h2>
+    {% for f in form %}
+    <div class="form-row{% if f.errors %} errors{% endif %}">
+      {{ f.errors }}
+      <div class="flex-container{% if f.name == 'visible' %} checkbox-row{% endif %}">
+        {% if f.name == 'visible' %}{{ f }}<label class="vCheckboxLabel" for="{{ f.id_for_label }}">{{ f.label }}</label>
+        {% else %}<label{% if f.field.required %} class="required"{% endif %} for="{{ f.id_for_label }}">{{ f.label }}:</label>{{ f }}{% endif %}
+      </div>
+    </div>{% endfor %}
+  </fieldset>
+  {% if features %}
+  <div class="module">
+    <h2>Features ({{ features|length }})</h2>
+    <table class="w-100">
+      <thead><tr><th>Name</th><th>Ward</th><th>Type</th><th>Area (ha)</th><th>Length (km)</th></tr></thead>
+      <tbody>{% for f in features %}<tr><td>{{ f.name|default:"–" }}</td><td>{{ f.ward|default:"–" }}</td><td>{{ f.geometry.type }}</td>
+        <td>{{ f.area_ha|default_if_none:"–" }}</td><td>{{ f.length_km|default_if_none:"–" }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+  <div class="submit-row">
+    <input type="submit" value="Save" class="default">
+    <a href="{% url 'gis:layers' %}" class="button cancel-link">Cancel</a>
+    {% if object %}<a href="{% url 'gis:layer_delete' object.pk %}" class="deletelink">Delete</a>{% endif %}
+  </div>
+</form>
+</div>
+{% endblock %}

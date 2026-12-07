@@ -9,7 +9,7 @@ AREAS = {
     "dashboard": "Dashboard", "data": "Data & information management", "dept": "Department overview", "devlevy": "Development levy (communal)",
     "diary": "CEO's diary", "diptanks": "Dip tanks", "discipline": "Disciplinary cases", "engagements": "Stakeholder engagement",
     "facilities": "Public facilities", "farms": "Agricultural farms", "finance": "Finance", "fines": "Fines & penalties", "fleet": "Fleet & vehicles",
-    "funds": "Requests for funds", "growth": "Growth points", "health": "Public health inspections", "hr": "Human resources",
+    "funds": "Requests for funds", "gis": "GIS maps & layers", "growth": "Growth points", "health": "Public health inspections", "hr": "Human resources",
     "hunts": "CAMPFIRE hunts & quotas", "ict": "ICT service desk", "incidents": "Incidents & disasters", "land": "Council land bank",
     "leases": "Leases", "leave": "Leave", "licence": "Licences", "lighting": "Public lighting", "livestock": "Livestock movement permits",
     "meetings": "Council meetings", "memos": "Memos", "messages": "SMS & message log", "notices": "Public notices",

@@ -364,6 +364,7 @@ class Command(BaseCommand):
         self._demo_plan_and_welfare()
         self._demo_development_levy()
         self._demo_gps()
+        self._demo_gis()
 
     # Approximate positions of the demo places (illustrative – replace with readings taken on site).
     DEMO_PLACES = {
@@ -376,6 +377,49 @@ class Command(BaseCommand):
         "Rimbi Business Centre": (-20.5500, 32.5500), "Rimbi A1 Farms": (-20.5600, 32.5600),
         "Tanganda Business Centre": (-20.0800, 32.5500), "Tanganda Farms": (-20.0900, 32.5600),
     }
+
+    def _demo_gis(self):
+        """Demo GIS layers: zoning in Chipinge town, growth point boundaries, water mains and council offices (illustrative)."""
+        from core.models import Department
+        from gis.models import GisFeature, GisLayer
+
+        def box(lat, lng, dlat, dlng):
+            return {"type": "Polygon", "coordinates": [[[lng - dlng, lat - dlat], [lng + dlng, lat - dlat], [lng + dlng, lat + dlat],
+                                                         [lng - dlng, lat + dlat], [lng - dlng, lat - dlat]]]}
+
+        lat0, lng0 = self.DEMO_PLACES["Chipinge Township"]
+        layers = [
+            ("Zoning – Chipinge Township", "polygon", "#8e44ad", Department.TECHNICAL_SERVICES, [
+                ("Central business district", box(lat0, lng0, 0.0030, 0.0040), {"zone": "Commercial"}),
+                ("Low-density residential (north)", box(lat0 + 0.0085, lng0, 0.0045, 0.0080), {"zone": "Residential – low density"}),
+                ("High-density residential (Gaza)", box(lat0 - 0.0085, lng0 - 0.0030, 0.0045, 0.0060), {"zone": "Residential – high density"}),
+                ("Light industrial", box(lat0 - 0.0010, lng0 + 0.0110, 0.0035, 0.0045), {"zone": "Industrial"}),
+                ("Recreation & open space", box(lat0 + 0.0005, lng0 - 0.0090, 0.0025, 0.0035), {"zone": "Public open space"}),
+            ]),
+            ("Growth point & business centre boundaries", "polygon", "#c0392b", Department.GROWTH_POINTS, [
+                (name, box(la, ln, 0.012 if "Growth Point" in name else 0.006, 0.014 if "Growth Point" in name else 0.007), {"status": "Planning area"})
+                for name, (la, ln) in self.DEMO_PLACES.items() if "Growth Point" in name or "Business Centre" in name
+            ]),
+            ("Water mains – Chipinge", "line", "#0984e3", Department.TECHNICAL_SERVICES, [
+                ("Main from reservoir", {"type": "LineString", "coordinates": [[lng0 - 0.020, lat0 + 0.015], [lng0 - 0.010, lat0 + 0.008], [lng0, lat0 + 0.002], [lng0 + 0.004, lat0]]},
+                 {"diameter_mm": "250", "material": "Asbestos cement"}),
+                ("Gaza feeder", {"type": "LineString", "coordinates": [[lng0, lat0 + 0.002], [lng0 - 0.002, lat0 - 0.006], [lng0 - 0.004, lat0 - 0.012]]},
+                 {"diameter_mm": "150", "material": "uPVC"}),
+                ("Industrial feeder", {"type": "LineString", "coordinates": [[lng0 + 0.004, lat0], [lng0 + 0.010, lat0 - 0.001], [lng0 + 0.014, lat0 - 0.002]]},
+                 {"diameter_mm": "100", "material": "uPVC"}),
+            ]),
+            ("Council offices", "point", "#27ae60", Department.ADMINISTRATION, [
+                (f"{name.replace(' Growth Point', '').replace(' Business Centre', '').replace(' Township', '')} office",
+                 {"type": "Point", "coordinates": [ln + 0.0008, la + 0.0006]}, {})
+                for name, (la, ln) in self.DEMO_PLACES.items() if name in ("Chipinge Township", "Checheche Growth Point", "Birchenough Bridge Growth Point")
+            ]),
+        ]
+        for name, kind, colour, dept, feats in layers:
+            layer, _ = GisLayer.objects.get_or_create(name=name, defaults={"kind": kind, "colour": colour, "department": dept})
+            if layer.features.exists():
+                continue
+            for fname, geom, props in feats:
+                GisFeature.objects.create(layer=layer, name=fname, geometry=geom, properties=props, ward=1 if "Chipinge" in name else None)
 
     def _demo_gps(self):
         """Demo GPS positions for business centres, stands and field registers, around the demo places."""

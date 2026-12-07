@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.draw.css' %}">
+{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<ul class="object-tools">
+  <li><a href="{% url 'gis:layers' %}">Layers</a></li>
+  {% if can_manage %}<li><a href="{% url 'gis:import' %}">Import</a></li>{% endif %}
+</ul>
+<div class="gis-page">
+  <div class="gis-side">
+    <input type="search" id="gis-search" class="table-search" placeholder="Search the map" aria-label="Search the map">
+    <div class="module">
+      <h2>Layers</h2>
+      <div class="gis-layers" id="gis-layers"></div>
+    </div>
+    {% if registers %}
+    <div class="module">
+      <h2>Registers</h2>
+      <div class="gis-layers" id="gis-registers"></div>
+    </div>
+    {% endif %}
+    <div class="module" id="gis-panel" hidden>
+      <h2 id="gis-panel-title"></h2>
+      <div id="gis-panel-body"></div>
+    </div>
+  </div>
+  <div class="gis-main module">
+    <div class="gis-toolbar">
+      {% if can_manage %}
+      <button type="button" class="button" data-draw="marker">Point</button>
+      <button type="button" class="button" data-draw="polyline">Line</button>
+      <button type="button" class="button" data-draw="polygon">Area</button>
+      <button type="button" class="button" data-draw="rectangle">Rectangle</button>
+      {% endif %}
+      <button type="button" class="button" data-measure="polyline">Distance</button>
+      <button type="button" class="button" data-measure="polygon">Area size</button>
+      <button type="button" class="button" id="gis-locate">My location</button>
+      <span id="gis-coords" class="gis-coords"></span>
+    </div>
+    <div id="gis-canvas" class="gis-canvas"></div>
+  </div>
+</div>
+{% csrf_token %}
+{{ layers|json_script:"gis-data" }}
+{{ registers|json_script:"gis-registers-data" }}
+<script>window.GIS = {canManage: {{ can_manage|yesno:"true,false" }}, newUrl: "{% url 'gis:feature_new' %}", base: "{% url 'gis:map' %}"};</script>
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'vendor/leaflet/leaflet.draw.js' %}"></script>
+<script src="{% static 'js/gis.js' %}?v={{ ASSET_VERSION }}"></script>
+{% endblock %}

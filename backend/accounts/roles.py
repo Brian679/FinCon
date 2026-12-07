@@ -467,3 +467,16 @@ for _role, _caps in {"TREASURER": {"devlevy.manage", "devlevy.view"}, "ACCOUNTAN
                      "AUDITOR": {"devlevy.view"}}.items():
     if _role in ROLE_CAPS:
         ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps
+
+
+# GIS: the council's map layers (ward boundaries, zoning, parcels, roads, pipelines). Land, engineering, growth points,
+# development control and data management draw and import them; the CEO, heads of department and audit read them.
+for _role, _caps in {
+    "LAND_OFFICER": {"gis.view", "gis.manage"}, "ENGINEER": {"gis.view", "gis.manage"}, "GROWTH_POINT_MANAGER": {"gis.view", "gis.manage"},
+    "BUILDING_INSPECTOR": {"gis.view", "gis.manage"}, "DATA_OFFICER": {"gis.view", "gis.manage"}, "SYSADMIN": {"gis.view", "gis.manage"},
+    "TECHNICAL_OFFICER": {"gis.view"}, "NATURAL_RESOURCES_OFFICER": {"gis.view"}, "CEO": {"gis.view"}, "ADMIN_OFFICER": {"gis.view"},
+    "TREASURER": {"gis.view"}, "SOCIAL_HEAD": {"gis.view"}, "CHIEF_AUDITOR": {"gis.view"}, "AUDITOR": {"gis.view"},
+    "HEALTH_OFFICER": {"gis.view"}, "SAFETY_OFFICER": {"gis.view"},
+}.items():
+    if _role in ROLE_CAPS:
+        ROLE_CAPS[_role] = set(ROLE_CAPS[_role]) | _caps

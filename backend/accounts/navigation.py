@@ -7,6 +7,7 @@ from core.models import Department
 # Django-admin style "Add" links next to sidebar entries (list url name -> add url name)
 ADD_LINKS = {
     "accounts:roles": ("accounts:role_new", "users.manage"),
+    "gis:layers": ("gis:layer_new", "gis.manage"),
     "accounts:contracts": ("accounts:contract_new", "contracts.issue"),
     "registers:diary_list": ("registers:diary_new", "diary.manage"),
     "registers:councillors_list": ("registers:councillors_new", "councillors.manage"), "registers:burials_list": ("registers:burials_new", "burials.manage"),
@@ -118,6 +119,7 @@ def build_nav(user):
 
     full = user.role != "CONTRACTOR"      # contracted personnel see only the features they were given
     overview = [_item("Dashboard", "core:dashboard"), _item("Map", "core:map") if available_layers(user) else None,
+                _item("GIS", "gis:map") if c("gis.view", "gis.manage") else None,
                 _item("Executive Overview", "core:executive") if user.is_ceo or c("reports.executive") else None,
                 _item("Department Overview", "departments:overview") if c("dept.overview", "dept.overview_all") else None]
     office = [_item("Pending CEO Action", "core:ceo_awaiting") if c("ceo.followup") else None,
