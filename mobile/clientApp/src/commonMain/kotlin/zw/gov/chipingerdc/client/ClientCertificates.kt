@@ -53,7 +53,7 @@ fun CertificatesScreen(ctx: CCtx) {
     val list by ctx.sdk.observe(Entities.CERTIFICATES, Certificate.serializer()).collectAsState(initial = emptyList())
     val bills by ctx.sdk.observe(Entities.BILLS, Bill.serializer()).collectAsState(initial = emptyList())
     AppScreen("Letters & certificates", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Request proof of residence", onClick = { ctx.go(CScreen.RequestCertificate) }) }
+        zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Request a letter", onClick = { ctx.go(CScreen.RequestCertificate) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No letters or certificates.") }
@@ -117,7 +117,7 @@ fun RequestCertificateScreen(ctx: CCtx) {
         "CESSION" -> typed.isNotBlank() && otherName.isNotBlank() && otherId.isNotBlank()
         else -> typed.isNotBlank()
     }
-    AppScreen(if (kind == "RESIDENCE") "Request proof of residence" else "Request a letter or certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+    AppScreen("Request a letter or certificate", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             ChoicePicker("Document", Choices.certificateKinds, kind) { kind = it }
             Field("Stand number", standNo, { standNo = it.uppercase(); forWho = "ME" })

@@ -76,7 +76,7 @@ def build_nav(user):
     _current_user = user
     if user.is_client:
         return [
-            {"title": "My council", "items": [
+            {"title": "Home", "items": [
                 _item("Home", "portal:dashboard"),
             ]},
             {"title": "Payments", "items": [

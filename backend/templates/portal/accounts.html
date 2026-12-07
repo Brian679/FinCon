@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
 <h1>Statements</h1>
-<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100" data-search="Search">
 <thead><tr><th>Account</th><th>Name</th><th class="text-end">Balance (USD)</th></tr></thead>
 {% for a in accounts %}{% url 'portal:account' a.pk as aurl %}<tr data-href="{{ aurl }}"><th class="field-first"><a href="{{ aurl }}">{{ a.account_number }}</a></th><td>{{ a.name }}</td><td class="text-end">{{ a.balance|floatformat:2|intcomma }}</td></tr>
 {% empty %}<tr><td colspan="3" class="quiet">No accounts.</td></tr>{% endfor %}</table></div>

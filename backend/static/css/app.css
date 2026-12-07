@@ -592,3 +592,14 @@ body.login .submit-row input, body.login .submit-row input[type=submit] { width:
 body.login .submit-row input:hover { background: var(--default-button-hover-bg) !important; }
 body.login p.login-foot { text-align: center; margin: 14px 0 0; font-size: 0.8125rem; }
 body.login .errornote { margin-bottom: 10px; }
+
+/* Residents' home – same layout as the app's home screen */
+.home-due { position: relative; }
+.home-amount { font-size: 1.6rem; font-weight: 700; color: #1b5e20; margin: 12px 10px 4px; }
+.home-amount.text-danger { color: #ba2121; }
+.home-due .home-tools { position: absolute; right: 10px; bottom: 10px; margin: 0; }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.home-tile { display: block; margin: 0 !important; text-decoration: none !important; color: inherit; }
+.home-tile:hover { background: #f8f8f8; }
+.home-tile strong { display: block; font-size: 1.4rem; color: #1b5e20; padding: 10px 10px 0; }
+.home-tile span { display: block; font-size: .75rem; color: #666; padding: 0 10px 10px; }

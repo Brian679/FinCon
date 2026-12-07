@@ -8,6 +8,7 @@
   {% block form_intro %}{% endblock %}
   {% include "generic/_form_fields.html" %}
   {% block form_extra %}{% endblock %}
+  {% if stand_fee is not None %}<div class="form-row"><label>Application fee:</label> USD {{ stand_fee|floatformat:2 }}</div>{% endif %}
   <div class="submit-row">
     <input type="submit" value="{{ submit_label|default:"Save" }}" class="default">
     {% if object.pk %}{% delete_link object delete_next %}{% endif %}

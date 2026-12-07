@@ -23,13 +23,14 @@ class PayForm(BootstrapFormMixin, forms.Form):
 class ClientComplaintForm(BaseModelForm):
     class Meta:
         model = Complaint
-        fields = ["kind", "department", "subject", "details", "ward"]
+        fields = ["details"]
+        labels = {"details": "Feedback"}
 
 
 class ClientRequestForm(BaseModelForm):
     class Meta:
         model = ServiceRequest
-        fields = ["category", "description", "location", "ward"]
+        fields = ["category", "location", "ward", "description"]
 
 
 class ClientStandForm(BaseModelForm):
@@ -37,17 +38,15 @@ class ClientStandForm(BaseModelForm):
 
     class Meta:
         model = StandApplication
-        fields = ["stand_type", "area", "preferred_location", "ward", "national_id", "phone"]
-        labels = {"preferred_location": "Other location"}
+        fields = ["stand_type", "area"]
 
-    field_order = ["stand_type", "area", "preferred_location", "ward", "national_id", "phone"]
+    field_order = ["stand_type", "area"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         from departments.services import stand_areas
         from finance.models import TradingArea
 
-        self.fields["preferred_location"].required = False
         self.fields["area"].queryset = TradingArea.objects.alive().filter(is_active=True).order_by("name")
         free = {a.pk: n for a, n in stand_areas()}
         self.fields["area"].label_from_instance = lambda a: f"{a.name} – {free[a.pk]} stand{'s' if free[a.pk] != 1 else ''} available" if a.pk in free \

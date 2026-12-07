@@ -2,7 +2,7 @@
 {% block content %}
 <h1>{{ title }}</h1>
 <ul class="object-tools"><li><a href="{% url 'portal:permit_apply' %}" class="addlink">Apply for a permit</a></li></ul>
-<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100" data-search="Search">
 <thead><tr><th>Permit</th><th>Site</th><th>Quantity</th><th>Collection</th><th>Fee (USD)</th><th>Status</th></tr></thead>
 {% for p in items %}<tr data-more{% if p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %} data-href="{% url 'portal:permit_print' p.pk %}" data-target="_blank"{% endif %}>
 <th class="field-first">{% if p.status in 'ACTIVE COLLECTED EXPIRED SUSPENDED' %}<a href="{% url 'portal:permit_print' p.pk %}" target="_blank">{{ p.reference }}</a>{% else %}{{ p.reference }}{% endif %}<div class="small quiet">{{ p.get_permit_type_display }}</div>

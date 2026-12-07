@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% load more deletion %}
 {% block content %}
 <h1>{{ title }}</h1>
-<ul class="object-tools no-print"><li><a href="{% url new_url %}" class="addlink">{% if kind == 'complaint' %}Give feedback{% elif kind == 'request' %}Report a problem{% elif kind == 'plan' %}Submit a building plan{% else %}Add{% endif %}</a></li></ul>
-<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<ul class="object-tools no-print"><li><a href="{% url new_url %}" class="addlink">{% if kind == 'complaint' %}Send feedback{% elif kind == 'request' %}Report a problem{% elif kind == 'plan' %}Submit a building plan{% else %}Add{% endif %}</a></li></ul>
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100" data-search="Search">
 <thead><tr><th>Reference</th><th>Details</th><th>Submitted</th><th>Status</th></tr></thead>
 {% for i in items %}<tr data-more><th class="field-first">{{ i.reference }}{% row_menu i %}{% if kind == 'plan' %}<a href="{% url 'portal:plan_files' i.pk %}">Add files</a>{% endif %}{% endrow_menu %}{% if kind == 'plan' %}{% for f in i.files.alive %}{% delete_button f "" "Remove "|add:f.name %}{% endfor %}{% endif %}</th>
 <td>{% if kind == 'complaint' %}{{ i.get_kind_display }}: {{ i.subject }}{% if i.resolution %}<div class="small text-success">Response: {{ i.resolution }}</div>{% endif %}

@@ -99,7 +99,7 @@ fun ClientMenu(ctx: CCtx) {
         "Licences & permits" to listOf(
             IndexRow("Licences", 0, { ctx.go(CScreen.Licences) }),
             IndexRow("Permits", 0, { ctx.go(CScreen.Permits) }, { ctx.go(CScreen.ApplyPermit) }),
-            IndexRow("Fines", 0, { ctx.go(CScreen.Fines) }),
+            IndexRow("Fines", 0, { ctx.go(CScreen.Fines) }, { ctx.go(CScreen.FindFine) }),
         ),
         "Letters & certificates" to listOf(
             IndexRow("Letters & certificates", certs.count { it.status == "FEE_DUE" },
@@ -231,7 +231,7 @@ fun ReceiptsScreen(ctx: CCtx) {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No payments.") }
             items(list.filter { it.status != "VOIDED" }.matching(listQuery), key = { it.id }) { r ->
-                RowCard(r.revenueHeadName, "${r.number} · ${prettyDate(r.createdAt)} · ${r.accountNumber ?: ""}", "${r.currency} ${money(r.amount)}") {
+                RowCard(r.revenueHeadName, listOf(r.number, prettyDate(r.createdAt), r.accountNumber ?: "", r.methodLabel).filter { it.isNotBlank() }.joinToString(" · "), "${r.currency} ${money(r.amount)}") {
                     ctx.go(CScreen.Receipt(r.id))
                 }
             }

@@ -2,7 +2,7 @@
 {% block content %}
 <h1>My properties</h1>
 <ul class="object-tools no-print"><li><a class="addlink" href="{% url 'portal:link_code' %}">Link a property</a></li></ul>
-<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100" data-search="Search">
 <thead><tr><th>Property</th><th>Place</th><th>You are</th><th>Account</th><th class="text-end">Outstanding (USD)</th></tr></thead>
 {% for p in places %}{% url 'portal:property' p.property.pk as purl %}<tr data-href="{{ purl }}"><th class="field-first"><a href="{{ purl }}">{{ p.property }}</a>{% if p.property.business_name %}<div class="small quiet">{{ p.property.business_name }}</div>{% endif %}</th>
 <td>{{ p.property.area.name|default:p.property.location }}</td><td>{{ p.role }}</td><td>{{ p.account.account_number }}</td><td class="text-end{% if p.outstanding > 0 %} text-danger{% endif %}">{{ p.outstanding|floatformat:2|intcomma }}</td></tr>

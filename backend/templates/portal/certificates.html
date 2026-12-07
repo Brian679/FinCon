@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% load more deletion %}
 {% block content %}
 <h1>{{ title }}</h1>
-<ul class="object-tools no-print"><li><a href="{% url 'portal:certificate_new' %}" class="addlink">Other letter</a></li><li><a href="{% url 'portal:certificate_new' %}?kind=RESIDENCE" class="addlink">Proof of residence</a></li></ul>
-<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100">
+<ul class="object-tools no-print"><li><a href="{% url 'portal:certificate_new' %}" class="addlink">Request a letter</a></li></ul>
+<div class="module" id="changelist"><div class="results"><table id="result_list" class="w-100" data-search="Search">
 <thead><tr><th>Reference</th><th>Letter</th><th>Details</th><th>Requested</th><th>Status</th></tr></thead>
 {% for c in items %}<tr data-more{% if c.status == 'ISSUED' %} data-href="{% url 'portal:certificate' c.pk %}" data-target="_blank"{% endif %}>
 <th class="field-first">{% if c.status == 'ISSUED' %}<a href="{% url 'portal:certificate' c.pk %}" target="_blank">{{ c.reference }}</a>{% else %}{{ c.reference }}{% endif %}{% row_menu c %}{% if c.status == 'ISSUED' %}<a href="{% url 'portal:certificate' c.pk %}" target="_blank" class="ctx-open">View / print</a>{% endif %}{% if c.status == 'FEE_DUE' and c.fee_bill and c.fee_bill.outstanding > 0 %}<a href="{% url 'portal:pay_bills' %}?ids={{ c.fee_bill_id }}">Pay the fee</a>{% endif %}{% endrow_menu %}</th>

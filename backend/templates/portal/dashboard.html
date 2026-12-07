@@ -1,17 +1,10 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
 <h1>Home</h1>
+<div class="module home-due"><h2>Outstanding</h2>
+<p class="home-amount{% if total_due > 0 %} text-danger{% endif %}">USD {{ total_due|floatformat:2|intcomma }}</p>
+<ul class="object-tools home-tools"><li><a href="{% url 'portal:bills' %}">My bills</a></li></ul></div>
 {% if not places %}<div class="module"><h2>Link a property</h2>{% include "portal/_link_form.html" %}</div>{% endif %}
-<div class="row g-4">
-<div class="col-lg-6">
-<div class="module"><h2>My bills</h2><table class="w-100">
-<tr data-href="{% url 'portal:bills' %}"><th><a href="{% url 'portal:bills' %}">Outstanding</a></th><td class="text-end{% if total_due > 0 %} text-danger{% endif %}"><strong>USD {{ total_due|floatformat:2|intcomma }}</strong></td></tr>
-<tr data-href="{% url 'portal:licences' %}"><th><a href="{% url 'portal:licences' %}">Licences</a></th><td class="text-end">{{ licences|length }}</td></tr></table></div>
-<div class="module"><h2><a href="{% url 'portal:properties' %}">My properties</a></h2><table class="w-100">{% for p in places %}{% url 'portal:property' p.property.pk as purl %}<tr data-href="{{ purl }}"><td><a href="{{ purl }}">{{ p.property }}</a>{% if p.property.business_name %}<div class="small quiet">{{ p.property.business_name }}</div>{% endif %}</td><td class="text-end">USD {{ p.outstanding|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td class="quiet">No linked properties.</td></tr>{% endfor %}</table></div>
-</div>
-<div class="col-lg-6">
-<div class="module"><h2>Recent payments</h2><table class="w-100">{% for r in receipts %}{% url 'portal:receipt' r.pk as rurl %}<tr data-href="{{ rurl }}"><td><a href="{{ rurl }}">{{ r.number }}</a> · {{ r.revenue_head.name }}<div class="small quiet">{{ r.created_at|date:"d M Y" }}</div></td><td class="text-end">{{ r.currency }} {{ r.amount|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td class="quiet">No payments.</td></tr>{% endfor %}</table></div>
-<div class="module"><h2>Problems reported</h2><table class="w-100">{% for s in requests %}<tr><td>{{ s.reference }} · {{ s.get_category_display }}</td><td class="text-end">{{ s.get_status_display }}</td></tr>{% empty %}<tr><td class="quiet">None.</td></tr>{% endfor %}</table></div>
-<div class="module"><h2>Feedback</h2><table class="w-100">{% for c in complaints %}<tr><td>{{ c.reference }} · {{ c.subject }}</td><td class="text-end">{{ c.get_status_display }}</td></tr>{% empty %}<tr><td class="quiet">None.</td></tr>{% endfor %}</table></div>
-</div></div>
+<div class="home-tiles">{% for label, value, sub, url in tiles %}<a class="module home-tile" href="{{ url }}"><h2>{{ label }}</h2><strong>{{ value }}</strong><span>{{ sub }}</span></a>{% endfor %}</div>
+{% if notices %}<div class="module"><h2><a href="{% url 'portal:notices' %}">Council notices</a></h2><table class="w-100">{% for n in notices %}<tr data-href="{% url 'portal:notices' %}"><td><a href="{% url 'portal:notices' %}">{{ n.title }}</a></td><td class="text-end text-nowrap quiet">{{ n.publish_from|date:"j M Y" }}</td></tr>{% endfor %}</table></div>{% endif %}
 {% endblock %}
