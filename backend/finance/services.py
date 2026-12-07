@@ -1932,7 +1932,10 @@ def licence_context(lic, request):
         lic.licence_type, "the Rural District Councils Act [Chapter 29:13] and the Council's trading by-laws")
     prop = lic.property if lic.property_id else None
     nature = (prop.business_type.name if prop and prop.business_type_id else "") or lic.business_activity or lic.get_licence_type_display().replace(" licence", "").replace(" Licence", "")
+    from social.services import _post_holder
+    signer = (lic.approved_by.get_full_name() or lic.approved_by.username) if lic.approved_by_id else _post_holder("TREASURER")
     return {"lic": lic, "valid": valid, "status_word": word, "receipts": receipts, "centre": centre, "ward": ward, "law": law, "nature": nature,
+            "signer": signer,
             "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
             "verify_url": request.build_absolute_uri(reverse("licence_verify")) + f"?number={lic.number}"}
 

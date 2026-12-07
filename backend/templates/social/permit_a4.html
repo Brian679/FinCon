@@ -1,79 +1,28 @@
 {% load static %}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ p.reference }} – {{ p.get_permit_type_display }} permit</title>
-<style>
-  @page { size: A4; margin: 16mm 16mm 14mm 16mm; }
-  * { box-sizing: border-box; }
-  body { font-family: "Times New Roman", Georgia, serif; color: #111; font-size: 12pt; line-height: 1.45; margin: 0; background: #e9e9e9; }
-  .sheet { width: 210mm; min-height: 297mm; margin: 12px auto; padding: 14mm; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.25); position: relative; }
-  .frame { border: 3px double #1f7a3a; outline: 1px solid #c9a227; outline-offset: 3px; padding: 10mm 11mm 22mm; min-height: 262mm; position: relative; }
-  .head { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #1f7a3a; padding-bottom: 8px; }
-  .head img { height: 70px; width: auto; }
-  .head .name { font-size: 17pt; font-weight: bold; letter-spacing: .5px; color: #1f7a3a; }
-  .head .lines { font-size: 9.5pt; line-height: 1.35; color: #333; }
-  .title { text-align: center; margin: 16px 0 4px; }
-  .title .kind { font-size: 19pt; font-weight: bold; letter-spacing: 2px; color: #1f7a3a; }
-  .title .no { font-size: 13pt; margin-top: 4px; }
-  .title .no strong { font-size: 15pt; letter-spacing: 1px; border: 2px solid #1f7a3a; padding: 1px 10px; }
-  .title .law { font-size: 10pt; color: #444; font-style: italic; margin-top: 6px; }
-  .intro { text-align: center; margin: 12px 0 8px; }
-  .holder { text-align: center; font-size: 17pt; font-weight: bold; margin: 2px 0 10px; }
-  table.d { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 11pt; }
-  table.d th { text-align: left; width: 38%; font-weight: normal; color: #333; padding: 5px 8px; border: 1px solid #bbb; background: #f4f7f4; }
-  table.d td { padding: 5px 8px; border: 1px solid #bbb; font-weight: bold; }
-  .period { text-align: center; font-size: 13pt; margin: 8px 0 12px; padding: 7px; border-top: 1px solid #1f7a3a; border-bottom: 1px solid #1f7a3a; }
-  h3 { font-size: 11.5pt; margin: 10px 0 4px; text-decoration: underline; }
-  ol { margin: 0 0 8px 18px; padding: 0; font-size: 10.5pt; }
-  table.reg { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
-  table.reg th, table.reg td { border: 1px solid #999; padding: 3px 5px; text-align: left; }
-  table.reg th { background: #f4f7f4; }
-  .sign { margin-top: 22px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-  .sign .who { height: 20px; font-size: 10.5pt; }
-  .sign .line { border-top: 1px solid #111; width: 62mm; padding-top: 4px; font-size: 10.5pt; }
-  .stamp { width: 40mm; height: 28mm; border: 1px dashed #888; color: #888; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
-  .foot { position: absolute; left: 11mm; right: 11mm; bottom: 6mm; border-top: 1px solid #bbb; padding-top: 4px; font-size: 8.5pt; color: #555; text-align: center; }
-  .void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 60pt; color: rgba(200,0,0,.18); transform: rotate(-24deg); font-weight: bold; }
-  .print { text-align: center; margin: 10px; font-family: Arial, sans-serif; }
-  .print button { background: #205067; color: #fff; border: 0; padding: 10px 22px; font-size: 14px; border-radius: 4px; cursor: pointer; }
-  @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 0; } .print { display: none; } }
-  @media (max-width: 800px) { .sheet { width: auto; min-height: 0; margin: 0; padding: 6px; } .frame { min-height: 0; padding: 12px 12px 48px; } }
-</style><style>
-  .letter { font-size: 12pt; }
-  .letter p { margin: 0 0 10px; text-align: justify; }
-  .meta { display: flex; justify-content: space-between; margin: 14px 0 12px; font-size: 11pt; }
-  .subject { font-weight: bold; text-decoration: underline; margin: 10px 0 12px; text-transform: uppercase; text-align: left !important; }
-  .sign { margin-top: 26px; }
-</style></head>
+{% include "includes/letter/style.html" %}</head>
 <body>
-<div class="print"><button onclick="window.print()">Print / save as PDF (A4)</button></div>
-<div class="sheet"><div class="frame letter">
+<div class="print"><button onclick="window.print()">Print</button></div>
+<div class="sheet letter">
   {% if status_word != "VALID" %}<div class="void">{{ status_word }}</div>{% endif %}
-  <div class="head">
-    <img src="{{ logo }}" alt="">
-    <div>
-      <div class="name">{{ COUNCIL.NAME|upper }}</div>
-      <div class="lines">{{ COUNCIL.ADDRESS }}, Zimbabwe<br>Tel: {{ COUNCIL.PHONE }} · Email: {{ COUNCIL.EMAIL }}<br>Social Services Department – Natural Resources Section</div>
-    </div>
+  {% include "includes/letter/head.html" with office="Social Services Department · Natural Resources Section" %}
+  <div class="refs">
+    <table><tr><td>Our Ref:</td><td><strong>{{ p.reference }}</strong></td></tr>{% if p.ema_reference %}<tr><td>EMA Ref:</td><td>{{ p.ema_reference }}</td></tr>{% endif %}
+      <tr><td>Account:</td><td>{{ p.holder.account_number }}</td></tr></table>
+    <div>{{ p.issued_at|default:p.created_at|date:"j F Y" }}</div>
   </div>
-  <div class="meta">
-    <div>Permit No. <strong>{{ p.reference }}</strong>{% if p.ema_reference %}<br>EMA ref: {{ p.ema_reference }}{% endif %}</div>
-    <div style="text-align:right">{{ p.issued_at|default:p.created_at|date:"j F Y" }}</div>
-  </div>
-  <p>{{ p.holder.name }}{% if p.holder.id_number %}<br>{% if p.holder.account_type == "IND" %}National ID{% else %}Reg. no.{% endif %}: {{ p.holder.id_number }}{% endif %}{% if p.holder.postal_address %}<br>{{ p.holder.postal_address }}{% endif %}{% if p.holder.phone %}<br>Tel: {{ p.holder.phone }}{% endif %}</p>
+  <p class="to">{{ p.holder.name }}{% if p.holder.postal_address %}<br>{{ p.holder.postal_address|linebreaksbr }}{% endif %}</p>
   <p>Dear {{ p.holder.name }},</p>
-  <p class="subject">{{ p.get_permit_type_display }} permit – {{ p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}</p>
-  <p>The Council has granted you a permit to collect <strong>{{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }}</strong> of
-    {{ resource }} at {{ p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}{% if p.gps %} ({{ p.gps }}){% endif %}{% if p.purpose %}, for {{ p.purpose|lower }}{% endif %}.
-    The permit is valid from <strong>{{ p.valid_from|date:"j F Y" }}</strong> to <strong>{{ p.valid_to|date:"j F Y" }}</strong>{% if p.collection_date %}, and collection is booked for {{ p.collection_date|date:"j F Y" }}{% endif %}.</p>
-  {% if p.vehicle_reg or p.driver_name or p.destination %}<p>The {{ resource }} will be carried{% if p.destination %} to {{ p.destination }}{% endif %}{% if p.vehicle_reg %} by vehicle <strong>{{ p.vehicle_reg }}</strong>{% if p.vehicle_type %} ({{ p.get_vehicle_type_display|lower }}){% endif %}{% elif p.vehicle_type %} by {{ p.get_vehicle_type_display|lower }}{% endif %}{% if p.driver_name %}, driven by {{ p.driver_name }}{% if p.driver_id %}, National ID {{ p.driver_id }}{% endif %}{% endif %}.</p>{% endif %}
-  <p>The permit fee of <strong>USD {{ p.fee|floatformat:2 }}</strong> ({{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }} at USD {{ p.unit_fee|floatformat:2 }}) has been paid on council account {{ p.holder.account_number }}{% if receipts %}, receipt {{ receipts|join:", " }}{% endif %}.{% if visits %}
+  <p class="re">RE: {{ p.get_permit_type_display }} permit No. {{ p.reference }}</p>
+  <p>The Council has granted you{% if p.holder.id_number %} ({% if p.holder.account_type == "IND" %}National ID{% else %}Reg. No.{% endif %} {{ p.holder.id_number }}){% endif %}
+    a permit to collect <strong>{{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }}</strong> of {{ resource }} at {{ p.location }}{% if p.ward %}, Ward {{ p.ward }}{% endif %}{% if p.gps %} (GPS {{ p.gps }}){% endif %}{% if p.purpose %}, for {{ p.purpose|lower }}{% endif %}.</p>
+  <p>The permit is valid from <strong>{{ p.valid_from|date:"j F Y" }}</strong> to <strong>{{ p.valid_to|date:"j F Y" }}</strong>{% if p.collection_date %}, and collection is booked for <strong>{{ p.collection_date|date:"j F Y" }}</strong>{% endif %}.</p>
+  {% if p.vehicle_reg or p.driver_name or p.destination %}<p>The {{ resource }} will be carried{% if p.destination %} to {{ p.destination }}{% endif %}{% if p.vehicle_reg %} by vehicle registration <strong>{{ p.vehicle_reg }}</strong>{% if p.vehicle_type %} ({{ p.get_vehicle_type_display|lower }}){% endif %}{% elif p.vehicle_type %} by {{ p.get_vehicle_type_display|lower }}{% endif %}{% if p.driver_name %}, driven by {{ p.driver_name }}{% if p.driver_id %} (National ID {{ p.driver_id }}){% endif %}{% endif %}.</p>{% endif %}
+  <p>The permit fee of <strong>USD {{ p.fee|floatformat:2 }}</strong>, being {{ p.quantity_allowed|floatformat:"-2" }} {{ p.get_unit_display }} at USD {{ p.unit_fee|floatformat:2 }}, has been received{% if receipts %} under receipt {{ receipts|join:", " }}{% endif %}.{% if visits %}
     To date {{ p.quantity_extracted|floatformat:"-2" }} {{ p.get_unit_display }} has been collected, leaving a balance of {{ p.quantity_left|floatformat:"-2" }} {{ p.get_unit_display }}.{% endif %}</p>
   <p>This permit is issued in terms of the Rural District Councils Act [Chapter 29:13] and the Council's natural resources by-laws.</p>
-  <p>Yours faithfully,</p>
-  <div class="sign">
-    <div class="line">{{ issuer_name }}<br>Environmental Management Officer<br>For: Chief Executive Officer</div>
-    <div class="stamp">Official stamp</div>
-  </div>
-  <div class="foot">Verify this permit at {{ verify_url }} · Permit No. {{ p.reference }}</div>
-</div></div>
+  {% include "includes/letter/sign.html" with signer=issuer_name signer_title="Environmental Management Officer" %}
+  {% include "includes/letter/foot.html" with noun="permit" %}
+</div>
 </body></html>

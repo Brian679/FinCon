@@ -370,6 +370,13 @@ def permit_status_word(permit, today=None):
     return permit.get_status_display().upper()
 
 
+def _post_holder(role):
+    """Name of the officer currently holding a post, for documents the system issued on payment."""
+    from accounts.models import User
+    u = User.objects.filter(role=role, is_active=True).order_by("date_joined").first()
+    return (u.get_full_name() or u.username) if u else ""
+
+
 def permit_context(permit, request):
     """Everything the printable A4 permit shows (staff site, residents' website and the client app)."""
     from django.conf import settings
@@ -384,7 +391,7 @@ def permit_context(permit, request):
     noun = {"SAND": "sand", "GRAVEL": "gravel", "CLAY": "clay", "MINING": "ore", "TIMBER": "timber", "FIREWOOD": "firewood",
             "THATCH": "thatch grass"}.get(permit.permit_type, "the resource")
     return {"p": permit, "status_word": permit_status_word(permit), "receipts": receipts, "resource": noun,
-            "issuer_name": (issuer.get_full_name() or issuer.username) if issuer else "",
+            "issuer_name": (issuer.get_full_name() or issuer.username) if issuer else _post_holder("NATURAL_RESOURCES_OFFICER"),
             "issuer_title": getattr(issuer, "role_label", "") if issuer else "",
             "visits": list(permit.extractions.alive().order_by("checked_in_at", "created_at")),
             "logo": request.build_absolute_uri(static("img/logo.png")), "COUNCIL": settings.COUNCIL,
