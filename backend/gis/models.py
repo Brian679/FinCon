@@ -14,7 +14,7 @@ class GisLayer(SyncModel):
         LINE = "line", "Lines"
         POLYGON = "polygon", "Areas (polygons)"
 
-    name = models.CharField(max_length=120, unique=True)
+    name = models.CharField(max_length=120, unique=True, error_messages={"unique": "A layer with this name already exists."})
     kind = models.CharField("Type", max_length=10, choices=Kind.choices, default=Kind.POLYGON)
     colour = models.CharField(max_length=7, default="#417690")
     department = models.CharField(max_length=10, choices=Department.choices, blank=True)
@@ -23,6 +23,7 @@ class GisLayer(SyncModel):
 
     class Meta:
         ordering = ["name"]
+        verbose_name = "GIS layer"
 
     def __str__(self):
         return self.name
@@ -39,6 +40,7 @@ class GisFeature(SyncModel):
 
     class Meta:
         ordering = ["layer", "name"]
+        verbose_name = "GIS feature"
 
     def __str__(self):
         return self.name or f"{self.layer} feature"

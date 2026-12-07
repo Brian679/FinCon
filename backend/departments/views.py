@@ -63,7 +63,16 @@ class LeaveDetail(GenericDetailView):
               ("Reason", "reason"), ("Waiting for", "stage"), ("Last decided by", "decided_by"), ("Comment", "decision_comment")]
 
     def scope(self, qs):
-        return LeaveList.scope(self, qs)
+        from django.db.models import Q
+
+        from . import leave
+
+        u = self.request.user
+        mine = LeaveList.scope(self, qs)
+        extra = Q(pk__in=[lv.pk for lv in leave.awaiting(u)])
+        if u.has_cap("ceo.followup"):                  # the CEO's Personal Assistant follows up what waits for the CEO
+            extra |= Q(stage="CEO", status="PENDING")
+        return qs.filter(Q(pk__in=mine.values("pk")) | extra)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -699,6 +708,8 @@ class ResolutionDetail(ActionDetail):
     required_caps = ("meetings.view", "resolutions.update")
 
     def scope(self, qs):
+        if self.request.user.has_cap("meetings.view"):      # resolutions are council records: whoever reads the minutes reads them
+            return qs
         return ResolutionList.scope(self, qs)
 
     action_url_name = "departments:resolution_action"

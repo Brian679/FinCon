@@ -30,9 +30,9 @@
   .sig .who { font-weight: bold; text-transform: uppercase; }
   .sig .for { font-weight: bold; text-transform: uppercase; }
   /* the code box on a property code letter */
-  .codebox { width: 110mm; margin: 4mm auto 6mm; border: 1.5px solid #1b6b34; text-align: center; padding: 3mm; }
+  .codebox { width: 110mm; max-width: 100%; box-sizing: border-box; margin: 4mm auto 6mm; border: 1.5px solid #1b6b34; text-align: center; padding: 3mm; }
   .codebox .lbl { font-size: 9pt; letter-spacing: 1.5px; color: #555; }
-  .codebox .num { font-size: 22pt; font-weight: bold; letter-spacing: 4px; font-family: "Courier New", monospace; }
+  .codebox .num { font-size: clamp(15pt, 6vw, 22pt); overflow-wrap: anywhere; font-weight: bold; letter-spacing: 4px; font-family: "Courier New", monospace; }
   /* footer */
   .foot { position: absolute; left: 20mm; right: 20mm; bottom: 10mm; border-top: 1px solid #1b6b34; padding-top: 2mm;
           font-size: 8pt; color: #444; text-align: center; line-height: 1.4; }

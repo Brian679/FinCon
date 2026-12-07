@@ -27,6 +27,7 @@ urlpatterns = [
     path("contracts/", v.ContractsView.as_view(), name="contracts"),
     path("ceo/awaiting/", v.CeoAwaitingView.as_view(), name="ceo_awaiting"),
     path("map/", v.MapView.as_view(), name="map"),
+    path("gis/", v.GisView.as_view(), name="gis"),
     path("contracts/<int:pk>/", v.ContractView.as_view(), name="contract"),
     path("my-contract/", v.MyContractView.as_view(), name="my_contract"),
     path("sync/pull/", v.PullView.as_view(), name="pull"),

@@ -475,6 +475,26 @@ class MapView(AuditActorMixin, APIView):
         return Response({"layers": layers, "points": geo.map_points(request)})
 
 
+class GisView(AuditActorMixin, APIView):
+    """GIS layers and their features with size and centre (the app's GIS screen); drawing is on the staff website."""
+
+    def get(self, request):
+        from gis import geometry
+        from gis.models import GisFeature, GisLayer
+
+        if not request.user.has_cap("gis.view", "gis.manage"):
+            return Response({"detail": "Not permitted."}, status=403)
+        layers = list(GisLayer.objects.alive())
+        feats = []
+        for f in GisFeature.objects.alive().filter(layer__in=layers).select_related("layer").order_by("layer__name", "name"):
+            lat, lng = geometry.centre(f.geometry)
+            feats.append({"id": str(f.pk), "layer": str(f.layer_id), "name": f.name, "ward": f.ward, "type": f.geometry["type"],
+                          "area_ha": float(f.area_ha) if f.area_ha is not None else None,
+                          "length_km": float(f.length_km) if f.length_km is not None else None,
+                          "lat": round(lat, 6), "lng": round(lng, 6), "properties": f.properties or {}})
+        return Response({"layers": [{"id": str(l.pk), "name": l.name, "kind": l.kind, "colour": l.colour} for l in layers], "features": feats})
+
+
 class CeoAwaitingView(AuditActorMixin, APIView):
     def get(self, request):
         if not request.user.has_cap("ceo.followup"):

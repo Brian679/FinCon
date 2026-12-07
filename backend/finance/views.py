@@ -531,6 +531,9 @@ class RequisitionList(GenericListView):
     detail_url_name = "finance:requisition"
     create_url_name = "finance:requisition_new"
 
+    def can_edit_row(self, obj):
+        return obj.status == Requisition.Status.DRAFT and obj.requested_by_id == self.request.user.pk
+
     def scope(self, qs):
         u = self.request.user
         if u.has_cap("finance.view_all", "procurement.order") or u.is_ceo:

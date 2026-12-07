@@ -152,3 +152,22 @@ class GisTests(CouncilTestCase):
         layer.refresh_from_db()
         self.assertTrue(layer.is_deleted)
         self.assertFalse(layer.features.alive().exists())
+
+
+class GisApiTests(CouncilTestCase):
+    def test_app_reads_layers_and_features(self):
+        from rest_framework.test import APIClient
+
+        api = APIClient()
+        tok = api.post("/api/v1/auth/login/", {"username": "engineer", "password": PW, "app": "council"}, format="json")
+        api.credentials(HTTP_AUTHORIZATION=f"Bearer {tok.data['access']}")
+        r = api.get("/api/v1/gis/")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data["layers"])
+        zone = next(f for f in r.data["features"] if f["name"] == "Central business district")
+        self.assertGreater(zone["area_ha"], 10)
+        self.assertAlmostEqual(zone["lat"], -20.1883, delta=0.01)
+        api2 = APIClient()
+        tok = api2.post("/api/v1/auth/login/", {"username": "cashier", "password": PW, "app": "council"}, format="json")
+        api2.credentials(HTTP_AUTHORIZATION=f"Bearer {tok.data['access']}")
+        self.assertEqual(api2.get("/api/v1/gis/").status_code, 403)

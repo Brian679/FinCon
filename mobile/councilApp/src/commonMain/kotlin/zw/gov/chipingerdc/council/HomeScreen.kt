@@ -99,6 +99,7 @@ fun CouncilMenu(ctx: Ctx) {
     val overview = buildList {
         add(Tile("Dashboard", Screen.Home))
         if (me.can(*MAP_CAPS)) add(Tile("Map", Screen.Map))
+        if (me.can("gis.view", "gis.manage")) add(Tile("GIS", Screen.Gis))
         if (me.can("reports.executive")) add(Tile("Executive Overview", Screen.Executive))
         if (me.can("dept.overview", "dept.overview_all")) add(Tile("Department Overview", Screen.Department()))
     }
