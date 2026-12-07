@@ -82,21 +82,26 @@ fun FundsDetailScreen(ctx: Ctx, id: String) {
             }
             if (r.payeeDiffers) Message("Payment goes to ${r.payeeName}, not to the requester.", MessageKind.ERROR)
             // what this officer can do now
-            fundsStage(me, r)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
-            if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
-            if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
-            if (mine && r.status in listOf("RETURNED", "DRAFT")) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
-                enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Processing") })
+            val canSubmit = mine && r.status in listOf("RETURNED", "DRAFT")
+            if (fundsStage(me, r) != null || canPreparePayment(me, r) || canConfirm(me, r) || canSubmit) zw.gov.chipingerdc.shared.ui.SubmitRow {
+                fundsStage(me, r)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.FundsPart(r.id, "decide")) }) }
+                if (canPreparePayment(me, r)) PrimaryButton("Prepare payment voucher", onClick = { ctx.go(Screen.FundsPart(r.id, "pay")) })
+                if (canConfirm(me, r)) PrimaryButton("Confirm purchase", onClick = { ctx.go(Screen.FundsPart(r.id, "confirm")) })
+                if (canSubmit) PrimaryButton(if (r.status == "DRAFT") "Submit for approval" else "Resubmit for approval",
+                    enabled = r.requestType !in PURCHASE_TYPES || r.attachments.isNotEmpty(), onClick = { funds(ctx, r, "submit", "", "Processing") })
+            }
             SectionCard("Open") {
                 if (r.isOpen && r.status != "P_CONF") OpenRow("Track request") { ctx.go(Screen.FundsPart(r.id, "track")) }
                 OpenRow("Details & items", "${r.lines.size} item(s)") { ctx.go(Screen.FundsPart(r.id, "details")) }
                 OpenRow("Quotations, invoices & evidence", "${r.attachments.size}") { ctx.go(Screen.FundsPart(r.id, "files")) }
                 if (r.history.isNotEmpty()) OpenRow("History", "${r.history.size}") { ctx.go(Screen.FundsPart(r.id, "history")) }
             }
-            if (r.isOpen && r.status != "P_CONF" && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department)))
-                SecondaryButton("Send reminder", { ctx.go(Screen.FundsPart(r.id, "remind")) })
-            if (mine && r.status in listOf("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED"))
-                SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Processing") })
+            val canRemind = r.isOpen && r.status != "P_CONF" && me.id !in r.deciders && (mine || (me.isHead && me.department == r.department))
+            val canWithdraw = mine && r.status in listOf("P_HOD", "P_PROC", "P_ADMIN", "P_CEO", "P_ACC", "P_TREAS", "RETURNED")
+            if (canRemind || canWithdraw) zw.gov.chipingerdc.shared.ui.SubmitRow {
+                if (canRemind) SecondaryButton("Send reminder", { ctx.go(Screen.FundsPart(r.id, "remind")) })
+                if (canWithdraw) SecondaryButton("Withdraw request", { funds(ctx, r, "cancel", "", "Processing") })
+            }
         }
     }
 }
@@ -188,9 +193,11 @@ fun RequisitionDetailScreen(ctx: Ctx, id: String) {
                 req.localNote?.let { InfoBox(it) }
                 if (req.rejectionReason.isNotBlank()) Message(req.rejectionReason, MessageKind.ERROR)
             }
-            requisitionStage(ctx.me, req)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.RequisitionPart(req.id, "decide")) }) }
-            if (requisitionReady(req) && ctx.me.can("procurement.order") && req.localNote == null)
-                PrimaryButton("Issue purchase order", onClick = { ctx.go(Screen.RequisitionPart(req.id, "order")) })
+            val canOrder = requisitionReady(req) && ctx.me.can("procurement.order") && req.localNote == null
+            if (requisitionStage(ctx.me, req) != null || canOrder) zw.gov.chipingerdc.shared.ui.SubmitRow {
+                requisitionStage(ctx.me, req)?.let { PrimaryButton("Approve", onClick = { ctx.go(Screen.RequisitionPart(req.id, "decide")) }) }
+                if (canOrder) PrimaryButton("Issue purchase order", onClick = { ctx.go(Screen.RequisitionPart(req.id, "order")) })
+            }
             SectionCard("Open") {
                 if (req.route.any { it.state == "current" }) OpenRow("Track requisition") { ctx.go(Screen.RequisitionPart(req.id, "track")) }
                 OpenRow("Items", "${req.items.size}") { ctx.go(Screen.RequisitionPart(req.id, "items")) }

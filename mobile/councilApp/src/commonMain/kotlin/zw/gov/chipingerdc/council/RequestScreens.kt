@@ -204,16 +204,16 @@ fun NewFundsScreen(ctx: Ctx) {
             }
             Field("Needed by (YYYY-MM-DD)", neededBy, { neededBy = it })
             rows.forEachIndexed { i, row ->
-                SectionCard("Line ${i + 1}") {
+                SectionCard("Item ${i + 1}") {
                     Field("Description", row.description, { row.description = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Field("Qty / days", row.quantity, { row.quantity = it }, Modifier.weight(1f), number = true)
                         Field("Rate (USD)", row.unitCost, { row.unitCost = it }, Modifier.weight(1f), number = true)
                     }
-                    if (rows.size > 1) SecondaryButton("Remove line", { rows.removeAt(i) })
+                    if (rows.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { zw.gov.chipingerdc.shared.ui.RemoveLink({ rows.removeAt(i) }) }
                 }
             }
-            SecondaryButton("+ Add line", { rows.add(LineRow()) })
+            zw.gov.chipingerdc.shared.ui.AddAnotherLink("Add another item") { rows.add(LineRow()) }
             Text("Total: USD ${money(total.toString())}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(payment, { payment = it })

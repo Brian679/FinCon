@@ -4,6 +4,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,10 +128,21 @@ fun AppScreen(
                     if (sync?.needsLogin == true) {
                         Message("Your session has expired. Please log in again.", MessageKind.WARNING, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
                     }
-                    // h1 (light, quiet)
-                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Light, color = CrdcColors.Muted,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Column(Modifier.fillMaxSize(), content = content)
+                    // h1 (light, quiet) with the screen's object-tools on the right, as in the admin
+                    val tools = remember { TitleTools() }
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)) {
+                        val toolsMax = maxWidth * 0.62f
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Light, color = CrdcColors.Muted,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (tools.items.isNotEmpty()) Box(Modifier.widthIn(max = toolsMax)) {
+                                ObjectTools(Modifier.wrapContentWidth()) { tools.items.forEach { (_, c) -> c.value() } }
+                            }
+                        }
+                    }
+                    CompositionLocalProvider(LocalTitleTools provides tools) {
+                        Column(Modifier.fillMaxSize(), content = content)
+                    }
                 }
             }
         }
@@ -299,15 +312,11 @@ fun LongPressItem(actions: List<ItemAction>, onClick: (() -> Unit)?, modifier: M
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
+fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier, inTitle: Boolean = true) {
     if (actions.isEmpty()) return
     var asking by remember { mutableStateOf<ItemAction?>(null) }
     val share = zw.gov.chipingerdc.shared.rememberShareText()
-    androidx.compose.foundation.layout.FlowRow(
-        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    val pills: @Composable () -> Unit = {
         actions.forEach { a ->
             AdminButton(a.label, {
                 when {
@@ -318,6 +327,13 @@ fun MoreActions(actions: List<ItemAction>, modifier: Modifier = Modifier) {
             }, if (a.danger || isOpposing(a.label)) CrdcColors.Danger else CrdcColors.ActionLight, true, false, Modifier)
         }
     }
+    // A record's tools sit on the title line, at the top right (admin object-tools).
+    if (inTitle && LocalTitleTools.current != null) TopAction { pills() }
+    else androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) { pills() }
     asking?.let { a ->
         val withReason = a.onReason
         if (withReason != null) ReasonDialog("${a.label} ${a.confirm}?", a.label, onConfirm = { r -> withReason(r) }) { asking = null }
@@ -495,14 +511,19 @@ fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, bu
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val red = isOpposing(text)
-    if (LocalObjectTools.current) ToolPill(text, onClick, if (red) CrdcColors.Danger else CrdcColors.ActionLight)
-    else AdminButton(text, onClick, if (red) CrdcColors.Danger else CrdcColors.ActionLight, true, false, modifier)
+    val bg = if (red) CrdcColors.Danger else CrdcColors.ActionLight
+    when {
+        LocalObjectTools.current -> ToolPill(text, onClick, bg)
+        LocalInSubmitRow.current || modifier != Modifier -> AdminButton(text, onClick, bg, true, false, modifier)
+        else -> SubmitRow { AdminButton(text, onClick, bg, true, false, Modifier) }   // a button on its own sits in a submit row
+    }
 }
 
 @Composable
 fun AdminButton(text: String, onClick: () -> Unit, bg: Color, enabled: Boolean, busy: Boolean, modifier: Modifier) {
+    val atEnd = LocalInSubmitRow.current && bg == CrdcColors.Danger
     Box(
-        modifier.heightIn(min = 35.dp).background(if (enabled) bg else bg.copy(alpha = 0.4f), Radius4)
+        modifier.then(if (atEnd) Modifier.layoutId(SUBMIT_END) else Modifier).heightIn(min = 35.dp).background(if (enabled) bg else bg.copy(alpha = 0.4f), Radius4)
             .then(if (enabled) Modifier.clickable { onClick() } else Modifier).padding(horizontal = 15.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -563,8 +584,12 @@ fun ConfirmDialog(title: String, text: String, confirm: String = "Confirm", onCo
         containerColor = Color.White,
         title = { Text(title, fontSize = 18.sp, color = CrdcColors.Body) },
         text = { Text(text, fontSize = 14.sp, color = CrdcColors.Muted) },
-        confirmButton = { AdminButton(if (danger || isOpposing(confirm)) "Yes, ${confirm.lowercase()}" else confirm, { onConfirm(); onDismiss() }, CrdcColors.Action, true, false, Modifier) },
-        dismissButton = { AdminButton("No, take me back", onDismiss, CrdcColors.Danger, true, false, Modifier) },
+        confirmButton = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AdminButton(if (danger || isOpposing(confirm)) "Yes, ${confirm.lowercase()}" else confirm, { onConfirm(); onDismiss() }, CrdcColors.Action, true, false, Modifier)
+                AdminButton("No, take me back", onDismiss, CrdcColors.Danger, true, false, Modifier)
+            }
+        },
     )
 }
 
@@ -578,8 +603,12 @@ fun ReasonDialog(title: String, confirm: String = "Delete", onConfirm: (String) 
         containerColor = Color.White,
         title = { Text(title, fontSize = 18.sp, color = CrdcColors.Body) },
         text = { Field("Reason", reason, { reason = it }, singleLine = false, minLines = 2) },
-        confirmButton = { AdminButton("Yes, ${confirm.lowercase()}", { onConfirm(reason.trim()); onDismiss() }, CrdcColors.Action, reason.isNotBlank(), false, Modifier) },
-        dismissButton = { AdminButton("No, take me back", onDismiss, CrdcColors.Danger, true, false, Modifier) },
+        confirmButton = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AdminButton("Yes, ${confirm.lowercase()}", { onConfirm(reason.trim()); onDismiss() }, CrdcColors.Action, reason.isNotBlank(), false, Modifier)
+                AdminButton("No, take me back", onDismiss, CrdcColors.Danger, true, false, Modifier)
+            }
+        },
     )
 }
 
@@ -598,14 +627,52 @@ fun DecisionPanel(title: String, approveText: String = "Approve", rejectText: St
 
 /** div.submit-row */
 @Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun SubmitRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+fun SubmitRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalInSubmitRow provides true) {
-        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().background(CrdcColors.Darkened, Radius4).border(1.dp, CrdcColors.Hairline, Radius4)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        androidx.compose.ui.layout.Layout(
+            content = content,
+            modifier = modifier.fillMaxWidth().padding(vertical = 6.dp).background(CrdcColors.Darkened, Radius4)
+                .border(1.dp, CrdcColors.Hairline, Radius4).padding(horizontal = 14.dp, vertical = 12.dp),
+        ) { measurables, constraints ->
+            // Main actions flow from the left; red ones (Delete, Reject, Cancel …) sit together at the right-hand end,
+            // as the admin's "Delete" does. Buttons wrap onto a new line when the screen is narrow.
+            val gap = 10.dp.roundToPx()
+            val width = constraints.maxWidth
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val items = measurables.map { (it.layoutId == SUBMIT_END) to it.measure(loose) }
+            val lines = mutableListOf<MutableList<androidx.compose.ui.layout.Placeable>>(mutableListOf())
+            var x = 0
+            items.filter { !it.first }.forEach { (_, p) ->
+                if (x > 0 && x + p.width > width) { lines.add(mutableListOf()); x = 0 }
+                lines.last().add(p); x += p.width + gap
+            }
+            val ends = items.filter { it.first }.map { it.second }
+            val endWidth = ends.sumOf { it.width } + gap * (ends.size - 1).coerceAtLeast(0)
+            val lastUsed = if (lines.last().isEmpty()) 0 else lines.last().sumOf { it.width } + gap * lines.last().size
+            val endOnNewLine = ends.isNotEmpty() && lines.last().isNotEmpty() && lastUsed + endWidth > width
+            val lineHeights = lines.map { l -> l.maxOfOrNull { it.height } ?: 0 }.toMutableList()
+            val endHeight = ends.maxOfOrNull { it.height } ?: 0
+            if (endOnNewLine) lineHeights.add(endHeight) else if (ends.isNotEmpty()) lineHeights[lineHeights.lastIndex] = maxOf(lineHeights.last(), endHeight)
+            val heights = lineHeights.filter { it > 0 }
+            val total = heights.sum() + gap * (heights.size - 1).coerceAtLeast(0)
+            layout(width, total.coerceAtLeast(0)) {
+                var y = 0
+                lines.forEachIndexed { i, l ->
+                    if (l.isEmpty()) return@forEachIndexed
+                    var px = 0
+                    l.forEach { p -> p.place(px, y + (lineHeights[i] - p.height) / 2); px += p.width + gap }
+                    if (i < lines.lastIndex || endOnNewLine) y += lineHeights[i] + gap
+                }
+                var ex = width - endWidth
+                val rowH = if (endOnNewLine) endHeight else lineHeights.last()
+                ends.forEach { p -> p.place(ex.coerceAtLeast(0), y + (rowH - p.height) / 2); ex += p.width + gap }
+            }
+        }
     }
 }
+
+/** layoutId of a button that belongs at the right-hand end of a submit row. */
+const val SUBMIT_END = "submit-row-end"
 
 /** Django admin index: a module whose rows are links with optional count and "+ Add" link. */
 data class IndexRow(val label: String, val count: Int = 0, val onOpen: () -> Unit, val onAdd: (() -> Unit)? = null, val heading: Boolean = false)
@@ -685,6 +752,22 @@ fun ActionPanel(title: String, fields: List<FieldSpec>, buttons: List<Pair<Strin
     }
 }
 
+/** The admin's inline "✚ Add another …" link, below a list of lines on a form. */
+@Composable
+fun AddAnotherLink(text: String, onClick: () -> Unit) {
+    Row(Modifier.clickable { onClick() }.padding(vertical = 10.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("✚ ", color = Color(0xFF70BF2B), fontSize = 13.sp); Text(text, color = CrdcColors.Blue, fontSize = 13.sp)
+    }
+}
+
+/** The admin's inline delete mark: a small red ✕ with the word Remove, at the top right of a line. */
+@Composable
+fun RemoveLink(onClick: () -> Unit, text: String = "Remove") {
+    Row(Modifier.clickable { onClick() }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("✕ ", color = CrdcColors.Danger, fontSize = 13.sp); Text(text, color = CrdcColors.Danger, fontSize = 13.sp)
+    }
+}
+
 /** True inside [ObjectTools]: buttons there are drawn as the admin's object-tools pills. */
 val LocalObjectTools = compositionLocalOf { false }
 
@@ -706,10 +789,30 @@ private fun ToolPill(text: String, onClick: () -> Unit, bg: Color = CrdcColors.A
     AdminButton(text, onClick, bg, true, false, Modifier)
 }
 
-/** A list screen's own links ("+ Add …") as object-tools pills above the list, with the list's side margins. */
+/** The pills shown beside the screen's title (filled by [TopAction] calls inside the screen). */
+class TitleTools {
+    val items = androidx.compose.runtime.mutableStateListOf<Pair<Any, androidx.compose.runtime.State<@Composable () -> Unit>>>()
+}
+
+val LocalTitleTools = compositionLocalOf<TitleTools?> { null }
+
+/**
+ * The screen's own links ("+ Add …", "Edit", "Print", "Change password") as admin object-tools pills on the title line,
+ * at the top right – wherever in the screen this is called.
+ */
 @Composable
 fun TopAction(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { ObjectTools { content() } }
+    val host = LocalTitleTools.current
+    if (host == null) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { ObjectTools { content() } }
+        return
+    }
+    val latest = androidx.compose.runtime.rememberUpdatedState(content)
+    val key = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(host) {
+        host.items.add(key to latest)
+        onDispose { host.items.removeAll { it.first === key } }
+    }
 }
 
 

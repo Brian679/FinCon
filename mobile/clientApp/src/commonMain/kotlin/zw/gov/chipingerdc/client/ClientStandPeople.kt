@@ -75,27 +75,29 @@ fun StandPersonScreen(ctx: CCtx, propertyId: String, id: String?) {
                 Text("Resident at this property")
             }
             Field("Notes", notes, { notes = it })
-            PrimaryButton("Save", enabled = name.isNotBlank() && dobOk, onClick = {
-                val bid = id ?: ctx.sdk.newId()
-                val opt = buildJsonObject {
-                    put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel)
-                    put("relationship_label", Choices.relationships2.first { it.first == rel }.second); put("national_id", nid); put("phone", phone)
-                    if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("notes", notes); put("is_active", true)
-                    put("updated_at", ctx.sdk.nowIso())
-                }
-                ctx.sdk.enqueue("stand_beneficiary.save", "Person: $name", Entities.STAND_BENEFICIARIES, bid, opt) {
-                    put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel); put("national_id", nid)
-                    put("phone", phone); if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("notes", notes)
-                }
-                ctx.back()
-            })
-            if (existing != null) SecondaryButton("Remove", {
-                ctx.sdk.enqueue("stand_beneficiary.remove", "Remove person: ${existing.fullName}", Entities.STAND_BENEFICIARIES, existing.id,
-                    buildJsonObject { put("id", existing.id); put("property", propertyId); put("full_name", existing.fullName); put("is_active", false) }) {
-                    put("beneficiary", existing.id)
-                }
-                ctx.back()
-            })
+            zw.gov.chipingerdc.shared.ui.SubmitRow {
+                PrimaryButton("Save", enabled = name.isNotBlank() && dobOk, onClick = {
+                    val bid = id ?: ctx.sdk.newId()
+                    val opt = buildJsonObject {
+                        put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel)
+                        put("relationship_label", Choices.relationships2.first { it.first == rel }.second); put("national_id", nid); put("phone", phone)
+                        if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("notes", notes); put("is_active", true)
+                        put("updated_at", ctx.sdk.nowIso())
+                    }
+                    ctx.sdk.enqueue("stand_beneficiary.save", "Person: $name", Entities.STAND_BENEFICIARIES, bid, opt) {
+                        put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel); put("national_id", nid)
+                        put("phone", phone); if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("notes", notes)
+                    }
+                    ctx.back()
+                })
+                if (existing != null) SecondaryButton("Remove", {
+                    ctx.sdk.enqueue("stand_beneficiary.remove", "Remove person: ${existing.fullName}", Entities.STAND_BENEFICIARIES, existing.id,
+                        buildJsonObject { put("id", existing.id); put("property", propertyId); put("full_name", existing.fullName); put("is_active", false) }) {
+                        put("beneficiary", existing.id)
+                    }
+                    ctx.back()
+                })
+            }
             if (!dobOk) Text("Date as YYYY-MM-DD", color = CrdcColors.Danger)
         }
     }

@@ -152,9 +152,9 @@ fun NewVoucherScreen(ctx: Ctx, poId: String?) {
                         Field("Unit price", ln.unitPrice, { lines[i] = ln.copy(unitPrice = it) }, Modifier.weight(1f), number = true)
                         Text("= $currency ${money(ln.total.toString())}", Modifier.weight(1f).padding(bottom = 12.dp), fontWeight = FontWeight.SemiBold)
                     }
-                    if (lines.size > 1) SecondaryButton("Remove this item", { lines.removeAt(i) })
+                    if (lines.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { zw.gov.chipingerdc.shared.ui.RemoveLink({ lines.removeAt(i) }) }
                 }
-                SecondaryButton("+ Add another item", { lines.add(VLine()) })
+                zw.gov.chipingerdc.shared.ui.AddAnotherLink("Add another item") { lines.add(VLine()) }
                 Text("Amount of the voucher: $currency ${money(amount.toString())}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             } else KeyValue("Amount (from the purchase order)", "$currency ${money(po.amount)}")
             ChoicePicker("Payment method", Choices.voucherMethods, method) { method = it }
@@ -282,7 +282,7 @@ fun OrderDetailScreen(ctx: Ctx, id: String) {
                     ctx.sdk.enqueue("po.receive", "Goods received ${o.number}", Entities.PURCHASE_ORDERS, o.id) { put("po", o.id); put("notes", v["notes"] ?: "") }
                 }
             }
-            if (o.status == "DELIVERED" && ctx.me.can("voucher.prepare")) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Prepare payment voucher for this order", onClick = { ctx.go(Screen.NewVoucher(o.id)) }) }
+            if (o.status == "DELIVERED" && ctx.me.can("voucher.prepare")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Prepare payment voucher for this order", onClick = { ctx.go(Screen.NewVoucher(o.id)) }) }
         }
     }
 }

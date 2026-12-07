@@ -191,7 +191,7 @@ fun AreaBoardScreen(ctx: Ctx, areaId: String) {
             }
             area?.gps?.takeIf { it.isNotBlank() }?.let { g -> item { LocationRow(g) } }
             if (ctx.me.can("accounts.manage")) item {
-                zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.ItemAction("+ Register a business") { ctx.go(Screen.RegisterBusiness(areaId)) }))
+                zw.gov.chipingerdc.shared.ui.MoreActions(listOf(zw.gov.chipingerdc.shared.ui.ItemAction("+ Register a business") { ctx.go(Screen.RegisterBusiness(areaId)) }), inTitle = false)
             }
             item {
                 val active = listOf(kind != "ALL", section != "ALL", show != "ALL").count { it }

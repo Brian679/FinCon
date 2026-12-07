@@ -151,12 +151,14 @@ fun PayrollScreen(ctx: Ctx) {
                         Kpi("Paid", moneyTotals(list, { it.currency }) { d(it.amountPaid) }, null, CrdcColors.Success, Modifier.weight(1f))
                         Kpi("Owed", moneyTotals(list, { it.currency }) { d(it.balance) }, null, CrdcColors.Danger, Modifier.weight(1f))
                     }
+                    if (ctx.me.can("payroll.manage") || (ctx.me.can("payroll.approve") && drafts > 0)) zw.gov.chipingerdc.shared.ui.SubmitRow {
                     if (ctx.me.can("payroll.manage")) PrimaryButton("Prepare payslips for ${monthName(period.first, period.second)}", onClick = {
                         ctx.sdk.enqueue("payroll.run", "Payroll ${period.second}/${period.first}") { put("year", period.first); put("month", period.second) }
                     })
-                    if (ctx.me.can("payroll.approve") && drafts > 0) PrimaryButton("Approve $drafts draft payslip(s)", color = CrdcColors.GreenDark, onClick = {
+                    if (ctx.me.can("payroll.approve") && drafts > 0) PrimaryButton("Approve $drafts draft payslip(s)", onClick = {
                         ctx.sdk.enqueue("payroll.approve", "Approve payroll ${period.second}/${period.first}") { put("year", period.first); put("month", period.second) }
                     })
+                    }
                 }
             }
             if (list.isEmpty()) item { Empty("No payslips for this month.") }

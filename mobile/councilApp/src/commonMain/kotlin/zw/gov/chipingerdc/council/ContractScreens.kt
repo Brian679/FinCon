@@ -63,7 +63,7 @@ fun ContractsScreen(ctx: Ctx) {
     }
     AppScreen("Contracted Personnel", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
-            if (data?.ctStr("can_issue") != "false") zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) }) }
+            if (data?.ctStr("can_issue") != "false") zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) }) }
             error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
             var q by remember { mutableStateOf("") }
             Field("Search", q, { q = it })
@@ -304,13 +304,15 @@ fun ContractDetailScreen(ctx: Ctx, id: Int) {
                 TermsFields(terms, options, chosen, editing = true)
                 SectionCard("Contract period") { Field("End date (YYYY-MM-DD)", terms.end, { terms.end = it }) }
                 FeatureChecks(options?.ctList("features").orEmpty(), chosen)
-                PrimaryButton("Save", onClick = {
-                    act(buildJsonObject {
-                        put("action", "update"); terms.put(this)
-                        putJsonArray("features") { chosen.forEach { add(JsonPrimitive(it)) } }
+                zw.gov.chipingerdc.shared.ui.SubmitRow {
+                    PrimaryButton("Save", onClick = {
+                        act(buildJsonObject {
+                            put("action", "update"); terms.put(this)
+                            putJsonArray("features") { chosen.forEach { add(JsonPrimitive(it)) } }
+                        })
                     })
-                })
-                SecondaryButton("Cancel", { editing = false; terms.load(r) })
+                    SecondaryButton("Cancel", { editing = false; terms.load(r) })
+                }
                 return@ScrollColumn
             }
             SectionCard("Contracted person") {

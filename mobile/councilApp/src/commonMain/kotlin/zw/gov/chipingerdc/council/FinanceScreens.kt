@@ -247,7 +247,7 @@ fun AccountDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("Ward", acc.ward?.toString())
                 KeyValue("Balance owed", "USD ${money(acc.balance)}")
             }
-            if (ctx.me.can("receipt.create")) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(acc.id, null)) }) }
+            if (ctx.me.can("receipt.create")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Receive payment", onClick = { ctx.go(Screen.NewReceiptFor(acc.id, null)) }) }
             SectionCard("Properties / stands") {
                 props.filter { it.account == acc.id }.forEach {
                     RowCard(if (it.hectares != null) "Farm ${it.standNumber}" else "Stand ${it.standNumber}",
@@ -317,24 +317,20 @@ fun LicenceDetailScreen(ctx: Ctx, id: String) {
                 if (lic.status in listOf("ISSUED", "EXPIRED")) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
                     val scope = androidx.compose.runtime.rememberCoroutineScope()
-                    SecondaryButton("Print licence (A4)", {
+                    zw.gov.chipingerdc.shared.ui.TopAction { SecondaryButton("Print licence (A4)", {
                         scope.launch {
                             runCatching { ctx.sdk.postJson("licences/${lic.id}/print-link/", buildJsonObject { }) }
                                 .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
                         }
-                    })
+                    }) }
                 }
             }
             when (licenceStage(ctx.me, lic)) {
                 "Inspection" -> SectionCard("Premises inspection") {
                     Field("Inspection findings", notes, { notes = it }, singleLine = false, minLines = 3)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.weight(1f)) {
-                            PrimaryButton("Passed", enabled = notes.isNotBlank(), onClick = { inspect(ctx, lic, true, notes) })
-                        }
-                        Row(Modifier.weight(1f)) {
-                            PrimaryButton("Failed", enabled = notes.isNotBlank(), color = CrdcColors.Danger, onClick = { inspect(ctx, lic, false, notes) })
-                        }
+                    zw.gov.chipingerdc.shared.ui.SubmitRow {
+                        PrimaryButton("Passed", enabled = notes.isNotBlank(), onClick = { inspect(ctx, lic, true, notes) })
+                        PrimaryButton("Failed", enabled = notes.isNotBlank(), color = CrdcColors.Danger, onClick = { inspect(ctx, lic, false, notes) })
                     }
                 }
                 "Approval" -> {

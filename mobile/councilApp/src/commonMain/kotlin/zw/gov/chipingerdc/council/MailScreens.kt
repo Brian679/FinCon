@@ -109,13 +109,13 @@ fun FilesCard(sdk: CouncilSdk, targetType: String, targetId: String, files: List
         }
         msg?.let { InfoBox(it.first, if (it.second) CrdcColors.Success else CrdcColors.Danger) }
         if (canAttach) {
-            if (!adding) PrimaryButton(addLabel, onClick = { adding = true }) else {
+            if (!adding) zw.gov.chipingerdc.shared.ui.AddAnotherLink(addLabel) { adding = true } else {
                 if (targetType != "correspondence") ChoicePicker("Type of file", FILE_KINDS.filter { it.first != "SCAN" }, kind) { kind = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Take photo", onClick = { camera() }, busy = busy) }
-                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SecondaryButton("Choose file", { picker() }) }
+                zw.gov.chipingerdc.shared.ui.SubmitRow {
+                    PrimaryButton("Take photo", onClick = { camera() }, busy = busy)
+                    SecondaryButton("Choose file", { picker() })
+                    SecondaryButton("Cancel", { adding = false })
                 }
-                SecondaryButton("Cancel", { adding = false })
             }
         }
     }
@@ -131,15 +131,16 @@ fun PendingFiles(files: MutableList<PickedFile>, label: String, addLabel: String
         files.toList().forEachIndexed { i, f ->
             Row(Modifier.fillMaxWidth().bottomRule().padding(vertical = 6.dp)) {
                 Text(f.name, Modifier.weight(1f), fontSize = 14.sp)
-                Text("${sizeLabel(f.bytes.size.toLong())}   Remove", fontSize = 12.sp, color = CrdcColors.Danger, modifier = Modifier.clickable { files.removeAt(i) })
+                Text(sizeLabel(f.bytes.size.toLong()), fontSize = 12.sp, color = CrdcColors.Muted, modifier = Modifier.padding(end = 8.dp))
+                zw.gov.chipingerdc.shared.ui.RemoveLink({ files.removeAt(i) })
             }
         }
-        if (!adding) PrimaryButton(addLabel, onClick = { adding = true }) else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PrimaryButton("Take photo", onClick = { camera() }) }
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SecondaryButton("Choose file", { picker() }) }
+        if (!adding) zw.gov.chipingerdc.shared.ui.AddAnotherLink(addLabel) { adding = true } else {
+            zw.gov.chipingerdc.shared.ui.SubmitRow {
+                PrimaryButton("Take photo", onClick = { camera() })
+                SecondaryButton("Choose file", { picker() })
+                SecondaryButton("Cancel", { adding = false })
             }
-            SecondaryButton("Cancel", { adding = false })
         }
     }
 }
@@ -213,7 +214,7 @@ fun LetterDetailScreen(ctx: Ctx, id: String) {
                     }
                 }
             if (canRoute) {
-                zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("Give task", onClick = { ctx.go(Screen.LetterAction(c.id, "task")) }) }
+                zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Give task", onClick = { ctx.go(Screen.LetterAction(c.id, "task")) }) }
             }
         }
     }

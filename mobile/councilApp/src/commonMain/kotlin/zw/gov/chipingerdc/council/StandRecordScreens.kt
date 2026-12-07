@@ -91,7 +91,7 @@ fun StandRecordScreen(ctx: Ctx, id: String) {
                 }
                 if (ctx.canEditStands()) zw.gov.chipingerdc.shared.ui.ObjectTools { PrimaryButton("+ Add a beneficiary", onClick = { ctx.go(Screen.StandPersonForm(p.id, null)) }) }
             }
-            if (owner != null) zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Owner's account", { ctx.go(Screen.AccountDetail(owner.id)) }) }
+            if (owner != null) zw.gov.chipingerdc.shared.ui.TopAction { SecondaryButton("Owner's account", { ctx.go(Screen.AccountDetail(owner.id)) }) }
         }
     }
 }
@@ -115,26 +115,28 @@ fun StandPersonFormScreen(ctx: Ctx, propertyId: String, id: String?) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = livesHere, onCheckedChange = { livesHere = it }); Text("Lives / works at this stand")
             }
-            PrimaryButton("Save", enabled = name.isNotBlank() && (dob.isBlank() || Regex("""\d{4}-\d{2}-\d{2}""").matches(dob)), onClick = {
-                val bid = id ?: ctx.sdk.newId()
-                val opt = buildJsonObject {
-                    put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel)
-                    put("relationship_label", Choices.relationships2.first { it.first == rel }.second); put("national_id", nid); put("phone", phone)
-                    if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("is_active", true); put("updated_at", ctx.sdk.nowIso())
-                }
-                ctx.sdk.enqueue("stand_beneficiary.save", "Beneficiary: $name", Entities.STAND_BENEFICIARIES, bid, opt) {
-                    put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel); put("national_id", nid)
-                    put("phone", phone); if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere)
-                }
-                ctx.back()
-            })
-            if (existing != null) SecondaryButton("Remove", {
-                ctx.sdk.enqueue("stand_beneficiary.remove", "Remove beneficiary: ${existing.fullName}", Entities.STAND_BENEFICIARIES, existing.id,
-                    buildJsonObject { put("id", existing.id); put("property", propertyId); put("full_name", existing.fullName); put("is_active", false) }) {
-                    put("beneficiary", existing.id)
-                }
-                ctx.back()
-            })
+            zw.gov.chipingerdc.shared.ui.SubmitRow {
+                PrimaryButton("Save", enabled = name.isNotBlank() && (dob.isBlank() || Regex("""\d{4}-\d{2}-\d{2}""").matches(dob)), onClick = {
+                    val bid = id ?: ctx.sdk.newId()
+                    val opt = buildJsonObject {
+                        put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel)
+                        put("relationship_label", Choices.relationships2.first { it.first == rel }.second); put("national_id", nid); put("phone", phone)
+                        if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere); put("is_active", true); put("updated_at", ctx.sdk.nowIso())
+                    }
+                    ctx.sdk.enqueue("stand_beneficiary.save", "Beneficiary: $name", Entities.STAND_BENEFICIARIES, bid, opt) {
+                        put("id", bid); put("property", propertyId); put("full_name", name); put("relationship", rel); put("national_id", nid)
+                        put("phone", phone); if (dob.isNotBlank()) put("date_of_birth", dob); put("lives_here", livesHere)
+                    }
+                    ctx.back()
+                })
+                if (existing != null) SecondaryButton("Remove", {
+                    ctx.sdk.enqueue("stand_beneficiary.remove", "Remove beneficiary: ${existing.fullName}", Entities.STAND_BENEFICIARIES, existing.id,
+                        buildJsonObject { put("id", existing.id); put("property", propertyId); put("full_name", existing.fullName); put("is_active", false) }) {
+                        put("beneficiary", existing.id)
+                    }
+                    ctx.back()
+                })
+            }
         }
     }
 }

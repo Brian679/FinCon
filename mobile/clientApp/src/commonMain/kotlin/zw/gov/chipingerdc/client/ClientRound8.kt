@@ -1,5 +1,7 @@
 package zw.gov.chipingerdc.client
 
+import androidx.compose.foundation.layout.padding
+import zw.gov.chipingerdc.shared.ui.bottomRule
 import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.matching
@@ -492,7 +494,7 @@ fun PlanDetailScreen(ctx: CCtx, id: String) {
             SectionCard("Drawings") {
                 KeyValue("Files", p.files.joinToString("\n") { it.name }.ifBlank { p.drawingName.ifBlank { "None" } })
                 if (p.reference != "(sending)" && p.status in listOf("SUBMITTED", "REVIEW"))
-                    SecondaryButton(if (p.files.isEmpty() && p.drawingName.isBlank()) "Attach files" else "Add a file", { pick() })
+                    zw.gov.chipingerdc.shared.ui.AddAnotherLink(if (p.files.isEmpty() && p.drawingName.isBlank()) "Add a file" else "Add another file") { pick() }
             }
             zw.gov.chipingerdc.shared.ui.MoreActions(planActions(ctx, p) { ctx.back() })
         }
@@ -515,9 +517,15 @@ fun NewPlanScreen(ctx: CCtx) {
             ChoicePicker("Development", Choices.devTypes, type) { type = it }
             Field("Description", description, { description = it }, singleLine = false, minLines = 3)
             Field("Floor area (m²)", area, { area = it }, number = true)
-            KeyValue("Files (${files.size})", files.joinToString("\n") { it.name }.ifBlank { "None" })
-            SecondaryButton(if (files.isEmpty()) "Choose file" else "Add a file", { pick() })
-            if (files.isNotEmpty()) SecondaryButton("Remove last file", { files = files.dropLast(1) })
+            SectionCard("Files") {
+                files.forEach { f ->
+                    Row(Modifier.fillMaxWidth().bottomRule().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(f.name, Modifier.weight(1f), fontSize = 14.sp)
+                        zw.gov.chipingerdc.shared.ui.RemoveLink({ files = files - f })
+                    }
+                }
+                zw.gov.chipingerdc.shared.ui.AddAnotherLink(if (files.isEmpty()) "Add a file" else "Add another file") { pick() }
+            }
             PrimaryButton("Submit", enabled = stand.isNotBlank() && location.isNotBlank() && description.isNotBlank(), onClick = {
                 val id = ctx.sdk.newId()
                 val opt = buildJsonObject {

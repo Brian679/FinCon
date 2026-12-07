@@ -86,7 +86,7 @@ fun TaskDetailScreen(ctx: Ctx, id: String) {
                 Text(task.description)
                 if (task.localNote != null) InfoBox(task.localNote!!)
             }
-            task.letter?.let { l -> zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Open the letter", { ctx.go(Screen.CorrespondenceDetail(l)) }) } }
+            task.letter?.let { l -> zw.gov.chipingerdc.shared.ui.TopAction { SecondaryButton("Open the letter", { ctx.go(Screen.CorrespondenceDetail(l)) }) } }
             if (task.assignedTo == ctx.me.id && task.status in listOf("OPEN", "IN_PROGRESS") && task.localNote == null)
                 ActionPanel("Done?", listOf(FieldSpec("comment", "What was done", "multiline")), listOf("done" to "Mark as done")) { _, v ->
                     ctx.sdk.markPending(Entities.TASKS, task.id, "Processing")
@@ -167,9 +167,11 @@ fun ComplaintDetailScreen(ctx: Ctx, id: String) {
             }
             if (cp.status != "CLOSED" && cp.localNote == null) SectionCard("Action") {
                 Field("Note / feedback to client", note, { note = it }, singleLine = false, minLines = 2)
-                if (cp.acknowledgedAt == null) PrimaryButton("Acknowledge", color = CrdcColors.Warning, onClick = { act("acknowledge") })
-                if (cp.status != "RESOLVED") PrimaryButton("Mark resolved", enabled = note.isNotBlank(), onClick = { act("resolve") })
-                if (cp.status == "RESOLVED") SecondaryButton("Close", { act("close") })
+                zw.gov.chipingerdc.shared.ui.SubmitRow {
+                    if (cp.acknowledgedAt == null) PrimaryButton("Acknowledge", onClick = { act("acknowledge") })
+                    if (cp.status != "RESOLVED") PrimaryButton("Mark resolved", enabled = note.isNotBlank(), onClick = { act("resolve") })
+                    if (cp.status == "RESOLVED") PrimaryButton("Close", onClick = { act("close") })
+                }
             }
         }
     }
@@ -261,9 +263,11 @@ fun RequestDetailScreen(ctx: Ctx, id: String) {
             }
             if (sr.status !in listOf("CLOSED", "REJECTED") && sr.localNote == null) SectionCard("Field update") {
                 Field("Work done / note", note, { note = it }, singleLine = false, minLines = 2)
-                if (sr.status in listOf("REPORTED", "ASSIGNED")) PrimaryButton("Start work", color = CrdcColors.Warning, onClick = { act("start") })
-                if (sr.status != "RESOLVED") PrimaryButton("Mark resolved", enabled = note.isNotBlank(), onClick = { act("resolve") })
-                if (sr.status == "RESOLVED") SecondaryButton("Close", { act("close") })
+                zw.gov.chipingerdc.shared.ui.SubmitRow {
+                    if (sr.status in listOf("REPORTED", "ASSIGNED")) PrimaryButton("Start work", onClick = { act("start") })
+                    if (sr.status != "RESOLVED") PrimaryButton("Mark resolved", enabled = note.isNotBlank(), onClick = { act("resolve") })
+                    if (sr.status == "RESOLVED") PrimaryButton("Close", onClick = { act("close") })
+                }
             }
         }
     }

@@ -203,10 +203,11 @@ fun PaymentScreen(ctx: CCtx, reference: String) {
                 when (p.status) {
                     "PENDING" -> {
                         Text("Awaiting approval on ${p.phone}", fontWeight = FontWeight.SemiBold)
-                        if (p.provider == "simulated") {
-                            PrimaryButton("Confirm payment", onClick = { scope.launch { call("confirm") } })
-                        } else PrimaryButton("Check status", onClick = { scope.launch { call("check") } })
-                        SecondaryButton("Cancel payment", { scope.launch { call("cancel") } })
+                        zw.gov.chipingerdc.shared.ui.SubmitRow {
+                            if (p.provider == "simulated") PrimaryButton("Confirm payment", onClick = { scope.launch { call("confirm") } })
+                            else PrimaryButton("Check status", onClick = { scope.launch { call("check") } })
+                            SecondaryButton("Cancel payment", { scope.launch { call("cancel") } })
+                        }
                     }
                     "PAID" -> {
                         val nums = p.receiptNumbers.ifEmpty { listOfNotNull(p.receiptNumber) }
@@ -280,14 +281,14 @@ fun LicencesScreen(ctx: CCtx) {
                     KeyValue("Fee", "USD ${money(l.fee)}")
                     if (l.expiryDate != null) KeyValue("Expires", prettyDate(l.expiryDate))
                     if (l.rejectionReason.isNotBlank()) KeyValue("Reason", l.rejectionReason)
-                    if (l.status in listOf("ISSUED", "EXPIRED")) SecondaryButton("Print", {
+                    if (l.status in listOf("ISSUED", "EXPIRED")) zw.gov.chipingerdc.shared.ui.ObjectTools { SecondaryButton("Print", {
                         printError = null
                         scope.launch {
                             runCatching { ctx.sdk.postJson("licences/${l.id}/print-link/", buildJsonObject { }) }
                                 .onSuccess { r -> (r["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { uri.openUri(it) } }
                                 .onFailure { printError = userError(it) }
                         }
-                    })
+                    }) }
                 }
             }
         }
@@ -404,8 +405,10 @@ fun NotificationDetailScreen(ctx: CCtx, id: String) {
             val letter = Regex("/stands/([0-9a-fA-F-]{36})/letter/").find(x.link)?.groupValues?.get(1)
             val uri = androidx.compose.ui.platform.LocalUriHandler.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()
-            if (letter != null) PrimaryButton("View Approval Letter", onClick = { openStandLetter(ctx, letter, scope, uri) })
-            if (x.link.startsWith("/portal/stands")) SecondaryButton("Open Stand Applications", { ctx.go(CScreen.Stands) })
+            if (letter != null || x.link.startsWith("/portal/stands")) zw.gov.chipingerdc.shared.ui.SubmitRow {
+                if (letter != null) PrimaryButton("View approval letter", onClick = { openStandLetter(ctx, letter, scope, uri) })
+                if (x.link.startsWith("/portal/stands")) SecondaryButton("Open stand applications", { ctx.go(CScreen.Stands) })
+            }
         }
     }
 }

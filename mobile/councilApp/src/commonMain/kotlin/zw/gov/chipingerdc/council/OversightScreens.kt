@@ -254,10 +254,10 @@ fun NewRequisitionScreen(ctx: Ctx) {
                         Field("Qty", row.quantity, { row.quantity = it }, Modifier.weight(1f), number = true)
                         Field("Unit cost (USD)", row.unitCost, { row.unitCost = it }, Modifier.weight(1f), number = true)
                     }
-                    if (rows.size > 1) SecondaryButton("Remove item", { rows.removeAt(i) })
+                    if (rows.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { zw.gov.chipingerdc.shared.ui.RemoveLink({ rows.removeAt(i) }) }
                 }
             }
-            SecondaryButton("+ Add item", { rows.add(ItemRow()) })
+            zw.gov.chipingerdc.shared.ui.AddAnotherLink("Add another item") { rows.add(ItemRow()) }
             Text("Total: USD ${money(total.toString())}", fontSize = 16.sp)
             val valid = purpose.isNotBlank() && rows.all { it.description.isNotBlank() && (it.unitCost.toDoubleOrNull() ?: 0.0) > 0 }
             PrimaryButton("Submit for approval", enabled = valid, onClick = {
