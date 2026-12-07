@@ -78,7 +78,7 @@ fun StandsScreen(ctx: Ctx) {
         Tabs(listOf("WAITING" to "Waiting List (${count("WAITING")})", "SHORTLISTED" to "Shortlisted (${count("SHORTLISTED")})",
             "APPROVED" to "Awaiting Payment (${count("APPROVED")})", "ALLOCATED" to "Allocated (${count("ALLOCATED")})",
             "CLOSED" to "Closed", "ALL" to "All"), tab) { tab = it }
-        Field("Search", q, { q = it }, Modifier.padding(12.dp))
+        ListSearch(q, Modifier.padding(12.dp)) { q = it }
         ListScreen {
             if (shown.isEmpty()) item { Empty("No applications.") }
             items(shown, key = { it.id }) { s ->

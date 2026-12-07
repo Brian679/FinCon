@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.CrdcColors
@@ -41,7 +42,7 @@ fun CeoAwaitingScreen(ctx: Ctx) {
     AppScreen("Awaiting the CEO", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         ScrollColumn {
             error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
-            Field("Search", q, { q = it })
+            ListSearch(q) { q = it }
             val shown = items.orEmpty().filter { q.isBlank() || it.toString().contains(q.trim(), ignoreCase = true) }
             if (items != null && shown.isEmpty()) Text("Nothing is awaiting the CEO.", color = CrdcColors.Muted)
             shown.forEach { i -> RowCard("${i.aw("kind")} ${i.aw("ref")}", i.aw("text"), null, i.aw("stage"), "PENDING") }

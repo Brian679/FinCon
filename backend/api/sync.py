@@ -53,6 +53,7 @@ def _receipt_scope(user):
 
 def _requisition_scope(user):
     qs = Requisition.objects.prefetch_related("items").select_related("requested_by")
+    qs = qs.exclude(Q(status=Requisition.Status.DRAFT) & ~Q(requested_by=user))
     if user.has_cap("finance.view_all", "procurement.order") or user.is_ceo:
         return qs
     if user.is_head:

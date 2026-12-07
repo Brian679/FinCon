@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.put
 import zw.gov.chipingerdc.shared.model.Certificate
 import zw.gov.chipingerdc.shared.model.Entities
+import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.ActionPanel
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.CrdcColors
@@ -36,7 +37,7 @@ fun CertificatesToIssueScreen(ctx: Ctx) {
     var q by remember { mutableStateOf("") }
     val list by ctx.sdk.search(Entities.CERTIFICATES, q, Certificate.serializer()).collectAsState(initial = emptyList())
     AppScreen("Letters & certificates", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        Field("Search", q, { q = it }, Modifier.padding(12.dp))
+        ListSearch(q, Modifier.padding(12.dp)) { q = it }
         ListScreen {
             if (list.isEmpty()) item { Empty("No requests.") }
             items(list.sortedWith(compareBy({ if (it.status == "PROCESSING") 0 else 1 }, { it.createdAt })), key = { it.id }) { c ->

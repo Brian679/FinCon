@@ -1,5 +1,6 @@
 package zw.gov.chipingerdc.council
 
+import zw.gov.chipingerdc.shared.ui.ListSearch
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -49,14 +50,14 @@ fun StandRecordsScreen(ctx: Ctx) {
             people.any { it.property == p.id && (it.fullName.contains(t, true) || it.nationalId.contains(t, true)) }
     }.sortedWith(compareBy({ it.areaName.ifBlank { it.location } }, { it.standNumber }))
     AppScreen("Stands, houses & farms", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        Field("Search stand, place, owner or beneficiary", q, { q = it }, Modifier.padding(12.dp))
+        ListSearch(q, Modifier.padding(12.dp), label = "Search stand, place, owner or beneficiary") { q = it }
         ListScreen {
             if (list.isEmpty()) item { Empty("No matching records.") }
             items(list.take(300), key = { it.id }) { p ->
                 val n = people.count { it.property == p.id && it.isActive }
                 RowCard("Stand ${p.standNumber} · ${p.areaName.ifBlank { p.location }}",
                     "${p.accountName} · ${p.accountNumber}\n${p.landUseLabel}${p.businessName.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}",
-                    "$n beneficiar${if (n == 1) "y" else "ies"}", null, null, actions = rowActions(ctx, Screen.StandRecord(p.id))) { ctx.go(Screen.StandRecord(p.id)) }
+                    if (n > 0) "$n beneficiar${if (n == 1) "y" else "ies"}" else null, null, null, actions = rowActions(ctx, Screen.StandRecord(p.id))) { ctx.go(Screen.StandRecord(p.id)) }
             }
         }
     }

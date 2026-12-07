@@ -32,3 +32,14 @@ class SweepFixTests(CouncilTestCase):
         self.assertEqual(self.web("ceo.pa").get(reverse("departments:leave_detail", args=[lv.pk])).status_code, 200)
         LeaveRequest.objects.filter(pk=lv.pk).update(stage="HR")
         self.assertEqual(self.web("ceo.pa").get(reverse("departments:leave_detail", args=[lv.pk])).status_code, 404)
+
+    def test_other_peoples_draft_requisitions_stay_private(self):
+        draft = Requisition.objects.alive().filter(status=Requisition.Status.DRAFT).exclude(requested_by=self.user("ceo")).first()
+        if draft is None:
+            self.skipTest("no draft requisition in the demo data")
+        ceo = self.web("ceo")
+        self.assertNotIn(draft.number, ceo.get(reverse("finance:requisitions")).content.decode())
+        self.assertEqual(ceo.get(reverse("finance:requisition", args=[draft.pk])).status_code, 404)
+        self.assertEqual(self.web(draft.requested_by.username).get(reverse("finance:requisition", args=[draft.pk])).status_code, 200)
+        from api.sync import _requisition_scope
+        self.assertFalse(_requisition_scope(self.user("ceo")).filter(pk=draft.pk).exists())

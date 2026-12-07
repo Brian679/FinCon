@@ -536,6 +536,7 @@ class RequisitionList(GenericListView):
 
     def scope(self, qs):
         u = self.request.user
+        qs = qs.exclude(Q(status=Requisition.Status.DRAFT) & ~Q(requested_by=u))
         if u.has_cap("finance.view_all", "procurement.order") or u.is_ceo:
             return qs
         if u.is_head:
@@ -574,6 +575,13 @@ class RequisitionDetail(GenericDetailView):
     fields = [("Department", "department"), ("Requested by", "requested_by"), ("Date", "created_at"), ("Purpose", "purpose"),
               ("Budget vote", "budget_line"), ("Total (USD)", "total"),
               ("Rejection reason", "rejection_reason")]
+
+    def scope(self, qs):
+        # the same people who see it in the list, plus whoever has it waiting for their decision
+        u = self.request.user
+        mine = RequisitionList.scope(self, qs)
+        waiting = [r.pk for r in qs.exclude(status__in=["DRAFT", "APPROVED", "ORDERED", "REJECTED", "CANCELLED"]) if services.requisition_next_action(u, r)]
+        return qs.filter(Q(pk__in=mine.values("pk")) | Q(pk__in=waiting))
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

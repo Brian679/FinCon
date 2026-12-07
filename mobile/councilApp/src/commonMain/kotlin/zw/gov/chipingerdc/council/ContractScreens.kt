@@ -25,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.userError
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.CrdcColors
@@ -66,7 +67,7 @@ fun ContractsScreen(ctx: Ctx) {
             if (data?.ctStr("can_issue") != "false") zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("Engage contracted personnel", onClick = { ctx.go(Screen.NewContract) }) }
             error?.let { Message(it, MessageKind.WARNING); SecondaryButton("Try again", { reload++ }) }
             var q by remember { mutableStateOf("") }
-            Field("Search", q, { q = it })
+            ListSearch(q) { q = it }
             val rows = data?.ctList("contracts").orEmpty().filter { c -> q.isBlank() || c.toString().contains(q.trim(), ignoreCase = true) }
             if (data != null && rows.isEmpty()) Text("No contracted personnel.", color = CrdcColors.Muted)
             rows.forEach { c ->

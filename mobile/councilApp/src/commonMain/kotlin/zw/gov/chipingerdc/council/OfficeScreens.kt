@@ -67,6 +67,7 @@ import zw.gov.chipingerdc.shared.ui.SecondaryButton
 import zw.gov.chipingerdc.shared.ui.SectionCard
 import zw.gov.chipingerdc.shared.ui.StatusChip
 import zw.gov.chipingerdc.shared.ui.bottomRule
+import zw.gov.chipingerdc.shared.ui.Caption
 import zw.gov.chipingerdc.shared.ui.money
 import zw.gov.chipingerdc.shared.ui.prettyDate
 
@@ -244,14 +245,14 @@ fun OrdersScreen(ctx: Ctx) {
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (ready.isNotEmpty() && ctx.me.can("procurement.order")) {
-                item { Text("  Approved requisitions waiting for an order", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
+                item { Caption("Approved requisitions waiting for an order") }
                 items(ready.matching(listQuery), key = { "r" + it.id }) { r ->
                     RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel}", "USD ${money(r.total)}", "Issue order", "APPROVED", actions = rowActions(ctx, Screen.RequisitionDetail(r.id))) { ctx.go(Screen.RequisitionDetail(r.id)) }
                 }
             }
-            item { Text("  Orders", fontSize = 13.sp, color = CrdcColors.Muted, modifier = Modifier.padding(8.dp)) }
+            if (ready.isNotEmpty() && ctx.me.can("procurement.order")) item { Caption("Orders") }
             if (list.isEmpty()) item { Empty("No purchase orders.") }
-            items(list, key = { it.id }) { po -> RowCard(po.supplierName, "${po.number} · ${po.requisitionNumber} · ${po.requisitionPurpose.take(40)}",
+            items(list.matching(listQuery), key = { it.id }) { po -> RowCard(po.supplierName, "${po.number} · ${po.requisitionNumber} · ${po.requisitionPurpose.take(40)}",
                 "${po.currency} ${money(po.amount)}", po.statusLabel, po.status, po.localNote) { ctx.go(Screen.OrderDetail(po.id)) } }
         }
     }
@@ -392,7 +393,7 @@ fun StaffScreen(ctx: Ctx) {
     val shown = staff.filter { it.isActive && (q.isBlank() || it.fullName.contains(q, true) || it.roleLabel.contains(q, true)) }
         .sortedWith(compareBy({ it.department }, { it.fullName }))
     AppScreen("Staff directory", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        Field("Search name or role", q, { q = it }, Modifier.padding(12.dp))
+        ListSearch(q, Modifier.padding(12.dp), label = "Search name or role") { q = it }
         ListScreen {
             if (shown.isEmpty()) item { Empty("No staff.") }
             items(shown, key = { it.id }) { s ->
@@ -476,7 +477,12 @@ fun ExecutiveScreen(ctx: Ctx) {
         SectionCard("Service standards – last 90 days") {
             d.rows("charter").forEach { r ->
                 val pct = r["pct"]?.jsonPrimitive?.intOrNull
-                KeyValue(r.str("label"), (pct?.let { "$it%" } ?: "—") + " of ${r.str("count")}")
+                Row(Modifier.fillMaxWidth().bottomRule().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                    Text(r.str("label"), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text((pct?.let { "$it%" } ?: "—") + " of ${r.str("count")}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = when { pct == null -> CrdcColors.Muted; pct >= 80 -> CrdcColors.Success; pct >= 50 -> CrdcColors.Warning; else -> CrdcColors.Danger },
+                        modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
         SectionCard("Departments") {
@@ -497,11 +503,11 @@ fun AuditTrailScreen(ctx: Ctx) {
     var q by remember { mutableStateOf("") }
     var path by remember { mutableStateOf("audit/") }
     OnlineScreen(ctx, "Audit trail", path) { d ->
-        Field("Search user, record or message", q, { q = it })
+        ListSearch(q, Modifier, label = "Search user, record or message") { q = it }
         SecondaryButton("Search", { path = "audit/?q=${q.trim().replace(" ", "+")}" })
         d.rows("items").forEach { r ->
             Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.White).bottomRule().padding(vertical = 6.dp)) {
-                Text("${r.str("action")} · ${r.str("object").ifBlank { r.str("model") }}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(listOf(r.str("action"), r.str("object").ifBlank { r.str("model") }).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text("${r.str("user")} · ${prettyDate(r.str("when"))} · ${r.str("channel")}", fontSize = 11.sp, color = CrdcColors.Muted)
                 if (r.str("message").isNotBlank()) Text(r.str("message"), fontSize = 12.sp)
             }
@@ -520,7 +526,14 @@ fun DataHubScreen(ctx: Ctx) {
             SectionCard("Data quality") {
                 checks.forEach { c ->
                     val n = c.str("count").toIntOrNull() ?: 0
-                    KeyValue(n.toString(), "${c.str("title")} – ${c.str("department")}")
+                    Row(Modifier.fillMaxWidth().bottomRule().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text(c.str("title"), fontSize = 13.sp)
+                            Text(c.str("department"), fontSize = 11.sp, color = CrdcColors.Muted)
+                        }
+                        Text(n.toString(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (n > 0) CrdcColors.Danger else CrdcColors.Success, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }

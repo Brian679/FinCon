@@ -33,6 +33,7 @@ import zw.gov.chipingerdc.shared.model.Receipt
 import zw.gov.chipingerdc.shared.model.Requisition
 import zw.gov.chipingerdc.shared.model.RevenueHead
 import zw.gov.chipingerdc.shared.model.Voucher
+import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.AppScreen
 import zw.gov.chipingerdc.shared.ui.ChoicePicker
 import zw.gov.chipingerdc.shared.ui.CrdcColors
@@ -84,9 +85,9 @@ fun ReceiptFormScreen(ctx: Ctx, accountId: String?, billId: String?) {
             if (done != null) InfoBox(done!!, CrdcColors.Success)
             SectionCard("Payer") {
                 if (account == null) {
-                    Field("Search account no., name, phone or stand", search, { search = it })
+                    ListSearch(search, Modifier, label = "Search account no., name, phone or stand") { search = it }
                     if (search.length >= 2) found.take(6).forEach { a ->
-                        RowCard(a.name, "${a.accountNumber} · Ward ${a.ward ?: "-"}", "USD ${money(a.balance)}") { account = a; search = "" }
+                        RowCard(a.name, listOfNotNull(a.accountNumber, a.ward?.let { "Ward $it" }).joinToString(" · "), "USD ${money(a.balance)}") { account = a; search = "" }
                     }
                     Field("…or walk-in payer name", payer, { payer = it })
                 } else {
@@ -151,7 +152,7 @@ fun ReceiptsScreen(ctx: Ctx) {
     var q by remember { mutableStateOf("") }
     val list by ctx.sdk.search(Entities.RECEIPTS, q, Receipt.serializer()).collectAsState(initial = emptyList())
     AppScreen("Receipts", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        Field("Search", q, { q = it }, Modifier.padding(12.dp))
+        ListSearch(q, Modifier.padding(12.dp)) { q = it }
         ListScreen {
             if (list.isEmpty()) item { Empty("No receipts.") }
             items(list, key = { it.id }) { r ->
@@ -214,14 +215,14 @@ fun AccountsScreen(ctx: Ctx) {
     val list = if (show == "DEBTORS") found.filter { owed(it) > 0.005 }.sortedByDescending(owed) else found
     AppScreen("Client accounts", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("Search account no., name, phone, ID", q, { q = it })
+            ListSearch(q, Modifier, label = "Search account no., name, phone, ID") { q = it }
             ChoicePicker("Show", listOf("DEBTORS" to "Debtors – largest balance first", "ALL" to "All accounts"), show) { show = it }
             if (show == "DEBTORS") Text("${list.size} debtors · USD ${money(list.sumOf(owed).toString())} owed", fontSize = 13.sp, color = CrdcColors.Medium)
         }
         ListScreen {
             if (list.isEmpty()) item { Empty("No accounts found.") }
             items(list, key = { it.id }) { a ->
-                RowCard(a.name, "${a.accountNumber} · ${a.accountTypeLabel} · Ward ${a.ward ?: "-"} · ${a.phone}", "USD ${money(a.balance)}",
+                RowCard(a.name, listOfNotNull(a.accountNumber, a.accountTypeLabel, a.ward?.let { "Ward $it" }, a.phone.ifBlank { null }).joinToString(" · "), "USD ${money(a.balance)}",
                     a.statusLabel, a.status, actions = rowActions(ctx, Screen.AccountDetail(a.id))) { ctx.go(Screen.AccountDetail(a.id)) }
             }
         }
@@ -280,7 +281,7 @@ fun LicencesScreen(ctx: Ctx) {
     var q by remember { mutableStateOf("") }
     val list by ctx.sdk.search(Entities.LICENCES, q, Licence.serializer()).collectAsState(initial = emptyList())
     AppScreen(if (ctx.me.can("licence.view")) "Licences" else "Shop health inspections", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        Field("Search business, number, premises", q, { q = it }, Modifier.padding(12.dp))
+        ListSearch(q, Modifier.padding(12.dp), label = "Search business, number, premises") { q = it }
         ListScreen {
             if (list.isEmpty()) item { Empty("No licences.") }
             items(list, key = { it.id }) { l ->

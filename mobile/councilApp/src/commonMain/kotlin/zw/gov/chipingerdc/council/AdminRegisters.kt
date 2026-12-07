@@ -92,7 +92,7 @@ val ADMIN_REGISTERS: List<RegisterSpec> = listOf(
             (if (dueWithin(it.v("insurance_expiry"), 30)) "\nInsurance due ${prettyDate(it.v("insurance_expiry"))}" else "") },
         tone = { when {
             it.v("status") != "ACTIVE" -> "BROKEN"
-            dueWithin(it.v("licence_expiry"), 30) || dueWithin(it.v("insurance_expiry"), 30) -> "URGENT"
+            dueWithin(it.v("licence_expiry"), 30) || dueWithin(it.v("insurance_expiry"), 30) -> "DUE"
             else -> "ACTIVE" } }),
     RegisterSpec("vehicle_trips", "vehicle_trips", "Vehicle Logbook", "trip", listOf("fleet.view", "fleet.manage"), listOf("fleet.manage"),
         listOf(RField("vehicle", "Vehicle", "pick", required = true, ref = "vehicles|reg_number"), RField("driver", "Driver", "employee", required = true),

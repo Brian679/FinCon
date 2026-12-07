@@ -22,6 +22,7 @@ import kotlinx.serialization.json.put
 import zw.gov.chipingerdc.shared.model.ClientAccount
 import zw.gov.chipingerdc.shared.model.Entities
 import zw.gov.chipingerdc.shared.model.StaffMember
+import zw.gov.chipingerdc.shared.ui.ListSearch
 import zw.gov.chipingerdc.shared.ui.ActionPanel
 import zw.gov.chipingerdc.shared.ui.LocationRow
 import zw.gov.chipingerdc.shared.ui.GpsField
@@ -73,6 +74,11 @@ private val species = listOf("ELEPHANT" to "Elephant", "BUFFALO" to "Buffalo", "
     "CROC" to "Crocodile", "SABLE" to "Sable", "KUDU" to "Kudu", "ELAND" to "Eland", "IMPALA" to "Impala", "ZEBRA" to "Zebra", "WATERBUCK" to "Waterbuck",
     "BUSHBUCK" to "Bushbuck", "HYENA" to "Spotted hyena", "BABOON" to "Baboon", "WILDDOG" to "Painted (wild) dog", "OTHER" to "Other")
 
+/** Drops empty parts of a " · " separated line (a blank field must not leave "a ·  · b" or a trailing dot). */
+fun tidyLine(text: String): String = text.split("\n").map { line ->
+    line.split(" · ").map { it.trim() }.filter { it.isNotEmpty() && it != "null" && it != "-" }.joinToString(" · ")
+}.filter { it.isNotBlank() }.joinToString("\n")
+
 private fun ward(o: JsonObject) = o.s("ward").ifBlank { "-" }
 
 val REGISTERS: Map<String, RegisterSpec> = (listOf(
@@ -95,7 +101,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
     RegisterSpec("trophy_hunts", Entities.TROPHY_HUNTS, "Trophy hunts (CAMPFIRE)", "hunt", listOf("hunts.view", "hunts.manage"), listOf("hunts.manage"),
         emptyList(),
         line = { "${it.s("species_label")} – ${it.s("client_name")}" to "${it.s("reference")} · ${it.s("operator_name")} · ward ${ward(it)}\n${prettyDate(it.s("hunt_date"))} · PH ${it.s("professional_hunter")}" },
-        amount = { "$" + money(it.s("trophy_fee")) },
+        amount = { "USD " + money(it.s("trophy_fee")) },
         extra = { listOf("Species" to it.s("species_label"), "Safari operator" to it.s("operator_name"), "Professional hunter" to it.s("professional_hunter"),
             "Client" to "${it.s("client_name")} (${it.s("client_nationality")})", "Hunt date" to prettyDate(it.s("hunt_date")), "Ward" to ward(it),
             "Trophy" to it.s("trophy_details"), "Trophy fee" to "USD ${money(it.s("trophy_fee"))}",
@@ -177,7 +183,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("notes", "Notes")),
         line = { "Stand ${it.s("stand_number")} – ${it.s("area_name")}" to "${it.s("stand_type_label")} · ${it.s("size_sqm")} m²" +
             (it.s("applicant_name").takeIf { n -> n.isNotBlank() }?.let { n -> "\nFor $n" } ?: "") },
-        amount = { "$" + money(it.s("price")) },
+        amount = { "USD " + money(it.s("price")) },
         tone = { when (it.s("status")) { "AVAILABLE" -> "ACTIVE"; "RESERVED" -> "PENDING"; else -> "CLOSED" } }),
     RegisterSpec("stand_layouts", Entities.STAND_LAYOUTS, "Layout plans & stand surveys", "layout plan", listOf("stands.view", "stands.manage"), listOf("stands.manage"),
         listOf(RField("name", "Layout name", required = true), RField("area", "Business centre", "area", required = true),
@@ -212,7 +218,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
         extra = { listOf("Action" to it.s("action_label"), "Inspector" to it.s("inspector_name")) }),
     RegisterSpec("fines", Entities.FINES, "Fines & penalties", "fine", listOf("fines.view", "fines.issue"), listOf("fines.issue"), emptyList(),
         line = { "${it.s("offender_name")} – ${it.s("offence_name").substringBefore(" (")}" to "${it.s("reference")} · ${prettyDate(it.s("date"))} · ${it.s("location")}\nIssued by ${it.s("issued_by_name")}" },
-        amount = { "$" + money(it.s("amount")) },
+        amount = { "USD " + money(it.s("amount")) },
         tone = { when (it.s("status")) { "ISSUED" -> "UNPAID"; "COURT" -> "URGENT"; "WAIVED" -> "WAITING"; else -> it.s("status") } },
         extra = { listOf("Offence" to it.s("offence_name"), "Offender" to it.s("offender_name"), "ID" to it.s("national_id"), "Phone" to it.s("phone"),
             "Vehicle" to it.s("vehicle_reg"), "Where" to "${it.s("location")}, ward ${ward(it)}", "Date" to prettyDate(it.s("date")),
@@ -246,7 +252,7 @@ val REGISTERS: Map<String, RegisterSpec> = (listOf(
             RField("title", "Work to be done", required = true), RField("location", "Location", required = true), RField("ward", "Ward", "int"),
             RField("description", "Details", "multiline"), RField("assigned_to", "Give the job to", "staff"), RField("due_date", "Due (YYYY-MM-DD)", "date")),
         line = { it.s("title") to "${it.s("reference")} · ${it.s("kind_label")} · ${it.s("location")}\n${it.s("assigned_to_name").ifBlank { "not assigned" }} · due ${prettyDate(it.s("due_date"))}" },
-        amount = { if (it.s("cost") !in listOf("", "0", "0.00")) "$" + money(it.s("cost")) else null },
+        amount = { if (it.s("cost") !in listOf("", "0", "0.00")) "USD " + money(it.s("cost")) else null },
         tone = { when (it.s("status")) { "CLOSED" -> "CLOSED"; "DONE" -> "VERIFIED"; "IN_PROGRESS" -> "IN_PROGRESS"; else -> "OPEN" } },
         extra = { listOf("Assigned to" to it.s("assigned_to_name"), "Road" to it.s("road_name"), "Light" to it.s("light_name"), "Materials" to it.s("materials"),
             "Labour (days)" to it.s("labour_days"), "Cost" to "USD ${money(it.s("cost"))}", "Completion notes" to it.s("completion_notes"),
@@ -362,14 +368,15 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
     AppScreen(spec.title, onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
         if (canManage(ctx, spec)) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New ${spec.noun}", onClick = { ctx.go(spec.newScreen ?: Screen.RegisterForm(key, null)) }) }
         ListScreen {
-            item { Field("Search", q, { q = it }) }
+            item { ListSearch(q) { q = it } }
             if (key == "farms" && all.isNotEmpty()) item {
                 val ha = all.sumOf { it.s("hectares").toDoubleOrNull() ?: 0.0 }
                 InfoBox("${all.size} farms · ${money(ha.toString()).removeSuffix(".00")} ha · ${all.sumOf { it.s("cattle").toIntOrNull() ?: 0 }} cattle")
             }
             if (list.isEmpty()) item { Empty("No records.") }
             items(list, key = { it.s("id") }) { o ->
-                val (t, sub) = spec.line(o)
+                val (t, rawSub) = spec.line(o)
+                val sub = tidyLine(rawSub)
                 val status = o.s("status_label").ifBlank { o.s("result_label") }.ifBlank { o.s("action_label") }.ifBlank { if (key == "beneficiaries") (if (o.s("is_active") == "true") "Active" else "Closed") else "" }
                 val rid = o.s("id")
                 val actions = buildList {
@@ -380,7 +387,7 @@ fun RegisterListScreen(ctx: Ctx, key: String) {
                         ctx.sdk.deleteRecord(spec.entity, rid, "Delete ${spec.title}: ${o.s("reference").ifBlank { t }}", it)
                     })
                 }.let { if (it.isEmpty()) it else listOf(zw.gov.chipingerdc.shared.ui.ItemAction("Open") { ctx.go(Screen.RegisterItem(key, rid)) }) + it }
-                RowCard(t, sub, spec.amount(o), status.ifBlank { null }, spec.tone(o), o.s("local_note").ifBlank { null }, actions) {
+                RowCard(t, sub, spec.amount(o)?.let { a -> if (a.toDoubleOrNull() != null) "USD ${money(a)}" else a }?.takeIf { it.isNotBlank() && it != "null" && it != "USD 0.00" }, status.ifBlank { null }, spec.tone(o), o.s("local_note").ifBlank { null }, actions) {
                     ctx.go(Screen.RegisterItem(key, rid))
                 }
             }

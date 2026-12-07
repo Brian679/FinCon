@@ -183,8 +183,8 @@ val STATUTORY_REGISTERS: List<RegisterSpec> = listOf(
             RField("paid_on", "Paid on (YYYY-MM-DD)", "date"), RField("receipt_number", "Receipt number"), RField("collector", "Collected by"),
             RField("status", "Status", "choice", listOf("DUE" to "Not yet paid", "PAID" to "Paid", "EXEMPT" to "Exempt")),
             RField("notes", "Notes", "multiline")),
-        line = { it.v("household_head") to "${it.v("reference")} · ${it.v("year")} · ward ${it.v("ward")}, ${it.v("village")}\n${it.v("status_label")}${if (it.v("receipt_number").isNotBlank()) " · receipt " + it.v("receipt_number") else ""}" },
+        line = { it.v("household_head") to "${it.v("reference")} · ${it.v("year")} · ward ${it.v("ward")}, ${it.v("village")}${if (it.v("receipt_number").isNotBlank()) "\nReceipt " + it.v("receipt_number") else ""}" },
         amount = { it.v("amount") },
-        tone = { when (it.v("status")) { "PAID" -> "ACTIVE"; "EXEMPT" -> "CLOSED"; else -> "WAITING" } },
+        tone = { when (it.v("status")) { "PAID" -> "ACTIVE"; "EXEMPT" -> "CLOSED"; else -> "DUE" } },
         sort = { it.v("year") + it.v("ward").padStart(3, '0') }),
 )

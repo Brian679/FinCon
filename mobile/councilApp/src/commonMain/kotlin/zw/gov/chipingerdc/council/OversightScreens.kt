@@ -218,10 +218,11 @@ fun RequisitionsScreen(ctx: Ctx) {
         zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ New purchase requisition", onClick = { ctx.go(Screen.NewRequisition) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
-            if (list.isEmpty()) item { Empty("No requisitions.") }
-            items(list.matching(listQuery), key = { it.id }) { r ->
+            val shown = list.filter { it.status != "DRAFT" || it.requestedBy == ctx.me.id }
+            if (shown.isEmpty()) item { Empty("No requisitions.") }
+            items(shown.matching(listQuery), key = { it.id }) { r ->
                 RowCard(r.purpose.take(60), "${r.number} · ${r.departmentLabel} · ${r.requestedByName}" +
-                    "\n${r.statusLabel}", "USD ${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
+                    (if (r.status in listOf("DRAFT", "APPROVED", "ORDERED", "REJECTED", "CANCELLED") || r.statusLabel.isBlank()) "" else "\n${r.statusLabel}"), "USD ${money(r.total)}", when (r.status) { "DRAFT" -> "Draft"; "REJECTED" -> "Declined"; "CANCELLED" -> "Withdrawn"; "APPROVED" -> "Approved"; "ORDERED" -> "Ordered"; else -> "Pending" }, r.status,
                     r.localNote, actions = rowActions(ctx, Screen.RequisitionDetail(r.id))) { ctx.go(Screen.RequisitionDetail(r.id)) }
             }
         }

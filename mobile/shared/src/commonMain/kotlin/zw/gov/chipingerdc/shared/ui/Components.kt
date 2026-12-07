@@ -867,8 +867,8 @@ fun TopAction(content: @Composable () -> Unit) {
 
 /** Search box shown above every list. */
 @Composable
-fun ListSearch(value: String, onChange: (String) -> Unit) {
-    Field("Search", value, onChange, Modifier.padding(bottom = 6.dp))
+fun ListSearch(value: String, modifier: Modifier = Modifier, label: String = "Search", onChange: (String) -> Unit) {
+    Field(label, value, onChange, modifier.padding(bottom = 6.dp))
 }
 
 /** Items whose text contains the search words (every word must appear). */
