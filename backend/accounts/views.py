@@ -15,6 +15,7 @@ from core.models import AuditLog, Department
 
 from .decorators import cap_required, staff_required
 from .forms import LoginForm, StaffUserForm, StyledPasswordChangeForm
+from . import roles
 from .models import User
 
 
@@ -70,7 +71,7 @@ class UserListView(GenericListView):
     required_caps = ("users.manage", "users.view")
     title = "Council staff accounts"
     columns = [("Username", "username"), ("Name", lambda u: u.get_full_name()), ("Employee no.", "employee_number"),
-               ("Department", "department"), ("Role", "role"), ("Active", "is_active"), ("Last login", "last_login")]
+               ("Department", "department"), ("Role", lambda u: u.role_label), ("Active", "is_active"), ("Last login", "last_login")]
     search_fields = ["username", "first_name", "last_name", "employee_number", "email"]
     filter_field = "department"
     detail_url_name = "accounts:user_edit"
@@ -107,6 +108,52 @@ def user_form(request, pk=None):
         messages.success(request, f"Staff account {user.username} saved. Give the user their temporary password; they must change it at first login.")
         return redirect("accounts:users")
     return render(request, "generic/form.html", {"form": form, "title": f"Edit {instance}" if instance else "Register council employee"})
+
+
+@cap_required("users.manage", "users.view")
+def role_list(request):
+    from django.db.models import Count
+
+    from .models import CustomRole
+
+    counts = dict(User.objects.filter(user_type=User.UserType.STAFF, is_active=True).values_list("role").annotate(n=Count("pk")))
+    made = list(CustomRole.objects.all())
+    for r in made:
+        r.holders = counts.get(r.code, 0)
+    built_in = [(code, label, Department(dept).label if dept else "Any department", dict(CustomRole.Level.choices).get(lvl, "Executive"),
+                 counts.get(code, 0)) for code, (label, dept, lvl) in roles.ROLES.items()]
+    return render(request, "accounts/roles.html", {"made": made, "built_in": built_in, "can_manage": request.user.has_cap("users.manage")})
+
+
+@cap_required("users.manage")
+def role_form(request, pk=None):
+    import json
+
+    from . import capability_labels
+    from .forms import CustomRoleForm
+    from .models import CustomRole
+
+    instance = get_object_or_404(CustomRole, pk=pk) if pk else None
+    form = CustomRoleForm(request.POST or None, instance=instance)
+    if request.method == "POST" and form.is_valid():
+        new = form.instance.pk is None
+        role = form.save(commit=False)
+        if new:
+            role.created_by = request.user
+        role.save()
+        audit.log(AuditLog.Action.CREATE if new else AuditLog.Action.UPDATE, role,
+                  message=f"Role '{role.name}' {'created' if new else 'changed'}: {len(role.capabilities)} capabilities")
+        messages.success(request, f"Role '{role.name}' saved.")
+        return redirect("accounts:roles")
+    chosen = set(form["capabilities"].value() or [])
+    groups = [(area, [(cap, label, cap in chosen) for cap, label in caps]) for area, caps in capability_labels.grouped(roles.all_capabilities())]
+    presets = {code: sorted(roles.capabilities_for(code) & set(roles.all_capabilities())) for code in list(roles.ROLES) + list(roles.custom_roles())}
+    presets_meta = {code: [roles.role_department(code) or "", roles.role_level(code) or ""] for code in presets}
+    return render(request, "accounts/role_form.html", {
+        "form": form, "groups": groups, "presets": json.dumps(presets), "presets_meta": json.dumps(presets_meta),
+        "title": f"Change role: {instance.name}" if instance else "Add role", "object": instance,
+        "holders": User.objects.filter(role=instance.code, user_type=User.UserType.STAFF).order_by("last_name") if instance else [],
+    })
 
 
 @cap_required("users.manage")

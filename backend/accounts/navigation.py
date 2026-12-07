@@ -6,6 +6,7 @@ from core.models import Department
 
 # Django-admin style "Add" links next to sidebar entries (list url name -> add url name)
 ADD_LINKS = {
+    "accounts:roles": ("accounts:role_new", "users.manage"),
     "accounts:contracts": ("accounts:contract_new", "contracts.issue"),
     "registers:diary_list": ("registers:diary_new", "diary.manage"),
     "registers:councillors_list": ("registers:councillors_new", "councillors.manage"), "registers:burials_list": ("registers:burials_new", "burials.manage"),
@@ -390,6 +391,7 @@ def build_nav(user):
         gov.append(_item("Audit trail", "core:audit_trail"))
     if c("users.manage", "users.view"):
         gov.append(_item("User management", "accounts:users"))
+        gov.append(_item("Roles", "accounts:roles"))
     if c("users.manage"):
         gov.append(_item("System administration (restricted)", "admin:index"))
     if gov:

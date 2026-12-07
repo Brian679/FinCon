@@ -625,3 +625,9 @@ body.login .errornote { margin-bottom: 10px; }
 .lp .lp-faq details p { margin: 0; padding: 4px 10px 10px; line-height: 1.6; }
 .lp .lp-notice p { line-height: 1.6; }
 .lp .lp-facts td { line-height: 1.5; }
+
+/* Roles page: one row per area, its actions as tick boxes */
+.role-caps th { width: 240px; font-weight: 600; color: var(--body-quiet-color); }
+.role-caps td { line-height: 2; }
+.role-cap { display: inline-flex; align-items: center; gap: 5px; margin-right: 18px; white-space: nowrap; font-size: 0.8125rem; color: var(--body-fg); }
+.role-cap input { margin: 0; }

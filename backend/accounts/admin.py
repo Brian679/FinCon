@@ -26,3 +26,13 @@ class UserAdmin(BaseUserAdmin):
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
         ("Council", {"fields": ("first_name", "last_name", "email", "user_type", "role", "employee_number", "phone")}),
     )
+
+
+from .models import CustomRole  # noqa: E402
+
+
+@admin.register(CustomRole)
+class CustomRoleAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "department", "level", "is_active", "updated_at")
+    list_filter = ("department", "level", "is_active")
+    readonly_fields = ("code", "created_by", "created_at", "updated_at")

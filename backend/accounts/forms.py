@@ -112,15 +112,16 @@ class StaffUserForm(BootstrapFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["role"].required = True
-        self.fields["role"].choices = [c for c in self.fields["role"].choices if c[0] != "CONTRACTOR"]
+        self.fields["role"] = forms.ChoiceField(label="Role", choices=roles.role_choices(), widget=forms.Select(attrs={"class": "form-select"}))
+        if self.instance.pk and self.instance.role and not any(
+                self.instance.role == c for _g, opts in self.fields["role"].choices[1:] for c, _l in opts):
+            # a made role that has since been switched off stays selectable for the people who still hold it
+            self.fields["role"].choices += [(self.instance.role, self.instance.role_label)]
+        if not self.instance.pk:
+            self.fields["temporary_password"].required = True
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
         self.fields["annual_leave_days"].required = False
-        grouped = {}
-        for code, (label, dept, _lvl) in roles.ROLES.items():
-            grouped.setdefault(Department(dept).label if dept else "Any department", []).append((code, label))
-        self.fields["role"].choices = [("", "---------")] + list(grouped.items())
         self.fields["department"].required = False
         self.fields["department"].help_text = "Only for interns – other roles belong to their role's department."
 
@@ -130,8 +131,6 @@ class StaffUserForm(BootstrapFormMixin, forms.ModelForm):
         if role in roles.ANY_DEPARTMENT_ROLES and not data.get("department"):
             self.add_error("department", "Choose the department this intern works in.")
         return data
-        if not self.instance.pk:
-            self.fields["temporary_password"].required = True
 
     def clean_annual_leave_days(self):
         return self.cleaned_data.get("annual_leave_days") or 22
@@ -182,3 +181,33 @@ class ClientRegistrationForm(BootstrapFormMixin, forms.ModelForm):
         if commit:
             user.save()
         return user
+
+
+class CustomRoleForm(BootstrapFormMixin, forms.ModelForm):
+    """The Roles page: a role's name, department, level and the capabilities it holds."""
+
+    start_from = forms.ChoiceField(label="Start from", required=False)
+    capabilities = forms.MultipleChoiceField(required=False, widget=forms.CheckboxSelectMultiple)
+
+    class Meta:
+        from .models import CustomRole
+
+        model = CustomRole
+        fields = ["name", "department", "level", "is_active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["capabilities"].choices = [(c, c) for c in roles.all_capabilities()]
+        self.fields["start_from"].choices = [c for c in roles.role_choices() if c[0] != ""]
+        self.fields["start_from"].choices.insert(0, ("", "---------"))
+        self.fields["start_from"].widget.attrs["class"] = "form-select"
+        if self.instance.pk:
+            self.initial["capabilities"] = list(self.instance.capabilities)
+            del self.fields["start_from"]
+
+    def save(self, commit=True):
+        role = super().save(commit=False)
+        role.capabilities = self.cleaned_data.get("capabilities") or []
+        if commit:
+            role.save()
+        return role

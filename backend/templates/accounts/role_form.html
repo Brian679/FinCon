@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div id="content-main">
+<form method="post" novalidate id="role-form">
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    <h2>Role</h2>
+    {% for f in form %}{% if f.name != "capabilities" %}
+    <div class="form-row{% if f.errors %} errors{% endif %}">
+      {{ f.errors }}
+      <div class="flex-container{% if f.name == 'is_active' %} checkbox-row{% endif %}">
+        {% if f.name == 'is_active' %}{{ f }}<label class="vCheckboxLabel" for="{{ f.id_for_label }}">{{ f.label }}</label>
+        {% else %}<label{% if f.field.required %} class="required"{% endif %} for="{{ f.id_for_label }}">{{ f.label }}:</label>{{ f }}{% endif %}
+      </div>
+    </div>{% endif %}{% endfor %}
+  </fieldset>
+  <div class="module">
+    <h2>What this role can do</h2>
+    <table class="w-100 role-caps">
+      <tbody>{% for area, caps in groups %}
+        <tr><th scope="row">{{ area }}</th>
+          <td>{% for cap, label, on in caps %}<label class="role-cap"><input type="checkbox" name="capabilities" value="{{ cap }}"{% if on %} checked{% endif %}> {{ label }}</label>{% endfor %}</td>
+        </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% if holders %}
+  <div class="module">
+    <h2>Staff with this role</h2>
+    <table class="w-100"><tbody>{% for u in holders %}<tr><td><a href="{% url 'accounts:user_edit' u.pk %}">{{ u.get_full_name }}</a></td><td>{{ u.username }}</td><td>{% if u.is_active %}Active{% else %}Inactive{% endif %}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  {% endif %}
+  <div class="submit-row">
+    <input type="submit" value="Save" class="default">
+    <a href="{% url 'accounts:roles' %}" class="button cancel-link">Cancel</a>
+  </div>
+</form>
+</div>
+<script>
+(function () {
+  var presets = {{ presets|safe }}, meta = {{ presets_meta|safe }};
+  var from = document.getElementById('id_start_from');
+  if (!from) return;
+  from.addEventListener('change', function () {
+    var caps = presets[from.value]; if (!caps) return;
+    document.querySelectorAll('input[name=capabilities]').forEach(function (b) { b.checked = caps.indexOf(b.value) >= 0; });
+    var m = meta[from.value] || [], dept = document.getElementById('id_department'), lvl = document.getElementById('id_level');
+    if (m[0] && dept && !dept.value) dept.value = m[0];
+    if (m[1] && lvl && lvl.querySelector('option[value="' + m[1] + '"]')) lvl.value = m[1];
+  });
+})();
+</script>
+{% endblock %}

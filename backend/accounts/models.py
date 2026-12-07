@@ -22,7 +22,7 @@ class User(AbstractUser):
 
     user_type = models.CharField(max_length=6, choices=UserType.choices, default=UserType.STAFF, db_index=True)
     department = models.CharField(max_length=10, choices=Department.choices, blank=True, db_index=True)
-    role = models.CharField(max_length=30, choices=roles.ROLE_CHOICES, blank=True, db_index=True)
+    role = models.CharField(max_length=30, blank=True, db_index=True)   # a code from roles.ROLES or a CustomRole
     employee_number = models.CharField(max_length=30, unique=True, null=True, blank=True)
     phone = models.CharField(max_length=30, blank=True)
     national_id = models.CharField(max_length=30, blank=True)
@@ -55,6 +55,9 @@ class User(AbstractUser):
     @property
     def role_label(self):
         return roles.role_label(self.role)
+
+    def get_role_display(self):
+        return self.role_label
 
     @property
     def level(self):
@@ -257,3 +260,52 @@ def _sign_out_devices(sender, instance, **kwargs):
         instance.tokens_valid_after = now
         # also written directly, because callers often save with update_fields=["password", …]
         sender.objects.filter(pk=instance.pk).update(tokens_valid_after=now)
+
+
+class CustomRole(models.Model):
+    """A role made by the ICT administrator on the Roles page: a name, a department, a level and what it may do.
+
+    Built-in roles live in roles.ROLES; these are added to them at run time (see roles.custom_roles)."""
+
+    class Level(models.TextChoices):
+        HEAD = roles.Level.HEAD, "Head of department"
+        OFFICER = roles.Level.OFFICER, "Officer"
+        CLERK = roles.Level.CLERK, "Clerk / assistant"
+
+    code = models.CharField(max_length=30, unique=True, editable=False)
+    name = models.CharField("Role name", max_length=120, unique=True)
+    department = models.CharField(max_length=10, choices=Department.choices)
+    level = models.CharField(max_length=10, choices=Level.choices, default=Level.OFFICER)
+    capabilities = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField("Active", default=True)
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["department", "name"]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            import re
+
+            base = "C_" + (re.sub(r"[^A-Z0-9]+", "_", self.name.upper()).strip("_") or "ROLE")[:24]
+            code, n = base, 2
+            while code in roles.ROLES or CustomRole.objects.filter(code=code).exists():
+                code, n = f"{base[:26]}_{n}", n + 1
+            self.code = code
+        self.capabilities = sorted(set(self.capabilities) - roles.NOT_GRANTABLE)
+        super().save(*args, **kwargs)
+        roles.reset_custom_roles()
+
+    def delete(self, *args, **kwargs):
+        out = super().delete(*args, **kwargs)
+        roles.reset_custom_roles()
+        return out
+
+    @property
+    def users(self):
+        return User.objects.filter(role=self.code)

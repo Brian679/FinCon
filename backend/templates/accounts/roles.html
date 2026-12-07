@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Roles{% endblock %}
+{% block content %}
+<h1>Roles</h1>
+{% if can_manage %}<ul class="object-tools"><li><a href="{% url 'accounts:role_new' %}" class="addlink">Add</a></li></ul>{% endif %}
+<div class="module">
+  <h2>Roles added by the council</h2>
+  {% if made %}
+  <table class="w-100" id="result_list">
+    <thead><tr><th>Role</th><th>Department</th><th>Level</th><th>What it can do</th><th>Staff</th><th>Active</th></tr></thead>
+    <tbody>{% for r in made %}
+      <tr{% if can_manage %} data-href="{% url 'accounts:role_edit' r.pk %}"{% endif %}>
+        <th>{% if can_manage %}<a href="{% url 'accounts:role_edit' r.pk %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</th>
+        <td>{{ r.get_department_display }}</td><td>{{ r.get_level_display }}</td><td>{{ r.capabilities|length }}</td><td>{{ r.holders }}</td>
+        <td>{% if r.is_active %}<img src="/static/admin/img/icon-yes.svg" alt="Yes">{% else %}<img src="/static/admin/img/icon-no.svg" alt="No">{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="module-note">None yet.</p>{% endif %}
+</div>
+<div class="module">
+  <h2>Built-in roles</h2>
+  <table class="w-100">
+    <thead><tr><th>Role</th><th>Department</th><th>Level</th><th>Staff</th></tr></thead>
+    <tbody>{% for code, label, dept, lvl, n in built_in %}<tr><td>{{ label }}</td><td>{{ dept }}</td><td>{{ lvl }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

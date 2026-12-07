@@ -296,22 +296,88 @@ for _role in ("RECEPTIONIST", "EXEC_ASSISTANT", "RECORDS_CLERK"):
 CLIENT_CAPS = {"portal.use"}
 
 
+# ------------------------------------------------------------------ roles made on the Roles page
+# Capabilities a made role can never hold: low-level system settings stay with the ICT administrator.
+NOT_GRANTABLE = {"system.settings"}
+_CUSTOM = {"at": 0.0, "roles": {}}
+_CUSTOM_TTL = 30   # seconds; each worker process re-reads the roles at most this often (saving a role resets it at once)
+
+
+def reset_custom_roles():
+    _CUSTOM["at"] = 0.0
+
+
+def custom_roles():
+    """{code: (label, department, level, caps)} for the active roles made on the Roles page."""
+    import time
+
+    if time.monotonic() - _CUSTOM["at"] > _CUSTOM_TTL:
+        try:
+            from .models import CustomRole
+
+            _CUSTOM["roles"] = {r.code: (r.name, r.department, r.level, set(r.capabilities))
+                                for r in CustomRole.objects.filter(is_active=True)}
+        except Exception:   # table not created yet (first migrate)
+            _CUSTOM["roles"] = {}
+        _CUSTOM["at"] = time.monotonic()
+    return _CUSTOM["roles"]
+
+
+def _lookup(code):
+    if code in ROLES:
+        return ROLES[code]
+    c = custom_roles().get(code) if code else None
+    return c[:3] if c else None
+
+
 def role_label(code):
-    return ROLES.get(code, (code or "", None, None))[0]
+    r = _lookup(code)
+    return r[0] if r else (code or "")
 
 
 def role_department(code):
-    return ROLES.get(code, (None, None, None))[1]
+    r = _lookup(code)
+    return r[1] if r else None
 
 
 def role_level(code):
-    return ROLES.get(code, (None, None, None))[2]
+    r = _lookup(code)
+    return r[2] if r else None
 
 
 def capabilities_for(role):
     caps = set(STAFF_BASE)
-    caps |= ROLE_CAPS.get(role, set())
+    if role in ROLE_CAPS:
+        caps |= ROLE_CAPS[role]
+    else:
+        c = custom_roles().get(role)
+        if c:
+            caps |= c[3]
+            if c[2] in (Level.HEAD, Level.EXECUTIVE):
+                caps.add("contracts.issue")
     return caps
+
+
+def all_capabilities():
+    """Every capability any built-in role holds, for the tick boxes on the Roles page."""
+    caps = set(STAFF_BASE)
+    for v in ROLE_CAPS.values():
+        caps |= set(v)
+    return sorted(caps - NOT_GRANTABLE)
+
+
+def role_choices(include_contractor=False):
+    """Grouped choices for a role select: built-in roles by department, then roles made on the Roles page."""
+    from core.models import Department
+
+    grouped = {}
+    for code, (label, dept, _lvl) in ROLES.items():
+        if code == "CONTRACTOR" and not include_contractor:
+            continue
+        grouped.setdefault(Department(dept).label if dept else "Any department", []).append((code, label))
+    for code, (label, dept, _lvl, _c) in sorted(custom_roles().items(), key=lambda kv: kv[1][0]):
+        grouped.setdefault(Department(dept).label if dept else "Any department", []).append((code, label))
+    return [("", "---------")] + list(grouped.items())
 
 
 # Administration: HR file, recruitment, training, discipline, fleet
