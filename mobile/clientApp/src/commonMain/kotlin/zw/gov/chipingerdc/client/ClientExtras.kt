@@ -88,7 +88,7 @@ fun FindFineScreen(ctx: CCtx) {
             Field("Fine number", ref, { ref = it.uppercase() })
             Field("Phone number or National ID", key, { key = it })
             error?.let { InfoBox(it, CrdcColors.Danger) }
-            PrimaryButton("Add fine", busy = busy, enabled = ref.isNotBlank() && key.isNotBlank(), onClick = {
+            PrimaryButton("Find fine", busy = busy, enabled = ref.isNotBlank() && key.isNotBlank(), onClick = {
                 busy = true; error = null
                 scope.launch {
                     runCatching {

@@ -144,7 +144,7 @@ fun IncidentsScreen(ctx: Ctx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.INCIDENTS, Incident.serializer()).collectAsState(initial = emptyList())
     AppScreen("Incidents & disasters", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
-        if (ctx.me.can("incidents.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Report incident", color = CrdcColors.Danger, onClick = { ctx.go(Screen.NewIncident) }) }
+        if (ctx.me.can("incidents.manage")) zw.gov.chipingerdc.shared.ui.TopAction { PrimaryButton("+ Report incident", onClick = { ctx.go(Screen.NewIncident) }) }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No incidents.") }
@@ -176,7 +176,7 @@ fun NewIncidentScreen(ctx: Ctx) {
             Field("Households affected", households, { households = it }, number = true); Field("People injured", injured, { injured = it }, number = true)
             Field("Deaths", deaths, { deaths = it }, number = true); Field("Livestock lost", livestock, { livestock = it }, number = true)
             Field("Crops destroyed (ha)", crops, { crops = it }, number = true)
-            PrimaryButton("Report", enabled = title.isNotBlank() && location.isNotBlank(), color = CrdcColors.Danger, onClick = {
+            PrimaryButton("Report", enabled = title.isNotBlank() && location.isNotBlank(), onClick = {
                 val id = ctx.sdk.newId(); val now = ctx.sdk.nowIso()
                 val opt = buildJsonObject {
                     put("id", id); put("reference", "(pending)"); put("title", title); put("incident_type", type); put("location", location)

@@ -928,7 +928,7 @@ class AccountClaim(SyncModel):
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "Waiting for council verification"
-        APPROVED = "APPROVED", "Approved – linked to your account"
+        APPROVED = "APPROVED", "Approved – linked to the account"
         REJECTED = "REJECTED", "Rejected"
 
     class ClaimType(models.TextChoices):

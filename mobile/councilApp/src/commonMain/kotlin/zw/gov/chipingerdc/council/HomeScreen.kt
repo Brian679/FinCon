@@ -390,12 +390,12 @@ fun HomeScreen(ctx: Ctx) {
                         }
                     }
                     add { m ->
-                        Kpi("Leases expiring (90 days)", growth.expiring.size.toString(), "${growth.expired} expired", CrdcColors.Danger, m) { ctx.go(Screen.Leases) }
+                        Kpi("Leases expiring (90 days)", growth.expiring.size.toString(), "${growth.expired} expired", if (growth.expiring.isEmpty() && growth.expired == 0) CrdcColors.Green else CrdcColors.Danger, m) { ctx.go(Screen.Leases) }
                     }
                 }
                 add { m -> Kpi("Faults / service requests", openFaults.size.toString(), "${openFaults.count { isPast(it.dueAt) }} overdue", CrdcColors.Blue, m) { ctx.go(Screen.Requests) } }
                 if (me.can("complaints.view_all", "complaints.manage", "complaints.department") || openComplaints.isNotEmpty()) add { m ->
-                    Kpi("Complaints to handle", openComplaints.size.toString(), "${openComplaints.count { it.acknowledgedAt == null }} not acknowledged", CrdcColors.Danger, m) { ctx.go(Screen.Complaints) }
+                    Kpi("Complaints to handle", openComplaints.size.toString(), "${openComplaints.count { it.acknowledgedAt == null }} not acknowledged", if (openComplaints.isEmpty()) CrdcColors.Green else CrdcColors.Danger, m) { ctx.go(Screen.Complaints) }
                 }
             }
             zw.gov.chipingerdc.shared.ui.AdaptiveGrid(figures)

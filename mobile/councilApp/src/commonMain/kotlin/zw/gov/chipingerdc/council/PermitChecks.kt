@@ -107,10 +107,10 @@ fun PermitChecksScreen(ctx: Ctx) {
                     msg?.let { InfoBox(it.first, if (it.second) CrdcColors.Success else CrdcColors.Danger) }
                 }
             }
-            item { Text("On site now – check out", fontWeight = FontWeight.Bold) }
+            item { zw.gov.chipingerdc.shared.ui.Caption("On site now – check out") }
             if (onSite.isEmpty()) item { Empty("No vehicle is checked in.") }
             items(onSite, key = { it.second.s("id") }) { (p, v) -> CheckOutCard(ctx, p, v) { visit -> withVisit(p, visit) } }
-            item { Text("Today's register", fontWeight = FontWeight.Bold) }
+            item { zw.gov.chipingerdc.shared.ui.Caption("Today's register") }
             if (todays.isEmpty()) item { Empty("No checks today.") }
             items(todays, key = { "r" + it.second.s("id") }) { (p, v) ->
                 val state = when {

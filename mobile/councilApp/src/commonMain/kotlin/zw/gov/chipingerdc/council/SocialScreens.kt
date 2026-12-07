@@ -600,7 +600,7 @@ fun NewFineScreen(ctx: Ctx) {
             Field("Phone", phone, { phone = it }); Field("Vehicle registration", reg, { reg = it })
             Field("Where *", place, { place = it }); Field("Ward", wardNo, { wardNo = it }, number = true)
             Field("Amount (USD)", amount, { amount = it }, number = true); Field("Notes", notes, { notes = it }, singleLine = false, minLines = 2)
-            PrimaryButton("Issue fine", color = CrdcColors.Danger, enabled = offence != null && name.isNotBlank() && place.isNotBlank(), onClick = {
+            PrimaryButton("Issue fine", enabled = offence != null && name.isNotBlank() && place.isNotBlank(), onClick = {
                 val id = ctx.sdk.newId()
                 val o = offence!!
                 val optimistic = buildJsonObject {
