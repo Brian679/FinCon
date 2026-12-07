@@ -477,7 +477,7 @@ ul.object-tools a.dropdown-item, ul.object-tools button.dropdown-item { width: a
 .module > form > .form-row input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=hidden]),
 .module > form > .form-row select, .module > form > .form-row textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 .module > form > .submit-row, .module > .submit-row { margin: 0; border: 0; border-top: 1px solid var(--hairline-color); border-radius: 0; }
-.module > p.help-text, .module > p.module-note { padding: 8px 10px 0; margin: 0; color: var(--body-quiet-color); font-size: 0.8125rem; }
+.module > p.help-text, .module > p.module-note { padding: 8px 8px 0; margin: 0; color: var(--body-quiet-color); font-size: 0.8125rem; }
 input[type=submit].deletebutton, button.deletebutton { background: var(--delete-button-bg); color: #fff; }
 input[type=submit].deletebutton:hover, button.deletebutton:hover { background: var(--delete-button-hover-bg); }
 /* <button> in a submit row looks like the admin's input buttons */
@@ -604,3 +604,16 @@ body.login .errornote { margin-bottom: 10px; }
 .home-tile strong { display: block; font-size: 1.4rem; color: #1b5e20; padding: 10px 10px 0; }
 .home-tile span { display: block; font-size: .75rem; color: #666; padding: 0 10px 10px; }
 .formset-add { padding: 10px; border-top: 1px solid #eee; }
+
+/* =====================================================================
+   TEXT ALIGNMENT (js/align.js marks the cells)
+   ===================================================================== */
+#content td.nowrap, #result_list td.nowrap, #content td span.nowrap { white-space: nowrap; }
+#content td.num, #content th.num { text-align: right; }
+#content th.num .text, #content th.num > div { text-align: right; }
+/* table text sits on one line with the inputs and checkboxes beside it */
+#content td, #content th { vertical-align: top; }
+#content td:has(> input:not([type=checkbox]):not([type=radio]), > select) { vertical-align: middle; }
+#content td:has(> input[type=checkbox]) { vertical-align: middle; }
+/* menu filter text lines up with the menu items under it */
+#nav-filter { padding: 6px 16px; margin: 0 0 8px; }
