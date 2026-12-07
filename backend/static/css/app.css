@@ -565,7 +565,7 @@ ul.object-tools li a:hover, ul.object-tools button:hover { background: var(--obj
 ul.object-tools li a.btn-oppose, ul.object-tools button.btn-oppose, ul.object-tools li a.deletelink { background: var(--delete-button-bg) !important; }
 ul.object-tools li a.btn-oppose:hover, ul.object-tools button.btn-oppose:hover { background: var(--delete-button-hover-bg) !important; }
 /* the public landing page uses the same blue buttons */
-body.login .submit-row input { width: 100%; }
+
 /* items inside a pop-up options menu stay plain links */
 .ctx-menu button, .ctx-menu a, #content .ctx-menu form button { background: none !important; color: var(--link-fg) !important; padding: 8px 16px !important;
   border-radius: 0 !important; width: 100% !important; text-align: left; text-transform: none !important; font-size: 0.875rem !important; display: block; }
@@ -579,3 +579,16 @@ body.login .submit-row input { width: 100%; }
 .paginator a:link, .paginator a:visited { border-radius: 0; }
 /* a module caption that links somewhere stays white on the green bar, like the admin's app captions */
 .module h2 a:link, .module h2 a:visited, .module caption a:link, .module caption a:visited { color: var(--header-link-color, #fff) !important; }
+/* log-in pages (staff and residents): Django admin's login box – one size of text on every screen,
+   no lines between the fields, the button sized to its label and centred */
+body.login #content { padding: 16px 20px 20px; }
+body.login #content h1.login-site { font-size: 0.75rem !important; font-weight: 600 !important; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--body-quiet-color) !important; margin: 0 0 8px; padding: 0; }
+body.login .form-row { border: 0 !important; padding: 4px 0 !important; font-size: 0.8125rem !important; }
+body.login .form-row label { font-size: 0.8125rem !important; line-height: 2em; margin: 0; color: var(--body-quiet-color); }
+body.login .form-row input { font-size: 0.875rem !important; height: auto; }
+body.login .submit-row { text-align: center; justify-content: center; padding: 1em 0 0 !important; margin: 0 !important; }
+body.login .submit-row input, body.login .submit-row input[type=submit] { width: auto !important; text-transform: uppercase; background: var(--default-button-bg) !important; }
+body.login .submit-row input:hover { background: var(--default-button-hover-bg) !important; }
+body.login p.login-foot { text-align: center; margin: 14px 0 0; font-size: 0.8125rem; }
+body.login .errornote { margin-bottom: 10px; }
