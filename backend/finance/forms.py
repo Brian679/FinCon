@@ -266,4 +266,4 @@ class VoucherLineForm(BootstrapFormMixin, forms.Form):
     unit_price = forms.DecimalField(label="Unit price", min_value=Decimal("0.01"), required=False, decimal_places=2)
 
 
-VoucherLineFormSet = forms.formset_factory(VoucherLineForm, extra=5, max_num=40)
+VoucherLineFormSet = forms.formset_factory(VoucherLineForm, extra=1, max_num=200, absolute_max=200)

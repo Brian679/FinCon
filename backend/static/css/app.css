@@ -603,3 +603,4 @@ body.login .errornote { margin-bottom: 10px; }
 .home-tile:hover { background: #f8f8f8; }
 .home-tile strong { display: block; font-size: 1.4rem; color: #1b5e20; padding: 10px 10px 0; }
 .home-tile span { display: block; font-size: .75rem; color: #666; padding: 0 10px 10px; }
+.formset-add { padding: 10px; border-top: 1px solid #eee; }

@@ -154,13 +154,13 @@ class SyncEngine(
         return total
     }
 
-    /** Keep syncing in the background while the app is open: quickly when work is queued, slowly otherwise. */
+    /** Keep syncing in the background while the app is open: every 30 seconds when work is queued, every minute otherwise. */
     fun startAuto(scope: CoroutineScope) {
         if (autoJob?.isActive == true) return
         autoJob = scope.launch {
             while (isActive) {
                 if (session.isLoggedIn) sync()
-                val waitMs = if (store.pendingCount() > 0) 30_000L else 180_000L
+                val waitMs = if (store.pendingCount() > 0) 30_000L else 60_000L
                 delay(waitMs)
             }
         }

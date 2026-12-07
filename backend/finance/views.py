@@ -569,7 +569,7 @@ class RequisitionDetail(GenericDetailView):
     required_caps = ("dashboard",)
     template_name = "finance/requisition_detail.html"
     fields = [("Department", "department"), ("Requested by", "requested_by"), ("Date", "created_at"), ("Purpose", "purpose"),
-              ("Budget vote", "budget_line"), ("Total (USD)", "total"), ("Needs CEO authorisation", "needs_ceo"),
+              ("Budget vote", "budget_line"), ("Total (USD)", "total"),
               ("Rejection reason", "rejection_reason")]
 
     def get_context_data(self, **kwargs):
@@ -684,7 +684,7 @@ class VoucherDetail(GenericDetailView):
               ("Department", "department"), ("Budget vote", "budget_line"), ("Payment for", "description"), ("Reason for the payment", "purpose"),
               ("Supplier invoice", "invoice_number"),
               ("Amount", lambda v: f"{v.currency} {v.amount:,.2f}"), ("USD equivalent", "base_amount"), ("Method", "method"),
-              ("Needs CEO authorisation", "needs_ceo"), ("Prepared by", "prepared_by"), ("Paid from", "bank_account"),
+              ("Prepared by", "prepared_by"), ("Paid from", "bank_account"),
               ("Payment reference", "payment_reference"), ("Paid at", "paid_at"), ("Rejection reason", "rejection_reason")]
 
     def get_context_data(self, **kwargs):

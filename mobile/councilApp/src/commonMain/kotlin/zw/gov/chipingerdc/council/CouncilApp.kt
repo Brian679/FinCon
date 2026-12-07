@@ -195,6 +195,10 @@ fun CouncilApp(sdk: CouncilSdk) {
                     nav.push(Screen.NotificationDetail(t.removePrefix("notification:")))
                     zw.gov.chipingerdc.shared.LaunchTarget.pending.value = null
                 }
+                if (t == "notifications") {
+                    nav.push(Screen.Notifications)
+                    zw.gov.chipingerdc.shared.LaunchTarget.pending.value = null
+                }
             }
         }
         PlatformBackHandler(nav.canGoBack) { nav.pop() }

@@ -195,6 +195,10 @@ fun NotificationsScreen(ctx: Ctx) {
     var listQuery by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val list by ctx.sdk.observe(Entities.NOTIFICATIONS, AppNotification.serializer()).collectAsState(initial = emptyList())
     AppScreen("Notifications", onBack = ctx::back, sync = ctx.sync, pending = ctx.pending, onSync = ctx::syncNow) {
+        val phoneOn by zw.gov.chipingerdc.shared.PhoneAlerts.enabled.collectAsState()
+        if (!phoneOn) zw.gov.chipingerdc.shared.ui.TopAction {
+            PrimaryButton("Allow phone notifications", onClick = { zw.gov.chipingerdc.shared.PhoneAlerts.turnOn() })
+        }
         ListScreen {
             item { ListSearch(listQuery) { listQuery = it } }
             if (list.isEmpty()) item { Empty("No notifications.") }

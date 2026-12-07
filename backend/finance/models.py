@@ -643,8 +643,8 @@ class Requisition(SyncModel):
     """Purchase requisition raised by any department.
 
     Workflow: DRAFT -> SUBMITTED -> HOD_APPROVED -> FINANCE_CHECKED (funds
-    available, by Accountant) -> APPROVED (Treasurer) -> AUTHORISED (CEO, only
-    at/above the CEO threshold) -> ORDERED.
+    available, by Accountant) -> APPROVED (Treasurer) -> AUTHORISED (CEO, for
+    every amount) -> ORDERED.
     """
 
     class Status(models.TextChoices):
@@ -742,8 +742,8 @@ class PaymentVoucher(SyncModel):
     """Outgoing money.
 
     Workflow with segregation of duties: PREPARED (clerk) -> CHECKED
-    (Accountant) -> APPROVED (Treasurer) -> AUTHORISED (CEO, at/above
-    threshold) -> PAID. The same person may not perform two stages.
+    (Accountant) -> APPROVED (Treasurer) -> AUTHORISED (CEO, for every
+    amount) -> PAID. The same person may not perform two stages.
     """
 
     class Status(models.TextChoices):

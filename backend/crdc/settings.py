@@ -206,7 +206,6 @@ COUNCIL = {
 }
 # Payment vouchers / requisitions at or above this amount (base currency)
 # need the CEO's authorisation in addition to the Treasurer's approval.
-CEO_APPROVAL_THRESHOLD = config("CEO_APPROVAL_THRESHOLD", default=5000, cast=float)
 
 # Google Maps. Without a key, places are shown on Google's embedded map one at a time; with a Maps JavaScript API key
 # (restricted to the council's web address) every place is a pin on one interactive map.

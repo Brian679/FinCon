@@ -154,7 +154,8 @@ class LineForm(BaseModelForm):
         return bool(self.data.get(self.add_prefix("description"))) or (self.instance.pk is not None and super().has_changed())
 
 
-LineFormSet = inlineformset_factory(FundsRequest, FundsRequestLine, form=LineForm, extra=4, can_delete=True, min_num=1, validate_min=True)
+LineFormSet = inlineformset_factory(FundsRequest, FundsRequestLine, form=LineForm, extra=0, can_delete=True, min_num=1, validate_min=True,
+                                    max_num=200, absolute_max=200)
 
 
 class MemoForm(BaseModelForm):

@@ -6,3 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object LaunchTarget {
     val pending = MutableStateFlow<String?>(null)
 }
+
+/** Whether the phone may show the council's notifications in its notification panel, and how to switch them on. */
+object PhoneAlerts {
+    val enabled = MutableStateFlow(true)
+    var turnOn: () -> Unit = {}
+}

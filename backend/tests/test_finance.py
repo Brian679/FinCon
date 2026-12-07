@@ -188,7 +188,6 @@ class ExpenditureTests(CouncilTestCase):
         self.assertEqual(before - self.usd_bank.balance(), Decimal("500.00"))
         self.assertEqual(BudgetLine.objects.get(vote_code="E-210").actual(), Decimal("500.00"))
 
-    @override_settings(CEO_APPROVAL_THRESHOLD=1000)
     def test_every_voucher_needs_ceo(self):
         self.fund_bank()
         v = self._voucher("25")
@@ -281,3 +280,31 @@ class ProcurementTests(CouncilTestCase):
             services.decide_requisition(self.user(who), req, True)
         with self.assertRaises(ValidationError):
             services.decide_requisition(self.user("accountant"), req, True)
+
+
+class VoucherItemsAndCeoTests(CouncilTestCase):
+    """Any number of items on a voucher; the CEO authorises every voucher, however small."""
+
+    def test_ten_items_and_one_dollar_voucher_go_to_ceo(self):
+        lines = [{"description": f"Item {i}", "quantity": "1", "unit": "EACH", "unit_price": "0.10"} for i in range(10)]
+        v = services.prepare_voucher(self.user("accountant"), supplier=Supplier.objects.first(), description="Small items",
+                                     lines=lines, budget_line=BudgetLine.objects.get(vote_code="E-210"), department="ADMIN")
+        self.assertEqual(v.lines.count(), 10)
+        self.assertEqual(v.amount, Decimal("1.00"))
+        self.assertEqual(v.status, PaymentVoucher.Status.PREPARED)
+        with self.assertRaises(PermissionDenied):
+            services.decide_voucher(self.user("treasurer"), v, True)
+        services.decide_voucher(self.user("ceo"), v, True)
+        v.refresh_from_db()
+        self.assertEqual(v.status, PaymentVoucher.Status.AUTHORISED)
+
+    def test_item_forms_have_add_item_row(self):
+        self.client.force_login(self.user("accountant"))
+        html = self.client.get("/staff/finance/vouchers/new/").content.decode()
+        self.assertIn('data-formset="lines"', html)
+        self.assertIn('id="lines-empty"', html)
+        self.client.force_login(self.user("tech.officer"))
+        html = self.client.get("/staff/funds/new/").content.decode()
+        self.assertIn("data-formset=", html)
+        self.assertIn("-empty", html)
+        self.assertIn("Items being requested", html)

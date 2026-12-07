@@ -404,7 +404,6 @@ fun VoucherDetailScreen(ctx: Ctx, id: String) {
                 KeyValue("USD equivalent", money(pv.baseAmount))
                 KeyValue("Method", pv.methodLabel)
                 KeyValue("Prepared by", pv.preparedByName)
-                KeyValue("CEO authorisation", if (pv.needsCeo) "Required" else "Not required")
                 KeyValue("Paid", pv.paidAt?.let { "${prettyDate(it)} · ${pv.paymentReference}" })
                 Row { StatusChip(pv.statusLabel, pv.status) }
                 if (pv.localNote != null) InfoBox(pv.localNote!!)

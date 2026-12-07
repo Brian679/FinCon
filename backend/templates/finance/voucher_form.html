@@ -9,11 +9,14 @@
   {% if lines.non_form_errors %}<p class="errornote">{{ lines.non_form_errors|join:" " }}</p>{% endif %}
   <div class="table-responsive"><table class="w-100" id="voucher-lines">
     <thead><tr><th>Item / service</th><th style="width:110px">Quantity</th><th style="width:150px">Unit</th><th style="width:130px">Unit price</th><th class="text-end" style="width:120px">Total</th></tr></thead>
-    <tbody>{% for f in lines %}<tr>
+    <tbody data-formset="lines">{% for f in lines %}<tr>
       <td>{{ f.description }}{{ f.description.errors }}</td><td>{{ f.quantity }}{{ f.quantity.errors }}</td><td>{{ f.unit }}</td>
       <td>{{ f.unit_price }}{{ f.unit_price.errors }}</td><td class="text-end line-total">–</td></tr>{% endfor %}</tbody>
     <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Amount of the voucher</td><td class="text-end" id="voucher-total">0.00</td></tr></tfoot>
-  </table></div></div>
+  </table></div>
+  <template id="lines-empty">{% with f=lines.empty_form %}<tr>
+      <td>{{ f.description }}</td><td>{{ f.quantity }}</td><td>{{ f.unit }}</td>
+      <td>{{ f.unit_price }}</td><td class="text-end line-total">–</td></tr>{% endwith %}</template></div>
   <div class="submit-row"><input type="submit" value="Save and send for authorisation" class="default"><a href="javascript:history.back()" class="closelink">Cancel</a></div>
 </form></div>
 <script>

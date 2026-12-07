@@ -16,12 +16,13 @@
 {% endfor %}
 </fieldset>
 {% endfor %}
-<div class="module"><h2>What you need – lines (e.g. "Subsistence – 3 days × USD 30", "Accommodation – 2 nights × USD 60", "Toner × 3")</h2>
+<div class="module"><h2>Items being requested</h2>
 {{ formset.management_form }}
 {% for e in formset.non_form_errors %}<p class="errornote">{{ e }}</p>{% endfor %}
 <table class="w-100"><thead><tr><th>Description</th><th style="width:110px">Qty / days</th><th style="width:150px">Rate / unit cost</th><th style="width:70px">Remove</th></tr></thead>
-{% for f in formset %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<td>{{ f.description }}{{ f.description.errors }}</td><td>{{ f.quantity }}{{ f.quantity.errors }}</td><td>{{ f.unit_cost }}{{ f.unit_cost.errors }}</td><td>{% if f.DELETE %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
-</table></div>
+<tbody data-formset="{{ formset.prefix }}">{% for f in formset %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<td>{{ f.description }}{{ f.description.errors }}</td><td>{{ f.quantity }}{{ f.quantity.errors }}</td><td>{{ f.unit_cost }}{{ f.unit_cost.errors }}</td><td>{% if f.DELETE %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+<template id="{{ formset.prefix }}-empty">{% with f=formset.empty_form %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<td>{{ f.description }}</td><td>{{ f.quantity }}</td><td>{{ f.unit_cost }}</td><td>{{ f.DELETE }}</td></tr>{% endwith %}</template></div>
 <div class="submit-row">
   <input type="submit" class="default" name="submit" value="Save & submit for approval">
   <input type="submit" name="save" value="Save draft">
