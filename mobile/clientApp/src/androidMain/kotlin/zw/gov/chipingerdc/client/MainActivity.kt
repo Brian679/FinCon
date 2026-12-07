@@ -22,9 +22,11 @@ import zw.gov.chipingerdc.shared.PhoneNotifier
 import zw.gov.chipingerdc.shared.model.AppKind
 import java.util.concurrent.TimeUnit
 
-class ClientApplication : Application() {
-    lateinit var sdk: CouncilSdk
+class ClientApplication : Application(), zw.gov.chipingerdc.shared.PushHost {
+    override lateinit var sdk: CouncilSdk
         private set
+    override val mainActivity: Class<*> get() = MainActivity::class.java
+    override val pushApp = "CLIENT"
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +34,8 @@ class ClientApplication : Application() {
         SyncWorker.schedule(this)
         SyncWorker.soon(this)
         PhoneNotifier.watch(this, sdk, MainActivity::class.java)
+        zw.gov.chipingerdc.shared.Push.start(this, zw.gov.chipingerdc.shared.FirebaseConfig(BuildConfig.FIREBASE_APP_ID,
+            BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_SENDER_ID, BuildConfig.FIREBASE_PROJECT_ID), this)
     }
 }
 

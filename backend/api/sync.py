@@ -513,6 +513,25 @@ def _time(v):
     return parse_time(v) if isinstance(v, str) and v else None
 
 
+def op_device_register(user, p):
+    """The phone's Firebase token, so notifications reach it instantly. A token moves to whoever last signed in on that phone."""
+    from core.models import DeviceToken
+
+    token = str(p.get("token") or "").strip()
+    if not token or len(token) > 512:
+        raise ValidationError("Missing device token.")
+    app = DeviceToken.App.COUNCIL if str(p.get("app", "")).upper() == "COUNCIL" else DeviceToken.App.CLIENT
+    DeviceToken.objects.update_or_create(token=token, defaults={"user": user, "app": app, "platform": str(p.get("platform") or "android")[:20]})
+    return None, None
+
+
+def op_device_unregister(user, p):
+    from core.models import DeviceToken
+
+    DeviceToken.objects.filter(token=str(p.get("token") or ""), user=user).delete()
+    return None, None
+
+
 def op_notification_read(user, p):
     n = _get(Notification, p["notification"], Notification.objects.filter(recipient=user))
     n.is_read = True
@@ -1129,6 +1148,8 @@ STAFF_OPS = {
     "receipt.void_request": op_receipt_void_request,
     "receipt.void_decide": op_receipt_void_decide,
     "leave.decide": op_leave_decide,
+    "device.register": op_device_register,
+    "device.unregister": op_device_unregister,
     "complaint.create": op_complaint_create,
     "complaint.action": op_complaint_action,
     "service_request.create": op_service_request_create,
@@ -1199,6 +1220,8 @@ def op_certificate_action(user, p):
 
 
 CLIENT_OPS = {
+    "device.register": op_device_register,
+    "device.unregister": op_device_unregister,
     "licence.renew": lambda user, p: op_licence_renew(user, p),
     "record.delete": lambda user, p: op_record_delete(user, p),
     "stand_beneficiary.save": op_stand_beneficiary_save,

@@ -44,6 +44,22 @@ kotlin {
     }
 }
 
+// Instant notifications: the Firebase values for this app come from google-services.json (Firebase console → Project settings →
+// your Android apps → google-services.json), placed in the mobile/ folder or in this app's folder. Without it push is off.
+fun firebaseValues(pkg: String): List<String> {
+    val file = listOf(project.file("google-services.json"), rootProject.file("google-services.json")).firstOrNull { it.exists() }
+        ?: return listOf("", "", "", "")
+    @Suppress("UNCHECKED_CAST")
+    val json = groovy.json.JsonSlurper().parse(file) as Map<String, Any?>
+    val info = json["project_info"] as Map<String, Any?>
+    val client = (json["client"] as List<Map<String, Any?>>).firstOrNull {
+        ((it["client_info"] as Map<String, Any?>)["android_client_info"] as Map<String, Any?>)["package_name"] == pkg
+    } ?: return listOf("", "", "", "")
+    val appId = (client["client_info"] as Map<String, Any?>)["mobilesdk_app_id"]?.toString() ?: ""
+    val key = ((client["api_key"] as List<Map<String, Any?>>).firstOrNull()?.get("current_key"))?.toString() ?: ""
+    return listOf(appId, key, info["project_number"]?.toString() ?: "", info["project_id"]?.toString() ?: "")
+}
+
 android {
     namespace = "zw.gov.chipingerdc.council"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -54,6 +70,11 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "SERVER_URL", "\"${project.findProperty("councilServerUrl") ?: "https://crdc.pythonanywhere.com"}\"")
+        val fb = firebaseValues("zw.gov.chipingerdc.council")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${fb[0]}\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${fb[1]}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${fb[2]}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${fb[3]}\"")
     }
     buildFeatures { buildConfig = true }
     buildTypes {

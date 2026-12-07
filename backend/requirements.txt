@@ -12,3 +12,7 @@ gunicorn>=22.0
 
 # PostgreSQL database driver (production)
 psycopg[binary]>=3.2
+
+# Instant phone notifications (Firebase): signing the service-account login
+PyJWT>=2.8
+cryptography>=42
