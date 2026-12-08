@@ -678,3 +678,21 @@ ul.nav-tabs { padding-left: 0; margin-left: 0; }
 .table-toolbar input.table-search { width: 22em; max-width: 100%; height: 26px; padding: 2px 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 0.8125rem; }
 /* content after the floated object-tools always starts on a new line, full width */
 .colM > .row, .colM > .module, .colM > fieldset, .colM > form, .colM > .results, #content-main > .row { clear: both; }
+
+/* ---- one button size and one main-action style everywhere (links, buttons and inputs alike) ---- */
+.button, a.button, input[type=submit], input[type=button], .submit-row input, .submit-row button:not(.dropdown-item), .submit-row a,
+#content form button:not(.dropdown-item):not(.ndh-close):not(.menu-btn):not(.btn-close):not([class*="ctx-"]):not(.navbar-toggler):not(.accordion-button),
+.object-tools > li > a { line-height: 0.9375rem !important; }
+.button.default, input[type=submit].default, .submit-row input.default, .submit-row button.default, .btn-primary,
+#content form button.default { text-transform: uppercase !important; }
+#content form button.default { background: var(--default-button-bg) !important; }
+#content form button.default:hover { background: var(--default-button-hover-bg) !important; }
+/* the search bar wraps instead of running off narrow screens */
+#toolbar #changelist-search > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#toolbar #changelist-search label { margin: 0; }
+#toolbar input[type=submit], .button, .submit-row button, .submit-row a { white-space: nowrap; }
+@media (max-width: 767px) { #toolbar #searchbar { flex: 1 1 160px; min-width: 0; } }
+/* fields never run past their box */
+#content textarea, #content select, #content input:not([type=checkbox]):not([type=radio]):not([type=submit]) { max-width: 100%; box-sizing: border-box; }
+.card-body, .module, fieldset { min-width: 0; }
+@media (max-width: 767px) { #content .aligned .form-row > div, #content .aligned .form-row > div > .flex-container { width: auto !important; max-width: 100%; } }

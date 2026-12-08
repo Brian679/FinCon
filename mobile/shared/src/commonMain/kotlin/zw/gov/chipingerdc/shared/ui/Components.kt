@@ -676,7 +676,7 @@ fun DecisionPanel(title: String, approveText: String = "Approve", rejectText: St
     SectionCard(title) {
         Field("Comment", comment, { comment = it }, singleLine = false, minLines = 2)
         SubmitRow {
-            AdminButton(approveText, { onDecide(true, comment) }, CrdcColors.Action, true, false, Modifier)
+            AdminButton(approveText.uppercase(), { onDecide(true, comment) }, CrdcColors.Action, true, false, Modifier)
             AdminButton(rejectText, { onDecide(false, comment) }, CrdcColors.Danger, true, false, Modifier)
         }
     }
@@ -807,7 +807,7 @@ fun ActionPanel(title: String, fields: List<FieldSpec>, buttons: List<Pair<Strin
                     i == 0 -> CrdcColors.Action
                     else -> CrdcColors.ActionLight
                 }
-                AdminButton(label, { onAction(action, values.toMap()) }, bg, true, false, Modifier)
+                AdminButton(if (bg == CrdcColors.Action) label.uppercase() else label, { onAction(action, values.toMap()) }, bg, true, false, Modifier)
             }
         }
         if (note != null) Text(note, fontSize = 11.sp, color = CrdcColors.Muted)

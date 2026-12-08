@@ -9,7 +9,6 @@
 <table class="table table-sm"><thead><tr><th>Description</th><th style="width:120px">Qty</th><th style="width:160px">Unit cost (USD)</th><th>Remove</th></tr></thead>
 {% for f in formset %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<td>{{ f.description }}{{ f.description.errors }}</td><td>{{ f.quantity }}{{ f.quantity.errors }}</td><td>{{ f.unit_cost }}{{ f.unit_cost.errors }}</td><td>{% if f.DELETE %}{{ f.DELETE }}{% endif %}</td></tr>{% endfor %}
 </table></div></div>
-<button name="save">Save draft</button>
-<button class="default" name="submit" value="1">Save and submit for approval</button>
+<div class="submit-row"><button class="default" name="submit" value="1">Save and submit for approval</button><button name="save">Save draft</button></div>
 </form>
 {% endblock %}
