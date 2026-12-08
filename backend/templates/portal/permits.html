@@ -16,7 +16,7 @@
 {% if p.destination %}<tr><th>Destination</th><td>{{ p.destination }}</td></tr>{% endif %}
 <tr><th>Vehicle</th><td>{{ p.vehicle_reg|default:"—" }}{% if p.vehicle_type %} · {{ p.get_vehicle_type_display }}{% endif %}</td></tr>
 {% if p.driver_name or p.driver_id %}<tr><th>Driver</th><td>{{ p.driver_name|default:"—" }}{% if p.driver_id %} · ID {{ p.driver_id }}{% endif %}{% if p.driver_phone %} · {{ p.driver_phone }}{% endif %}</td></tr>{% endif %}
-<tr><th>Fee</th><td>USD {{ p.fee|floatformat:2 }} ({{ p.quantity_allowed|floatformat:"-2" }} × USD {{ p.unit_fee|floatformat:2 }})</td></tr>
+<tr><th>Fee</th><td>USD {{ p.fee|floatformat:"2g" }} ({{ p.quantity_allowed|floatformat:"-2" }} × USD {{ p.unit_fee|floatformat:"2g" }})</td></tr>
 {% if p.issued_at %}<tr><th>Issued</th><td>{{ p.issued_at|date:"d M Y" }}</td></tr>{% endif %}
 {% with v=p.extractions.alive %}{% if v %}<tr><th>Collections</th><td>{% for x in v %}{{ x.date|date:"d M Y" }} · {{ x.vehicle_reg|default:"—" }}{% if x.quantity %} · {{ x.quantity|floatformat:"-2" }} {{ p.get_unit_display }}{% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}{% endwith %}
 </table></details>

@@ -102,21 +102,27 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                 apps.count { it.status == "APPROVED" && it.allocatedStand.isBlank() && it.standType == s.standType && it.area == area }
             if (s.status in listOf("RECEIVED", "SHORTLISTED") && ctx.me.can("stands.manage")) {
                 val buttons = buildList {
+                    if (ctx.me.can("stands.allocate")) add("approve" to "Approve – send the approval letter")
                     if (s.status == "RECEIVED") add("shortlist" to "Shortlist")
-                    if (ctx.me.can("stands.allocate")) add("approve" to "Approve – Send Approval Letter")
                     add("reject" to "Reject")
                 }
                 val centres = avail.filter { it.status == "AVAILABLE" && it.standType == s.standType }.associate { it.area to it.areaName }
                     .map { (a, n) -> Triple(a, n, freeIn(a)) }.filter { it.third > 0 }.sortedBy { it.second }
                 val fields = buildList {
                     val area = s.area
-                    if (area == null) add(FieldSpec("area", "Business centre", "choice", centres.map { (a, n, c) -> a to "$n – $c free" }))
-                    add(FieldSpec("price", "Price (USD) – blank uses the register price", "number"))
-                    add(FieldSpec("percent", "Percentage to pay before a stand is allocated (default ${s.issueShare}%)", "number"))
-                    add(FieldSpec("pay_days", "Days given to pay (default 30)", "number"))
+                    if (area == null) {
+                        // the centre the applicant asked for comes first when it has stands
+                        val wanted = centres.firstOrNull { (_, n, _) -> n.equals(s.preferredLocation.trim(), ignoreCase = true) }?.first ?: ""
+                        add(FieldSpec("area", "Business centre", "choice", centres.map { (a, n, c) -> a to "$n – $c free" }, initial = wanted))
+                    }
+                    add(FieldSpec("price", "Price (USD)", "number"))
+                    add(FieldSpec("percent", "Percentage to pay before allocation", "number", initial = "${s.issueShare}"))
+                    add(FieldSpec("pay_days", "Days to pay", "number", initial = "30"))
                     add(FieldSpec("note", "Note", "multiline"))
                 }
                 s.area?.let { a -> InfoBox("${s.standTypeLabel} stands available in ${s.areaName}: ${maxOf(freeIn(a), 0)}") }
+                if (s.area == null && centres.isEmpty())
+                    zw.gov.chipingerdc.shared.ui.Message("No ${s.standTypeLabel.lowercase()} stands are available in any business centre. Add stands under Stands available before approving.", zw.gov.chipingerdc.shared.ui.MessageKind.WARNING)
                 ActionPanel("Process Application", fields, buttons) { action, v -> send(action, v) }
             }
             if (s.status == "APPROVED" && ctx.me.can("stands.manage")) {
@@ -131,7 +137,7 @@ fun StandDetailScreen(ctx: Ctx, id: String) {
                         add("extend" to "Give More Time")
                         if (s.paymentOverdue && (s.depositAmountPaid?.toDoubleOrNull() ?: 0.0) == 0.0) add("lapse" to "Approval Lapsed – Release the Place")
                     }
-                    ActionPanel("Waiting for Payment", listOf(FieldSpec("pay_days", "More days to pay (default 30)", "number"), FieldSpec("note", "Note", "multiline")),
+                    ActionPanel("Waiting for Payment", listOf(FieldSpec("pay_days", "More days to pay", "number", initial = "30"), FieldSpec("note", "Note", "multiline")),
                         buttons) { action, v -> send(action, v) }
                 }
             }

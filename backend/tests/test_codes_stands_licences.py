@@ -171,6 +171,29 @@ class StandApplicationTests(_Base):
         self.assertContains(form, "Any area")
         self.assertContains(form, "none available")
 
+    def test_growth_point_manager_approves_from_the_app_and_the_named_centre_is_used(self):
+        """An application for 'any area' is approved from the app once a centre is chosen; one that names a centre
+        in words is approved for that centre without choosing it again."""
+        import uuid
+        from api import sync
+        area = next(a for a, _n in dept.stand_areas("RES"))
+        u1, u2 = self.new_client("appbuyer", "0779000021"), self.new_client("namedbuyer", "0779000022")
+        anyw = dept.apply_for_stand(u1, stand_type="RES")
+        named = dept.apply_for_stand(u2, stand_type="RES")
+        StandApplication.objects.filter(pk=named.pk).update(preferred_location=area.name.lower())
+        for st in (anyw, named):
+            self._pay(st.fee_bill, st.fee_bill.amount)
+        gp = self.user("growthpoint")
+        res = sync.push(gp, [{"op_id": str(uuid.uuid4()), "type": "stand.action", "payload": {
+            "stand": str(anyw.pk), "action": "approve", "area": str(area.pk), "percent": "60", "pay_days": "30"}}])[0]
+        self.assertEqual(res["status"], "applied", res)
+        anyw.refresh_from_db()
+        self.assertEqual((anyw.status, anyw.area_id), ("APPROVED", area.pk))
+        res = sync.push(gp, [{"op_id": str(uuid.uuid4()), "type": "stand.action", "payload": {"stand": str(named.pk), "action": "approve"}}])[0]
+        self.assertEqual(res["status"], "applied", res)
+        named.refresh_from_db()
+        self.assertEqual((named.status, named.area_id), ("APPROVED", area.pk))
+
     def test_stand_issued_at_the_percentage_in_the_approval_letter(self):
         u = self.new_client("buyer")
         area = next(a for a, _n in dept.stand_areas("RES"))

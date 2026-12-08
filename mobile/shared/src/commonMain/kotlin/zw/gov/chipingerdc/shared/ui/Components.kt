@@ -786,6 +786,11 @@ private val NEGATIVE_ACTIONS = setOf("reject", "return", "fail", "cancel")
 fun ActionPanel(title: String, fields: List<FieldSpec>, buttons: List<Pair<String, String>>, note: String? = null,
                 onAction: (action: String, values: Map<String, String>) -> Unit) {
     val values = remember(title) { mutableStateMapOf<String, String>().apply { fields.forEach { put(it.key, it.initial.ifBlank { it.choices.firstOrNull()?.first ?: "" }) } } }
+    // choices that load after the panel first shows (e.g. the business centres) still get a selected value
+    fields.forEach { f ->
+        if (f.kind == "choice" && f.choices.isNotEmpty() && f.choices.none { it.first == values[f.key] })
+            values[f.key] = f.initial.takeIf { i -> f.choices.any { it.first == i } } ?: f.choices.first().first
+    }
     SectionCard(title) {
         fields.forEach { f ->
             when (f.kind) {

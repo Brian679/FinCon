@@ -17,7 +17,7 @@
   <p>The Council has licensed you to carry on the business of {{ nature|lower }}, trading as <strong>{{ lic.business_name }}</strong>, at
     {{ lic.premises }}{% if lic.property and lic.property.stand_number not in lic.premises %} (Stand {{ lic.property.stand_number }}){% endif %}{% if centre and centre not in lic.premises %}, {{ centre }}{% endif %}{% if ward %}, Ward {{ ward }}{% endif %}.</p>
   <p>The licence is valid from <strong>{{ lic.issue_date|date:"j F Y" }}</strong> to <strong>{{ lic.expiry_date|date:"j F Y" }}</strong>. The licence fee of
-    <strong>USD {{ lic.fee|floatformat:2 }}</strong> has been received{% if receipts %} under receipt {{ receipts|join:", " }}{% endif %}.</p>
+    <strong>USD {{ lic.fee|floatformat:"2g" }}</strong> has been received{% if receipts %} under receipt {{ receipts|join:", " }}{% endif %}.</p>
   <p>This licence is issued in terms of {{ law }}.</p>
   {% include "includes/letter/sign.html" with signer=signer signer_title="Treasurer" %}
   {% include "includes/letter/foot.html" with noun="licence" %}

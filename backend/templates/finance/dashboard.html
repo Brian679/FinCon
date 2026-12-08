@@ -7,7 +7,7 @@
   <div class="col-xl-7">
     <div class="card shadow-sm mb-3"><div class="card-header">Daily collections – last 14 days (USD equiv.)</div><div class="card-body">
       <div class="d-flex align-items-end gap-1" style="height:160px">
-      {% for c in chart %}<div class="flex-fill d-flex flex-column justify-content-end text-center h-100" title="{{ c.d }}: USD {{ c.total|floatformat:2 }}"><div class="bg-success rounded-top" style="height: {{ c.pct }}%; min-height:2px"></div><div class="small text-muted" style="font-size:.65rem">{{ c.d|date:"d" }}</div></div>{% endfor %}
+      {% for c in chart %}<div class="flex-fill d-flex flex-column justify-content-end text-center h-100" title="{{ c.d }}: USD {{ c.total|floatformat:"2g" }}"><div class="bg-success rounded-top" style="height: {{ c.pct }}%; min-height:2px"></div><div class="small text-muted" style="font-size:.65rem">{{ c.d|date:"d" }}</div></div>{% endfor %}
       </div></div></div>
     {% include "core/_approvals.html" %}
     <div class="card shadow-sm"><div class="card-header">Recent receipts</div><div class="table-responsive"><table class="table table-sm mb-0">

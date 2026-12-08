@@ -55,6 +55,7 @@ fun rememberApprovals(ctx: Ctx): List<Approval> {
     val leave by sdk.observe(Entities.LEAVE, LeaveRequest.serializer()).collectAsState(initial = emptyList())
     val receipts by sdk.observe(Entities.RECEIPTS, Receipt.serializer()).collectAsState(initial = emptyList())
     val funds by sdk.observe(Entities.FUNDS_REQUESTS, FundsRequest.serializer()).collectAsState(initial = emptyList())
+    val stands by sdk.observe(Entities.STANDS, zw.gov.chipingerdc.shared.model.StandApplication.serializer()).collectAsState(initial = emptyList())
     return buildList {
         addAll(fundsApprovals(me, funds))
         reqs.forEach { r -> requisitionStage(me, r)?.let { add(Approval("Requisition", r.number, "${r.departmentLabel} · USD ${money(r.total)}", it, Screen.RequisitionDetail(r.id))) } }
@@ -63,6 +64,8 @@ fun rememberApprovals(ctx: Ctx): List<Approval> {
         leave.filter { it.status == "PENDING" && it.employee != me.id && it.localNote == null && me.id in it.approvers }
             .forEach { add(Approval("Leave", it.employeeName, "${it.leaveTypeLabel} ${prettyDate(it.startDate)} – ${prettyDate(it.endDate)} (${it.days} days)",
                 it.stageLabel.ifBlank { "Approval" }, Screen.LeaveDetail(it.id), leave = it)) }
+        if (me.can("stands.allocate")) stands.filter { it.status in listOf("RECEIVED", "SHORTLISTED") }
+            .forEach { add(Approval("Stand application", it.reference, "${it.applicantName} · ${it.standTypeLabel}", it.statusLabel, Screen.StandDetail(it.id))) }
         if (me.can("receipt.void_approve")) receipts.filter {
             it.status == "VOID_REQ" && it.voidRequestedBy != me.id && it.receivedBy != me.id && it.localNote == null
         }.forEach { add(Approval("Receipt void", it.number, it.voidReason, "Approve cancellation", Screen.ReceiptDetail(it.id), receipt = it)) }

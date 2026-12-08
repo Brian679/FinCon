@@ -13,7 +13,7 @@
 {% field "Location" %}{{ prop.area.name|default:prop.location }}{% if prop.ward %}, ward {{ prop.ward }}{% endif %}{% endfield %}
 {% field "Land use" %}{{ prop.get_land_use_display }}{% endfield %}
 {% if prop.hectares %}{% field "Size" %}{{ prop.hectares|floatformat:"-2" }} ha{% endfield %}{% elif prop.size_sqm %}{% field "Size" %}{{ prop.size_sqm|floatformat:"-2"|intcomma }} m²{% endfield %}{% endif %}
-{% if prop.monthly_rates %}{% field "Monthly rates" %}USD {{ prop.monthly_rates|floatformat:2 }}{% endfield %}{% endif %}
+{% if prop.monthly_rates %}{% field "Monthly rates" %}USD {{ prop.monthly_rates|floatformat:"2g" }}{% endfield %}{% endif %}
 </fieldset></div>
 <div class="col-xl-7">
 <div class="module"><h2>Bills</h2><table class="w-100">

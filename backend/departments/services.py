@@ -519,6 +519,8 @@ def stand_action(user, st, action, *, stand="", note="", deposit=None, price=Non
             from finance.models import TradingArea
 
             chosen = TradingArea.objects.alive().filter(pk=area).first() if area else None
+            if chosen is None and st.preferred_location.strip():   # the centre the applicant asked for
+                chosen = TradingArea.objects.alive().filter(name__iexact=st.preferred_location.strip()).first()
             if chosen is None:
                 raise ValidationError("Choose the business centre the stand will be in.")
             st.area = chosen

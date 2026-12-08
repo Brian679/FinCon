@@ -93,6 +93,12 @@ def pending_approvals(user):
     if user.has_cap("licence.approve"):
         for lic in Licence.objects.alive().filter(status__in=[Licence.Status.APPLIED, Licence.Status.INSPECTED])[:50]:
             items.append({"kind": "Licence", "ref": lic.number, "text": lic.business_name, "stage": "Approval", "url": f"/staff/finance/licences/{lic.pk}/"})
+    if user.has_cap("stands.allocate"):
+        from departments.models import StandApplication
+
+        for st in StandApplication.objects.alive().filter(status__in=["RECEIVED", "SHORTLISTED"]).order_by("created_at")[:50]:
+            items.append({"kind": "Stand application", "ref": st.reference, "text": f"{st.applicant_name} – {st.get_stand_type_display()}",
+                          "stage": st.get_status_display(), "url": f"/staff/growth-points/stands/{st.pk}/"})
     if user.has_cap("leave.approve", "leave.hr_approve", "leave.ceo_approve"):
         from departments import leave
 

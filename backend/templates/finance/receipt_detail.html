@@ -17,7 +17,7 @@
     <tr class="fw-bold border-top"><td>AMOUNT</td><td class="text-end">{{ r.currency }} {{ r.amount|floatformat:2|intcomma }}</td></tr>
     {% if r.currency != 'USD' %}<tr><td>USD equiv. @ {{ r.exchange_rate }}</td><td class="text-end">{{ r.base_amount|floatformat:2 }}</td></tr>{% endif %}
     <tr><td>Paid by</td><td class="text-end">{{ r.get_method_display }}{% if r.reference %} ({{ r.reference }}){% endif %}</td></tr>
-    {% if r.account %}<tr><td>Account balance</td><td class="text-end">USD {{ r.account.balance|floatformat:2 }}</td></tr>{% endif %}
+    {% if r.account %}<tr><td>Account balance</td><td class="text-end">USD {{ r.account.balance|floatformat:"2g" }}</td></tr>{% endif %}
     <tr><td>Cashier</td><td class="text-end">{% if r.received_by %}{{ r.received_by.get_full_name|default:r.received_by.username }}{% else %}{{ r.get_channel_display }}{% endif %}</td></tr>
   </table>
   <div class="text-center small mt-2">Thank you for paying promptly.<br><em>Proactive · Integrity · Teamwork · Transparency · Accountability</em></div>

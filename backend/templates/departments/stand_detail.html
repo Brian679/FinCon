@@ -2,10 +2,10 @@
 {% block header_buttons %}{% if object.letter_number %}<a href="{% url 'departments:stand_letter' object.pk %}" target="_blank">Approval letter</a>{% endif %}{% endblock %}
 {% block actions %}{% if object.letter_number and object.deposit_bill %}
 <fieldset class="module aligned"><h2>Approval letter {{ object.letter_number }}</h2>
-<div class="form-row"><div class="flex-container"><label>Price:</label><div class="readonly">USD {{ object.deposit_bill.amount|floatformat:2 }}</div></div></div>
-<div class="form-row"><div class="flex-container"><label>Paid:</label><div class="readonly">USD {{ object.deposit_bill.amount_paid|floatformat:2 }}</div></div></div>
-<div class="form-row"><div class="flex-container"><label>Required first:</label><div class="readonly">USD {{ required|floatformat:2 }} ({{ object.issue_percent }}%)</div></div></div>
-{% if object.status == 'APPROVED' %}<div class="form-row"><div class="flex-container"><label>Still to pay:</label><div class="readonly">USD {{ still|floatformat:2 }} by {{ object.pay_by|date:"j M Y" }}</div></div></div>{% endif %}
+<div class="form-row"><div class="flex-container"><label>Price:</label><div class="readonly">USD {{ object.deposit_bill.amount|floatformat:"2g" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Paid:</label><div class="readonly">USD {{ object.deposit_bill.amount_paid|floatformat:"2g" }}</div></div></div>
+<div class="form-row"><div class="flex-container"><label>Required first:</label><div class="readonly">USD {{ required|floatformat:"2g" }} ({{ object.issue_percent }}%)</div></div></div>
+{% if object.status == 'APPROVED' %}<div class="form-row"><div class="flex-container"><label>Still to pay:</label><div class="readonly">USD {{ still|floatformat:"2g" }} by {{ object.pay_by|date:"j M Y" }}</div></div></div>{% endif %}
 </fieldset>{% endif %}
 {% if 'stands.manage' in user.capabilities %}
 {% if object.status == 'RECEIVED' or object.status == 'SHORTLISTED' %}
@@ -15,7 +15,7 @@
 {% if 'stands.allocate' in user.capabilities %}
 {% if object.area %}<div class="form-row"><label>Still free:</label><div class="readonly">{{ free_here }} {{ object.get_stand_type_display|lower }} stand{{ free_here|pluralize }} in {{ object.area.name }}</div></div>
 {% else %}<div class="form-row"><label for="sa-area">Business centre:</label><select id="sa-area" name="area"><option value="">---------</option>
-{% for a, n in centres %}<option value="{{ a.pk }}">{{ a.name }} – {{ n }} {{ object.get_stand_type_display|lower }} stand{{ n|pluralize }} free</option>{% endfor %}</select></div>{% endif %}
+{% for a, n in centres %}<option value="{{ a.pk }}"{% if a.name|lower == object.preferred_location|lower %} selected{% endif %}>{{ a.name }} – {{ n }} {{ object.get_stand_type_display|lower }} stand{{ n|pluralize }} free</option>{% endfor %}</select>{% if not centres %}<div class="help">No {{ object.get_stand_type_display|lower }} stands are available in any business centre.</div>{% endif %}</div>{% endif %}
 <div class="form-row"><label for="sa-price">Price (USD):</label><input id="sa-price" name="price" type="number" step="0.01" min="0" class="vIntegerField"><div class="help">Leave blank to use the register price.</div></div>
 <div class="form-row"><label for="sa-pct">Percentage first:</label><input id="sa-pct" name="percent" type="number" min="1" max="100" value="{{ default_percent }}" class="vIntegerField"><div class="help">Paid before a stand is allocated.</div></div>
 <div class="form-row"><label for="sa-days">Days to pay:</label><input id="sa-days" name="pay_days" type="number" min="1" max="365" value="30" class="vIntegerField"></div>

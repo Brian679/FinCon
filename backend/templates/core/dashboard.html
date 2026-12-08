@@ -26,7 +26,7 @@
     {% if chart %}
     <div class="card shadow-sm mb-3"><div class="card-header">Daily collections – last 14 days (USD equiv.)</div><div class="card-body">
       <div class="d-flex align-items-end gap-1" style="height:140px">
-      {% for c in chart %}<div class="flex-fill d-flex flex-column justify-content-end text-center h-100" title="{{ c.d }}: USD {{ c.total|floatformat:2 }}"><div class="bg-success rounded-top" style="height: {{ c.pct }}%; min-height:2px"></div><div class="small text-muted" style="font-size:.65rem">{{ c.d|date:"d" }}</div></div>{% endfor %}
+      {% for c in chart %}<div class="flex-fill d-flex flex-column justify-content-end text-center h-100" title="{{ c.d }}: USD {{ c.total|floatformat:"2g" }}"><div class="bg-success rounded-top" style="height: {{ c.pct }}%; min-height:2px"></div><div class="small text-muted" style="font-size:.65rem">{{ c.d|date:"d" }}</div></div>{% endfor %}
       </div></div></div>
     {% endif %}
     {% if recent %}<div class="card shadow-sm mb-3"><div class="card-header">{% if fin %}Latest receipts{% else %}My latest receipts{% endif %}</div><div class="table-responsive"><table class="table table-sm mb-0">

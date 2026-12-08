@@ -187,7 +187,9 @@ def stand_action(request, pk):
     run_action(request, services.stand_action, st, request.POST.get("action"), stand=request.POST.get("stand", ""),
                note=request.POST.get("note", ""), price=request.POST.get("price") or None, percent=request.POST.get("percent") or None,
                pay_days=request.POST.get("pay_days") or None, area=request.POST.get("area") or None,
-               success="Updated.")
+               success={"approve": "The application was approved and the approval letter sent.", "allocate": "The application was approved and the approval letter sent.",
+                        "shortlist": "The application was shortlisted.", "reject": "The application was rejected."}.get(request.POST.get("action"),
+                                                                                                                         "The application was updated."))
     return redirect("departments:stand", pk=pk)
 
 
