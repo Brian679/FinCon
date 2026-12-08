@@ -178,22 +178,22 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier, verifyUrl: String = 
             val base = TextStyle(fontFamily = times, color = Ink, fontSize = fs(16f), lineHeight = fs(24f))
             Column(Modifier.fillMaxWidth().height(px(1123f)).shadow(px(6f)).background(Color.White)
                 .padding(start = px(68f), end = px(68f), top = px(68f), bottom = px(45f))) {
-                // letterhead
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CouncilCrest(Modifier.height(px(72f)))
-                    Spacer(Modifier.width(px(14f)))
-                    Column {
-                        Text("CHIPINGE RURAL DISTRICT COUNCIL", style = base.copy(fontSize = fs(22.7f), lineHeight = fs(30f), fontWeight = FontWeight.Bold,
-                            color = CrdcColors.Green, letterSpacing = fs(0.5f)))
-                        Text("858 E.D. Mnangagwa Street, P.O. Box 19, Chipinge, Zimbabwe\nTel: +263 227 204 5631-5 · Email: info@chipingerdc.gov.zw\n" +
-                            "Facebook: chipingerdc · X: @chipingerdc\nAll correspondence to be addressed to the Chief Executive Officer",
-                            style = base.copy(fontSize = fs(12.7f), lineHeight = fs(17f), color = Color(0xFF333333)))
-                    }
+                // letterhead – the same as the printed A4 copy: crest, council name, address, office, green and gold rule
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CouncilCrest(Modifier.height(px(79f)))
+                    Spacer(Modifier.height(px(8f)))
+                    Text("CHIPINGE RURAL DISTRICT COUNCIL", style = base.copy(fontSize = fs(22.7f), lineHeight = fs(30f), fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1B6B34), letterSpacing = fs(2f), textAlign = TextAlign.Center))
+                    Text("858 E.D. Mnangagwa Street, P.O. Box 19, Chipinge, Zimbabwe\nTel: +263 227 204 5631-5  ·  Email: info@chipingerdc.gov.zw",
+                        style = base.copy(fontSize = fs(12.7f), lineHeight = fs(17.8f), color = Color(0xFF333333), textAlign = TextAlign.Center))
+                    Text("OFFICE OF THE CHIEF EXECUTIVE OFFICER", style = base.copy(fontSize = fs(12.7f), lineHeight = fs(18f), fontWeight = FontWeight.Bold,
+                        color = Color(0xFF333333), letterSpacing = fs(0.8f), textAlign = TextAlign.Center), modifier = Modifier.padding(top = px(4f)))
                 }
-                Spacer(Modifier.height(px(8f)))
-                Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.7.dp)).background(CrdcColors.Green))
+                Spacer(Modifier.height(px(11f)))
+                Box(Modifier.fillMaxWidth().height(px(2f).coerceAtLeast(1.dp)).background(Color(0xFF1B6B34)))
                 Spacer(Modifier.height(px(1.5f).coerceAtLeast(1.dp)))
-                Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.7.dp)).background(CrdcColors.Green))
+                Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.7.dp)).background(Color(0xFFC9A227)))
+                Spacer(Modifier.height(px(8f)))
                 Spacer(Modifier.height(px(14f)))
                 Row(Modifier.fillMaxWidth()) {
                     val ref = base.copy(fontSize = fs(14.7f), lineHeight = fs(22f))
@@ -203,8 +203,8 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier, verifyUrl: String = 
                     }
                     Text(months(x.decidedAt ?: x.createdAt), style = ref)
                 }
-                Spacer(Modifier.height(px(10f)))
-                Text("TO WHOM IT MAY CONCERN", style = base)
+                Spacer(Modifier.height(px(23f)))
+                Text("TO WHOM IT MAY CONCERN", style = base.copy(fontWeight = FontWeight.Bold))
                 Spacer(Modifier.height(px(11f + 18f)))
                 Text(title, Modifier.fillMaxWidth(), style = base.copy(fontSize = fs(18f), lineHeight = fs(27f), fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, textDecoration = TextDecoration.Underline, letterSpacing = fs(0.5f)))
@@ -224,23 +224,23 @@ fun A4Letter(x: Certificate, modifier: Modifier = Modifier, verifyUrl: String = 
                     Column(Modifier.width(px(265f))) {
                         Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.5.dp)).background(Ink))
                         Spacer(Modifier.height(px(4f)))
-                        val small = base.copy(fontSize = fs(12.2f), lineHeight = fs(22f))
-                        Text(x.decidedByName, style = base.copy(fontSize = fs(14.7f), lineHeight = fs(22f)))
-                        if (x.decidedByRole.isNotBlank()) Text(x.decidedByRole, style = small)
-                        Text("For: Chief Executive Officer", style = small)
+                        val line = base.copy(fontSize = fs(15.3f), lineHeight = fs(20.7f))
+                        if (x.decidedByName.isNotBlank()) Text(x.decidedByName.uppercase(), style = line.copy(fontWeight = FontWeight.Bold))
+                        Text(x.decidedByRole.ifBlank { "Authorised Officer" }, style = line)
+                        Text("FOR: CHIEF EXECUTIVE OFFICER", style = line.copy(fontWeight = FontWeight.Bold))
                     }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(px(159f), px(113f)).drawBehind {
+                    Box(Modifier.size(px(151f), px(83f)).drawBehind {
                         drawRect(Color(0xFF888888), style = Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f))))
                     }, contentAlignment = Alignment.Center) {
                         Text("Council date stamp", style = base.copy(fontSize = fs(12f), color = Color(0xFF888888)))
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.5.dp)).background(Color(0xFFBBBBBB)))
+                Box(Modifier.fillMaxWidth().height(px(1f).coerceAtLeast(0.5.dp)).background(Color(0xFF1B6B34)))
                 Spacer(Modifier.height(px(5f)))
-                Text(if (verifyUrl.isNotBlank()) "Verify this $noun at ${verifyUrl.trimEnd('/')}/verify/letter/?number=$number · Chipinge Rural District Council"
-                     else "Verify this $noun quoting number $number · Chipinge Rural District Council",
+                Text("All communications should be addressed to the Chief Executive Officer.\n" +
+                    if (verifyUrl.isNotBlank()) "Verify this $noun at ${verifyUrl.trimEnd('/')}/verify/letter/?number=$number" else "Verify this $noun quoting number $number",
                     Modifier.fillMaxWidth(), style = base.copy(fontSize = fs(11.3f), lineHeight = fs(17f), color = Grey, textAlign = TextAlign.Center))
             }
         }

@@ -5,16 +5,16 @@
   body { margin: 0; background: #e6e6e6; color: #111; font-family: "Times New Roman", Times, Georgia, serif; font-size: 11.5pt; line-height: 1.5; }
   .print { text-align: center; padding: 10px; font-family: Arial, Helvetica, sans-serif; }
   .print button { background: #205067; color: #fff; border: 0; padding: 10px 15px; font-size: 13px; border-radius: 4px; cursor: pointer; text-transform: uppercase; }
-  .sheet { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto 14px; padding: 14mm 20mm 26mm; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.25);
+  .sheet { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto 14px; padding: 12mm 20mm 24mm; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.25);
            page-break-after: always; break-after: page; }
   .sheet:last-child { page-break-after: auto; break-after: auto; }
   /* letterhead */
   .lh { text-align: center; }
-  .lh img { height: 25mm; width: auto; display: block; margin: 0 auto 2mm; }
+  .lh img { height: 21mm; width: auto; display: block; margin: 0 auto 2mm; }
   .lh .name { font-size: 17pt; font-weight: bold; letter-spacing: 1.5px; color: #1b6b34; text-transform: uppercase; }
   .lh .addr { font-size: 9.5pt; color: #333; line-height: 1.4; }
   .lh .office { font-size: 9.5pt; font-weight: bold; letter-spacing: .6px; text-transform: uppercase; color: #333; margin-top: 1mm; }
-  .rule { height: 0; border-top: 2px solid #1b6b34; border-bottom: 1px solid #c9a227; padding-top: 1.5px; margin: 3mm 0 6mm; }
+  .rule { height: 0; border-top: 2px solid #1b6b34; border-bottom: 1px solid #c9a227; padding-top: 1.5px; margin: 3mm 0 5mm; }
   /* references and date */
   .refs { display: flex; justify-content: space-between; align-items: flex-start; font-size: 11pt; margin-bottom: 6mm; }
   .refs table { border-collapse: collapse; }
@@ -23,20 +23,30 @@
   .to { margin: 0 0 5mm; }
   .letter p { margin: 0 0 4mm; text-align: justify; }
   .re { font-weight: bold; text-transform: uppercase; text-decoration: underline; margin: 0 0 4mm; }
-  .re-center { text-align: center; font-weight: bold; text-transform: uppercase; text-decoration: underline; font-size: 12.5pt; margin: 2mm 0 5mm; letter-spacing: .5px; }
+  .re-center, .letter p.re-center { text-align: center; font-weight: bold; text-transform: uppercase; text-decoration: underline; font-size: 12.5pt; margin: 2mm 0 5mm; letter-spacing: .5px; }
   /* signature */
   .close { margin-top: 6mm; }
-  .sig { margin-top: 16mm; line-height: 1.35; }
+  .sigrow { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 6mm; break-inside: avoid; page-break-inside: avoid; }
+  .sig { width: 70mm; line-height: 1.35; }
+  .sig .line { border-top: 1px solid #111; margin-bottom: 1.5mm; }
+  .stamp { width: 40mm; height: 22mm; border: 1px dashed #888; color: #888; font-size: 9pt; display: flex; align-items: center; justify-content: center; text-align: center; }
   .sig .who { font-weight: bold; text-transform: uppercase; }
   .sig .for { font-weight: bold; text-transform: uppercase; }
   /* the code box on a property code letter */
   .codebox { width: 110mm; max-width: 100%; box-sizing: border-box; margin: 4mm auto 6mm; border: 1.5px solid #1b6b34; text-align: center; padding: 3mm; }
   .codebox .lbl { font-size: 9pt; letter-spacing: 1.5px; color: #555; }
   .codebox .num { font-size: clamp(15pt, 6vw, 22pt); overflow-wrap: anywhere; font-weight: bold; letter-spacing: 4px; font-family: "Courier New", monospace; }
+  .codebox.paybox .num { letter-spacing: 1px; font-family: inherit; font-size: 20pt; margin: 1mm 0; }
+  .codebox.paybox { margin: 2mm auto 5mm; }
   /* footer */
   .foot { position: absolute; left: 20mm; right: 20mm; bottom: 10mm; border-top: 1px solid #1b6b34; padding-top: 2mm;
           font-size: 8pt; color: #444; text-align: center; line-height: 1.4; }
   .void { position: absolute; top: 42%; left: 0; right: 0; text-align: center; font-size: 64pt; font-weight: bold; color: rgba(186,33,33,.16); transform: rotate(-24deg); pointer-events: none; }
   @media print { body { background: #fff; } .print { display: none; } .sheet { margin: 0; box-shadow: none; } }
-  @media screen and (max-width: 800px) { .sheet { width: auto; min-height: 0; margin: 0 0 10px; padding: 14px 14px 70px; } .lh img { height: 64px; } .foot { left: 14px; right: 14px; bottom: 10px; } }
 </style>
+<script>
+  /* On a phone the page is the printed A4 sheet scaled down to the screen width, not text squeezed into a narrow column. */
+  (function () { function fit() { var w = document.documentElement.clientWidth, a4 = 794 + 16;
+      var z = w < a4 ? String(w / a4) : ''; document.querySelectorAll('.sheet').forEach(function (s) { s.style.zoom = z; }); }
+    document.addEventListener('DOMContentLoaded', fit); window.addEventListener('resize', fit); })();
+</script>

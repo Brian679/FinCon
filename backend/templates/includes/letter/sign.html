@@ -1,6 +1,10 @@
 <p class="close">Yours faithfully,</p>
-<div class="sig">
-  {% if signer %}<div class="who">{{ signer }}</div>{% endif %}
-  <div>{{ signer_title }}</div>
-  <div class="for">For: Chief Executive Officer</div>
+<div class="sigrow">
+  <div class="sig">
+    <div class="line"></div>
+    {% if signer %}<div class="who">{{ signer }}</div>{% endif %}
+    <div>{{ signer_title }}</div>
+    <div class="for">For: Chief Executive Officer</div>
+  </div>
+  <div class="stamp">Council date stamp</div>
 </div>

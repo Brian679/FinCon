@@ -8,24 +8,32 @@
   {% if st.status == "REJECTED" or st.status == "WITHDRAWN" %}<div class="void">CANCELLED</div>{% endif %}
   {% include "includes/letter/head.html" with office="Growth Points Office" %}
   <div class="refs">
-    <table><tr><td>Our Ref:</td><td><strong>{{ st.letter_number }}</strong></td></tr><tr><td>Your Ref:</td><td>{{ st.reference }}</td></tr></table>
+    <table><tr><td>Our Ref:</td><td><strong>{{ st.letter_number }}</strong></td></tr>
+      <tr><td>Your Ref:</td><td>{{ st.reference }}</td></tr></table>
     <div>{{ st.approved_at|date:"j F Y" }}</div>
   </div>
-  <p class="to">{{ st.applicant_name }}{% if st.address %}<br>{{ st.address|linebreaksbr }}{% endif %}</p>
+  <p class="to"><strong>{{ st.applicant_name }}</strong><br>National ID: {{ st.national_id }}{% if account.postal_address %}<br>{{ account.postal_address }}{% endif %}{% if st.phone %}<br>Tel: {{ st.phone }}{% endif %}</p>
   <p>Dear {{ st.applicant_name }},</p>
-  <p class="re">RE: Approval of your application for a {{ st.get_stand_type_display|lower }} stand – {% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}</p>
-  <p>We are pleased to inform you that your application for a {{ st.get_stand_type_display|lower }} stand at {% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}{% if st.area_id and st.area.ward %},{% endif %} has been approved.</p>
+  <p class="re-center">Approval of application for a {{ st.get_stand_type_display|lower }} stand</p>
+  <p>We are pleased to inform you that your application for a <strong>{{ st.get_stand_type_display|lower }} stand</strong> at
+    <strong>{% if st.area_id %}{{ st.area.name }}{% if st.area.ward %}, Ward {{ st.area.ward }}{% endif %}{% else %}{{ st.preferred_location }}{% endif %}</strong>
+    has been approved by the Council.</p>
   {% if bill %}
-  <p>The purchase price of the stand is <strong>USD {{ bill.amount|floatformat:2|intcomma }}</strong>. You are required to pay at least
-    <strong>USD {{ required|floatformat:2|intcomma }}</strong>, being {{ percent }}% of the purchase price, on or before
-    <strong>{{ st.pay_by|date:"j F Y" }}</strong>{% if account %}, on council account {{ account.account_number }}{% endif %}, quoting application
-    {{ st.reference }}.</p>
-  <p>Once this payment has been received, a stand will be allocated to you and you will be advised of the stand number.
-    The balance of the purchase price is thereafter payable on the same account.</p>
-  <p>Should the required amount not be paid by {{ st.pay_by|date:"j F Y" }}, the council reserves the right to offer the stand to the next
-    applicant on the waiting list.</p>
-  <p>Please note that no construction may begin on the stand before your building plans have been approved by the council. This letter is
-    not a title deed, and the stand may not be sold or ceded without the council's written consent.</p>
+  <p>The purchase price of the stand is <strong>USD {{ bill.amount|floatformat:"2g" }}</strong>.
+    {% if st.status == "ALLOCATED" %}{% else %}A stand will be allocated to you once at least {{ percent }}% of the price has been paid.{% endif %}</p>
+  {% if st.status == "ALLOCATED" and st.allocated_stand %}
+  <div class="codebox"><div class="lbl">STAND ALLOCATED</div><div class="num">{{ st.allocated_stand }}</div></div>
+  <p>Stand <strong>{{ st.allocated_stand }}</strong> has been allocated to you{% if st.allocated_at %} with effect from {{ st.allocated_at|date:"j F Y" }}{% endif %}.
+    {% if bill.outstanding > 0 %}The balance of <strong>USD {{ bill.outstanding|floatformat:"2g" }}</strong> is payable on account {{ account.account_number }}.{% endif %}</p>
+  {% else %}
+  <div class="codebox paybox">
+    <div class="lbl">AMOUNT TO PAY BY {{ st.pay_by|date:"j F Y"|upper }}</div>
+    <div class="num">USD {{ required|floatformat:"2g" }}</div>
+    {% if account %}<div class="lbl">ACCOUNT {{ account.account_number }} · REFERENCE {{ st.reference }}</div>{% endif %}
+  </div>
+  <p>Payment may be made at any Council office or in the Chipinge RDC app. The balance of the purchase price is then payable on the same
+    account. If the amount above is not paid by {{ st.pay_by|date:"j F Y" }}, the stand may be offered to the next applicant on the waiting list.</p>
+  {% endif %}
   {% endif %}
   {% include "includes/letter/sign.html" with signer=st.approved_by.get_full_name signer_title="Growth Point Manager" %}
   {% include "includes/letter/foot.html" with noun="letter" %}

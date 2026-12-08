@@ -229,7 +229,7 @@ class StandApplicationTests(_Base):
         self.assertTrue(all(x["stand_number"] == "" for x in pulled["available_stands"]["items"]))
         # the approval letter prints (staff and resident) and can be verified
         self.assertContains(self.web("growthpoint").get(f"/staff/growth-points/stands/{st.pk}/letter/"), st.letter_number)
-        self.assertContains(self.web(u.username).get(f"/portal/stands/{st.pk}/letter/"), "Approval of your application")
+        self.assertContains(self.web(u.username).get(f"/portal/stands/{st.pk}/letter/"), "Approval of application for a")
         self.assertContains(self.client.get(f"/verify/letter/?number={st.letter_number}"), "Stand approval letter")
         # 40% paid: not yet; 60%: the stand number is issued and the balance sits on the new stand
         self._pay(st.deposit_bill, (price * Decimal("0.4")).quantize(Decimal("0.01")))

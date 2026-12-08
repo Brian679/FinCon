@@ -1509,8 +1509,11 @@ def stand_codes(request):
             qs = qs.filter(account__portal_users__isnull=True)
     else:
         qs = qs.none()
+    from social.services import _post_holder
+
     props = list(qs.distinct().order_by("area__name", "stand_number")[:500])
     audit.log(AuditLog.Action.EXPORT, None, user=request.user, message=f"Printed {len(props)} property code letter(s)")
     return render(request, "finance/stand_codes_a4.html", {"props": props, "logo": request.build_absolute_uri(static("img/logo.png")),
                                                           "COUNCIL": settings.COUNCIL, "today": timezone.localdate(),
-                                                          "site": request.build_absolute_uri("/portal/")})
+                                                          "site": request.build_absolute_uri("/portal/"),
+                                                          "signer": _post_holder("TREASURER")})

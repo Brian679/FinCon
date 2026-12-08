@@ -20,7 +20,7 @@
   <div class="codebox"><div class="lbl">PROPERTY CODE</div><div class="num">{{ p.link_code_display }}</div></div>
   <p>The code links the property to your account in the {{ COUNCIL.SHORT_NAME|default:"council" }} app and at {{ site }}, where its bills,
     statements and payments are shown. The code is confidential.</p>
-  {% include "includes/letter/sign.html" with signer="" signer_title="Treasurer" %}
+  {% include "includes/letter/sign.html" with signer=signer signer_title="Treasurer" %}
   {% include "includes/letter/foot.html" with verify_url="" %}
 </div>
 {% endfor %}
