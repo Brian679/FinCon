@@ -37,3 +37,20 @@ class SiteRoutingMiddleware:
         if getattr(request, "urlconf", None):
             set_urlconf(request.urlconf)
         return self.get_response(request)
+
+
+class SecurityHeadersMiddleware:
+    """Browser protections every page gets: no plug-ins, no framing by other sites, forms post only to this site, and the
+    camera / microphone stay off (the GPS button may ask for the location)."""
+
+    CSP = "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+    PERMISSIONS = "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response.headers.setdefault("Content-Security-Policy", self.CSP)
+        response.headers.setdefault("Permissions-Policy", self.PERMISSIONS)
+        return response

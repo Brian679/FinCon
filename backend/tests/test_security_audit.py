@@ -116,3 +116,31 @@ class CharterTests(CouncilTestCase):
         self.assertEqual(sr.priority, "URGENT")
         self.assertEqual(sr.department, "SOCIAL")
         self.assertAlmostEqual((sr.due_at - sr.created_at).total_seconds(), 24 * 3600, delta=5)
+
+
+class PenetrationTestFixes(CouncilTestCase):
+    """Fixes from the December 2026 penetration test."""
+
+    def test_every_page_sends_browser_protections(self):
+        r = Client().get("/portal/login/")
+        csp = r.headers.get("Content-Security-Policy", "")
+        for part in ("object-src 'none'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'self'"):
+            self.assertIn(part, csp)
+        self.assertIn("camera=()", r.headers.get("Permissions-Policy", ""))
+
+    def test_json_in_a_script_cannot_close_it(self):
+        from accounts.views import _js
+
+        out = _js({"name": "</script><script>alert(1)</script>", "a": "x & y"})
+        self.assertNotIn("<", out)
+        self.assertNotIn(">", out)
+        import json
+        self.assertEqual(json.loads(out)["name"], "</script><script>alert(1)</script>")
+
+    def test_only_pdfs_and_photos_open_in_the_browser(self):
+        from departments.views import _viewable
+
+        self.assertTrue(_viewable("plan.PDF"))
+        self.assertTrue(_viewable("site.jpg"))
+        for name in ("page.html", "drawing.dwg", "files.zip", "image.svg"):
+            self.assertFalse(_viewable(name))

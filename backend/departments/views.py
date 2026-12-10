@@ -909,7 +909,8 @@ def plan_file(request, pk):
     plan = get_object_or_404(BuildingPlan.objects.alive(), pk=pk)
     if not plan.drawing:
         raise Http404
-    return FileResponse(plan.drawing.open("rb"), as_attachment=False, filename=plan.drawing.name.rsplit("/", 1)[-1])
+    name = plan.drawing.name.rsplit("/", 1)[-1]
+    return FileResponse(plan.drawing.open("rb"), as_attachment=not _viewable(name), filename=name)
 
 
 @cap_required("plans.view")
@@ -919,7 +920,12 @@ def plan_file_one(request, pk, file_pk):
     from .models import PlanFile
 
     f = get_object_or_404(PlanFile.objects.alive(), pk=file_pk, plan_id=pk)
-    return FileResponse(f.file.open("rb"), as_attachment=False, filename=f.name)
+    return FileResponse(f.file.open("rb"), as_attachment=not _viewable(f.name), filename=f.name)
+
+
+def _viewable(name):
+    """Only PDFs and photos open in the browser; any other upload is downloaded, never shown as a web page."""
+    return name.lower().endswith((".pdf", ".jpg", ".jpeg", ".png"))
 
 
 # ------------------------------------------------ stand approval letter (printable A4)

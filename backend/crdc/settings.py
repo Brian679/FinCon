@@ -14,7 +14,9 @@ from decouple import Csv, config
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = config("DJANGO_SECRET_KEY", default="dev-only-insecure-key-change-me")
-DEBUG = config("DJANGO_DEBUG", default=True, cast=bool)
+# Debug pages (full error details) only on a developer's machine: a server that has been given its own secret key runs
+# with them off unless DJANGO_DEBUG is set on purpose.
+DEBUG = config("DJANGO_DEBUG", default=SECRET_KEY.startswith("dev-only"), cast=bool)
 ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="*", cast=Csv())
 CSRF_TRUSTED_ORIGINS = config("DJANGO_CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
@@ -54,6 +56,7 @@ MIDDLEWARE = [
     "core.middleware.AuditContextMiddleware",
     "accounts.middleware.ForcePasswordChangeMiddleware",
     "accounts.middleware.ContractorActivityMiddleware",
+    "core.middleware.SecurityHeadersMiddleware",
 ]
 
 ROOT_URLCONF = "crdc.urls"

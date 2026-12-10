@@ -1,3 +1,5 @@
+import json
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.contrib.auth import logout, update_session_auth_hash
@@ -150,7 +152,7 @@ def role_form(request, pk=None):
     presets = {code: sorted(roles.capabilities_for(code) & set(roles.all_capabilities())) for code in list(roles.ROLES) + list(roles.custom_roles())}
     presets_meta = {code: [roles.role_department(code) or "", roles.role_level(code) or ""] for code in presets}
     return render(request, "accounts/role_form.html", {
-        "form": form, "groups": groups, "presets": json.dumps(presets), "presets_meta": json.dumps(presets_meta),
+        "form": form, "groups": groups, "presets": _js(presets), "presets_meta": _js(presets_meta),
         "title": f"Edit role: {instance.name}" if instance else "New role", "object": instance,
         "holders": User.objects.filter(role=instance.code, user_type=User.UserType.STAFF).order_by("last_name") if instance else [],
     })
@@ -194,7 +196,7 @@ def _contract_form(request, form, title):
     import json
 
     return render(request, "accounts/contract_form.html", {"form": form, "title": title,
-                                                           "engagements_json": json.dumps(form.engagement_options)})
+                                                           "engagements_json": _js(form.engagement_options)})
 
 
 @cap_required("contracts.issue")
@@ -333,3 +335,8 @@ def my_contract(request):
         "title": "My contract", "c": c, "reports": c.reports.select_related("reviewed_by")[:100], "earnings": ct.earnings(c),
         "tasks": ct.tasks(c)[:50], "errors": errors, "post": request.POST, "today": timezone.localdate(),
         "feature_labels": [ct.FEATURE_LABELS.get(f, f) for f in c.features]})
+
+
+def _js(data):
+    """JSON for a <script> block: <, > and & are written as \\u escapes so the data can never close the script."""
+    return json.dumps(data).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
